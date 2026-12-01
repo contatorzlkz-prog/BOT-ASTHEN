@@ -10,7 +10,7 @@ function normalizeProductName(value) {
 
 export function isPermanentBackpackProduct(value, alternateName = '') {
   const candidates = value && typeof value === 'object'
-    ? [value.productType, value.type, value.kitName, value.kitDisplayName, value.name, value.displayName]
+    ? [value.productType, value.type, value.kitName, value.kitDisplayName, value.kit, value.productName, value.name, value.displayName]
     : [value, alternateName];
 
   return candidates.some(candidate => {
