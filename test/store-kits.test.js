@@ -276,42 +276,27 @@ test('a corrupt state.json is preserved and copied instead of being replaced by 
   assert.equal(readFileSync(path.join(directory, backups[0]), 'utf8'), corrupt);
 });
 
-test('loja mostra um único kit demo até receber a primeira sincronização do plugin', () => {
+test('loja fica vazia até o plugin sincronizar produtos reais', () => {
   const guildId = testGuildId();
   updateGuildConfig(guildId, { kits: [] });
-  const demo = getShopKits(guildId);
-  assert.equal(demo.length, 1);
-  assert.equal(demo[0].demo, true);
-  assert.equal(demo[0].id, 'asthen-demo-kit');
-  assert.equal(demo[0].forSale, false);
-  assert.equal(demo[0].pluginForSale, false);
-
-  const synced = syncPluginKits(guildId, [
-    { name: 'Kit_Ferro', enabled: true, items: 12, price: 9.9, price_cents: 990, for_sale: true }
-  ]);
-  const visible = getShopKits(guildId);
-  assert.equal(synced.changed, true);
-  assert.equal(visible.length, 1);
-  assert.equal(visible[0].name, 'Kit_Ferro');
-  assert.equal(visible[0].demo, undefined);
+  assert.deepEqual(getShopKits(guildId), []);
 });
 
-test('kit demo continua disponível quando o plugin ainda não tem kits reais', () => {
+test('sincronização vazia do plugin não inventa um produto para a loja', () => {
   const guildId = testGuildId();
   const emptySync = syncPluginKits(guildId, []);
   assert.equal(emptySync.changed, true);
-  assert.equal(getShopKits(guildId)[0].demo, true);
+  assert.deepEqual(getShopKits(guildId), []);
 });
 
 test('loja ignora cadastros manuais antigos que não vieram do plugin', () => {
   const guildId = testGuildId();
   updateGuildConfig(guildId, {
-    kits: [{ id: 'old-manual', name: 'Kit_Antigo', displayName: 'Antigo', enabled: true }],
+    kits: [{ id: 'old-manual', name: 'Kit_Antigo', displayName: 'Antigo', enabled: true }]
   });
-  const visible = getShopKits(guildId);
-  assert.equal(visible.length, 1);
-  assert.equal(visible[0].demo, true);
+  assert.deepEqual(getShopKits(guildId), []);
 });
+
 test('estado antigo de bloqueio manual não sobrepõe a disponibilidade do Minecraft', () => {
   const guildId = testGuildId();
   const payload = [{ name: 'Kit_Ferro', enabled: true, items: 12, price: 19.9, price_cents: 1990, for_sale: true }];
