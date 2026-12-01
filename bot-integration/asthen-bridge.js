@@ -22,7 +22,8 @@ const FINAL_STATUSES = new Set([
   'NOT_FOUND', 'METHOD_NOT_ALLOWED', 'PAYLOAD_TOO_LARGE', 'RATE_LIMITED',
   'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
   'KIT_NOT_FOUND', 'KIT_DISABLED', 'KIT_CORRUPT', 'INVENTORY_FULL',
-  'DELIVERY_DISABLED', 'DUPLICATE_REQUEST', 'TIMEOUT', 'INTERNAL_ERROR'
+  'DELIVERY_DISABLED', 'DUPLICATE_REQUEST', 'TIMEOUT', 'INTERNAL_ERROR',
+  'SUCCESS', 'PENDING', 'ALREADY_OWNED'
 ]);
 
 function sha(value) {
@@ -475,9 +476,11 @@ function startBridge(opts) {
       leaseUntil: job.leaseUntil
     };
     job.result = clone(body);
-    job.status = body.status === 'KIT_PENDING'
+    job.status = body.status === 'KIT_PENDING' || body.status === 'PENDING'
       ? 'KIT_PENDING'
-      : body.status === 'KIT_DELIVERED' ? 'KIT_DELIVERED' : 'FAILED';
+      : ['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(body.status)
+        ? 'KIT_DELIVERED'
+        : 'FAILED';
     job.updatedAt = Date.now();
     job.leaseUntil = 0;
     try {
@@ -517,7 +520,8 @@ function startBridge(opts) {
       }
       return { status: 409, body: { success: false, status: 'INVALID_TRANSITION' } };
     }
-    if (job.status !== 'KIT_PENDING' || !job.result || job.result.status !== 'KIT_PENDING') {
+    if (job.status !== 'KIT_PENDING' || !job.result
+        || !['KIT_PENDING', 'PENDING'].includes(job.result.status)) {
       return { status: 409, body: { success: false, status: 'INVALID_TRANSITION' } };
     }
 
