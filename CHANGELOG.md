@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.25.3 — 30/11/2026 · Mochila permanente e recusa de duplicidade
+
+- Trata `ALREADY_OWNED` como resultado final da Bridge: cancela a compra internamente, não repete a concessão e avisa cliente e equipe.
+- Registra a necessidade de reembolso Pix manual em `#logs`, sem afirmar que o dinheiro foi estornado automaticamente.
+- Isenta a mochila permanente do limite semanal de 10 unidades; kits comuns mantêm o estoque e o fluxo atuais.
+- Aceita `SUCCESS` e `PENDING` preservando a semântica interna de concluído e pendente.
+- Mantém a concessão da mochila no servidor, sem entrega de item físico pelo bot.
+
 ## 2.25.2 — 27/11/2026 · Publicação de vídeos mais limpa
 
 - Remove cabeçalho duplicado e repetição da marca na mensagem de vídeo.
