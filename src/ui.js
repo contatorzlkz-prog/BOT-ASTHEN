@@ -403,39 +403,21 @@ export function makePlatformControls(draft) {
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const backpack = isPermanentBackpackProduct(kit);
-  const embed = new EmbedBuilder()
+  const description = backpack
+    ? 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. O servidor verifica se o jogador já possui a mochila.'
+    : 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. A equipe confirma após conferir o pagamento.';
+  return new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Pagamento · ' + displayKitName(kit))
-    .setDescription(
-      (userId ? '**Comprador:** <@' + userId + '>\n\n' : '') +
-      'Faça o Pix no valor indicado; informe o valor manualmente no banco. Depois envie a foto ou o arquivo do comprovante aqui. ' +
-      (backpack
-        ? 'A equipe confere o pagamento e o servidor verifica se o jogador já possui a mochila antes de concedê-la.'
-        : 'A equipe confere o pagamento antes de reservar uma unidade e solicitar a entrega.')
-    );
-  const fields = [
-    { name: 'Produto', value: displayKitName(kit), inline: true },
-    { name: 'Valor', value: String(kit.price || '—'), inline: true },
-    { name: 'Nick', value: String(minecraftNick || '—'), inline: true },
-    { name: 'Edição', value: 'Bedrock', inline: true }
-  ];
-  if (!backpack) fields.push({
-    name: 'Limite semanal',
-    value: '10 unidades por kit. A unidade é reservada após a aprovação do pagamento.',
-    inline: false
-  });
-  fields.push(
-    { name: 'Chave Pix', value: '\x60' + PIX_KEY_DEFAULT + '\x60', inline: true },
-    { name: 'Comprovante', value: 'Anexe a imagem ou o PDF nesta conversa.', inline: false }
-  );
-  embed.addFields(fields).setTimestamp();
-
-  const kitImage = safeImageUrl(kit.imageUrl);
-  if (kitImage) embed.setThumbnail(kitImage);
-  embed.setImage('attachment://pix-keybytes.png');
-  return embed;
+    .setDescription(description)
+    .addFields({
+      name: 'Nick Minecraft',
+      value: String(minecraftNick || 'Não cadastrado'),
+      inline: true
+    })
+    .setImage('attachment://pix-keybytes.png')
+    .setTimestamp();
 }
-
 
 export function makeDeliveryMessage(result) {
   const status = String(result.status || 'UNKNOWN');
@@ -445,7 +427,7 @@ export function makeDeliveryMessage(result) {
   if (status === 'ALREADY_OWNED' && isPermanentBackpackProduct(result)) {
     return mention + '❌ Sua compra da mochila foi cancelada: **' + player + '** já possui uma mochila permanente. Nenhuma nova mochila foi concedida. A equipe foi avisada para verificar o reembolso Pix.';
   }
-  if (status === 'SUCCESS' && isPermanentBackpackProduct(result)) {
+  if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status) && isPermanentBackpackProduct(result)) {
     return mention + '✅ A mochila permanente foi ativada para **' + player + '** no servidor.';
   }
   if (status === 'KIT_DELIVERED' || status === 'SUCCESS' || status === 'OK') {
