@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, validateMinecraftNick } from '../src/registration.js';
+import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -107,4 +107,33 @@ test('registro ausente não remove cargo Membro nem altera permissões', async (
   assert.equal(result.registered, false);
   assert.equal(result.unchanged, true);
   assert.deepEqual(calls, []);
+});
+
+test('reconciliação retorna contagem de registrados sem falhar no fim do boot', async () => {
+  const guildId = '200000000000000091';
+  const registeredId = '100000000000000091';
+  const unregisteredId = '100000000000000092';
+  savePlayerRegistration(registeredId, 'Registered_Player', guildId);
+
+  const makeMember = id => ({
+    id,
+    guild: {
+      id: guildId,
+      channels: { cache: new Map() }
+    },
+    permissions: { has: () => false },
+    roles: { cache: new Map() }
+  });
+  const members = new Map([
+    [registeredId, makeMember(registeredId)],
+    [unregisteredId, makeMember(unregisteredId)]
+  ]);
+  const guild = {
+    id: guildId,
+    members: { fetch: async () => members },
+    channels: { cache: new Map() }
+  };
+
+  const result = await reconcileGuildMembers(guild);
+  assert.deepEqual(result, { registered: 1, pending: 0, total: 2 });
 });
