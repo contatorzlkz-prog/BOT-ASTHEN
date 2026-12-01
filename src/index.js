@@ -188,11 +188,43 @@ async function discoverGuildChannels(guild) {
 
 async function findTicketChannel(client, ticket) {
   if (!ticket) return null;
-  const guild = client.guilds.cache.get(ticket.guildId)
-    ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
-  if (!guild) return null;
-  return guild.channels.cache.get(ticket.channelId)
-    ?? await guild.channels.fetch(ticket.channelId).catch(() => null);
+
+  let guild = client.guilds.cache.get(ticket.guildId);
+  if (!guild) {
+    try {
+      guild = await client.guilds.fetch(ticket.guildId);
+    } catch (error) {
+      console.error(
+        '[Asthen Bridge] Não foi possível localizar o servidor do ticket ' +
+        String(ticket.channelId) + ' (guild ' + String(ticket.guildId) + '):',
+        error.message
+      );
+      return null;
+    }
+  }
+  if (!guild) {
+    console.error('[Asthen Bridge] Servidor ausente para o ticket ' + String(ticket.channelId) + '.');
+    return null;
+  }
+
+  const cached = guild.channels.cache.get(ticket.channelId);
+  if (cached) return cached;
+
+  try {
+    return await guild.channels.fetch(ticket.channelId);
+  } catch (error) {
+    const code = Number(error?.code ?? error?.rawError?.code ?? error?.status);
+    if (code === 10003 || code === 404) {
+      console.warn('[Asthen Bridge] O canal privado do ticket foi removido: ' + String(ticket.channelId) + '. O resultado permanece salvo.');
+    } else {
+      console.error(
+        '[Asthen Bridge] Não foi possível acessar o canal privado do ticket ' +
+        String(ticket.channelId) + '. Verifique ViewChannel/ReadMessageHistory do bot. Código: ' +
+        String(code || 'desconhecido') + '. ' + String(error.message || '')
+      );
+    }
+    return null;
+  }
 }
 
 async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
