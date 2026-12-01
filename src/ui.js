@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
+import { isDeliveryDelivered, isDeliveryPending } from './delivery-status.js';
 
 export const PANEL_LAYOUT_VERSION = '2.25.0';
 
@@ -454,8 +455,8 @@ export function makeDeliveryMessage(result) {
 
 export function makeDeliveryEmbed(result) {
   const status = String(result.status || 'UNKNOWN');
-  const delivered = status === 'KIT_DELIVERED';
-  const pending = status === 'KIT_PENDING';
+  const delivered = isDeliveryDelivered(status);
+  const pending = isDeliveryPending(status);
   const offlinePending = pending && result.pendingReason === 'offline';
   return new EmbedBuilder()
     .setColor(delivered ? 0x3BA55D : pending ? 0xD4A72C : 0xD45B5B)
