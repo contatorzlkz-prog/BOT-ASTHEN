@@ -20,12 +20,11 @@ test('rejeita content-length acima do limite antes de carregar o corpo', async (
 
 test('interrompe streaming que ultrapassa o limite mesmo sem content-length', async () => {
   let cancelled = false;
+  let sent = 0;
   const stream = new ReadableStream({
-    start(controller) {
+    pull(controller) {
+      sent += 1;
       controller.enqueue(new Uint8Array(4));
-      controller.enqueue(new Uint8Array(4));
-      controller.enqueue(new Uint8Array(4));
-      controller.close();
     },
     cancel() {
       cancelled = true;
