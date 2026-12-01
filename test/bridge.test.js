@@ -1,5 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { startBridge, deliverKit, getBridgeJob, getBridgeStatus } from '../src/bridge.js';
 
 const secret = 'ASTHEN_TEST_SECRET_0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -328,4 +331,36 @@ test('a API aplica rate limit por IP e informa quando tentar novamente', async (
   assert.ok(limited, 'a Bridge deve limitar uma sequência abusiva de chamadas');
   assert.equal((await limited.json()).status, 'RATE_LIMITED');
   assert.ok(Number(limited.headers.get('retry-after')) >= 1);
+});
+
+test('payload acima do limite recebe HTTP 413 em JSON sem resetar a conexão', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'asthen-bridge-body-'));
+  let limitedBridge;
+  try {
+    limitedBridge = await startBridge({
+      token: secret,
+      host: '127.0.0.1',
+      port: 0,
+      dataDir,
+      maxBody: 128
+    });
+    const response = await fetch('http://127.0.0.1:' + limitedBridge.port + '/plugin/v1/result', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        request_id: 'oversized-request',
+        final: true,
+        status: 'KIT_DELIVERED',
+        message: 'x'.repeat(512)
+      })
+    });
+
+    assert.equal(response.status, 413);
+    const payload = await response.json();
+    assert.equal(payload.success, false);
+    assert.equal(payload.status, 'PAYLOAD_TOO_LARGE');
+  } finally {
+    if (limitedBridge) await limitedBridge.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });
