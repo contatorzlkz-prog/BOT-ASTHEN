@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runWithKeyedLock } from '../src/keyed-lock.js';
+import { getTicket, saveTicket } from '../src/store.js';
+import { archiveAndDeleteTicket } from '../src/tickets.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -50,4 +52,55 @@ test('uma falha não deixa a chave bloqueada', async () => {
     /expected/
   );
   assert.equal(await runWithKeyedLock('same-key', async () => 'released'), 'released');
+});
+
+test('falha ao excluir canal restaura o ticket para aberto', async () => {
+  const channelId = '157000000000000091';
+  saveTicket({
+    channelId,
+    guildId: '157000000000000092',
+    userId: '157000000000000093',
+    type: 'support',
+    status: 'open'
+  });
+
+  const channel = {
+    id: channelId,
+    async delete() {
+      throw Object.assign(new Error('Missing Permissions'), { code: 50013 });
+    }
+  };
+
+  await assert.rejects(
+    archiveAndDeleteTicket({ channel, closedById: '157000000000000094', delayMs: 0 }),
+    /Missing Permissions/
+  );
+  assert.equal(getTicket(channelId).status, 'open');
+  assert.equal(getTicket(channelId).closeError, 'Missing Permissions');
+});
+
+test('ticket só recebe status closed depois que Discord confirma a exclusão', async () => {
+  const channelId = '157000000000000095';
+  saveTicket({
+    channelId,
+    guildId: '157000000000000092',
+    userId: '157000000000000093',
+    type: 'support',
+    status: 'open'
+  });
+
+  let deleted = false;
+  const result = await archiveAndDeleteTicket({
+    channel: {
+      id: channelId,
+      async delete() { deleted = true; }
+    },
+    closedById: '157000000000000094',
+    delayMs: 0
+  });
+
+  assert.equal(deleted, true);
+  assert.equal(result.closed, true);
+  assert.equal(getTicket(channelId).status, 'closed');
+  assert.ok(getTicket(channelId).closedAt);
 });
