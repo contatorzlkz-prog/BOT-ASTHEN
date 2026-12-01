@@ -157,6 +157,9 @@ export async function getShopKitsWithCurrentStock(guildId) {
 }
 
 function catalogPromptText(kits) {
+  if (!kits.length) {
+    return 'Nenhum kit está disponível no momento. A loja será atualizada quando o DiscordKitBridge sincronizar produtos.';
+  }
   const hasWeeklyKits = kits.some(kit =>
     !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
   );
