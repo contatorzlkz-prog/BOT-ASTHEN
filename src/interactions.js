@@ -1381,7 +1381,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     'KIT_CORRUPT',
     'INVALID_REQUEST'
   ]);
-  if (ticket.deliveryStatus === 'KIT_PENDING' || ticket.deliveryStatus === 'KIT_DELIVERED') {
+  if (['KIT_PENDING', 'PENDING', 'KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
     throw new Error('Este pedido já está pendente/entregue e não pode gerar outra entrega.');
   }
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'
@@ -1593,8 +1593,8 @@ async function retryApprovedDelivery(interaction, mode) {
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
   }
-  if (ticket.deliveryStatus === 'KIT_PENDING') {
-    return replyPrivate(interaction, 'O kit já está guardado no Minecraft. Não crie outra entrega; o plugin atualizará este pedido quando o jogador retirar a pendência.');
+  if (['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus)) {
+    return replyPrivate(interaction, 'O produto já está pendente no servidor. Não crie outra tentativa; o plugin atualizará este pedido quando concluir a concessão/entrega.');
   }
   if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
     return replyPrivate(interaction, 'O plugin já confirmou a entrega deste produto. Uma nova tentativa não será criada.');
