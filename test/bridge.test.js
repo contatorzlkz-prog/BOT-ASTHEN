@@ -1,6 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startBridge, deliverKit, getBridgeStatus } from '../src/bridge.js';
+import { startBridge, deliverKit, getBridgeJob, getBridgeStatus } from '../src/bridge.js';
 
 const secret = 'ASTHEN_TEST_SECRET_0123456789_ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 let bridge;
@@ -246,6 +246,73 @@ test('a API informa estado e rejeita nick ou nome de kit inválido', async () =>
   );
 });
 
+
+test('ALREADY_OWNED é aceito como resultado final e não permite reenvio do pedido', async () => {
+  const requestId = 'test-backpack-owned-001';
+  const pendingResult = deliverKit({
+    requestId,
+    player: 'Elber Player',
+    platform: 'bedrock',
+    kit: 'mochila',
+    timeoutMs: 5000
+  });
+
+  const pull = await fetch(baseUrl + '/plugin/v1/pull?limit=5', { headers: authHeaders() });
+  assert.equal(pull.status, 200);
+  assert.ok((await pull.json()).requests.some(item => item.request_id === requestId));
+
+  const posted = await postResult(requestId, {
+    player: 'Elber Player',
+    platform: 'bedrock',
+    kit: 'mochila',
+    status: 'ALREADY_OWNED',
+    message: 'Este jogador já possui uma mochila.'
+  });
+  assert.equal(posted.status, 200);
+  assert.equal((await pendingResult).status, 'ALREADY_OWNED');
+  assert.equal(getBridgeJob(requestId).status, 'FAILED');
+
+  const duplicate = await postResult(requestId, {
+    player: 'Elber Player',
+    platform: 'bedrock',
+    kit: 'mochila',
+    status: 'ALREADY_OWNED',
+    message: 'Este jogador já possui uma mochila.'
+  });
+  assert.equal(duplicate.status, 200);
+  assert.equal((await duplicate.json()).duplicate, true);
+});
+
+test('SUCCESS e PENDING são aceitos e mapeados para o ciclo interno correto', async () => {
+  for (const [suffix, status, expectedQueueStatus] of [
+    ['success', 'SUCCESS', 'KIT_DELIVERED'],
+    ['pending', 'PENDING', 'KIT_PENDING']
+  ]) {
+    const requestId = 'test-backpack-' + suffix;
+    const pendingResult = deliverKit({
+      requestId,
+      player: 'Elber Player',
+      platform: 'bedrock',
+      kit: 'mochila',
+      timeoutMs: 5000
+    });
+
+    const pull = await fetch(baseUrl + '/plugin/v1/pull?limit=5', { headers: authHeaders() });
+    assert.equal(pull.status, 200);
+    assert.ok((await pull.json()).requests.some(item => item.request_id === requestId));
+
+    const posted = await postResult(requestId, {
+      player: 'Elber Player',
+      platform: 'bedrock',
+      kit: 'mochila',
+      status,
+      message: 'Resultado de teste.'
+    });
+    assert.equal(posted.status, 200);
+    assert.equal((await pendingResult).status, status);
+    assert.equal(getBridgeJob(requestId).status, expectedQueueStatus);
+  }
+});
 
 test('a API aplica rate limit por IP e informa quando tentar novamente', async () => {
   let limited = null;
