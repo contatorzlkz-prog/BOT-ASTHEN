@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.25.4 — 01/12/2026 · Loja real e inicialização silenciosa
+
+- Remove completamente o produto fictício Kit Demonstração, seu fallback e seu caminho de prévia/seleção.
+- Quando o plugin ainda não sincronizou produtos, o catálogo fica vazio e o seletor aparece desativado; nenhum produto fictício é criado.
+- Reduz os logs de inicialização a uma linha de status; sucessos rotineiros de painéis, comandos, catálogo, Supabase e backup deixam de poluir o console.
+- Mantém avisos de falhas reais; tickets privados já excluídos deixam de gerar notificações pendentes e avisos duplicados em reinicializações.
+
 ## 2.25.3 — 30/11/2026 · Mochila permanente e recusa de duplicidade
 
 - Trata `ALREADY_OWNED` como resultado final da Bridge: cancela a compra internamente, não repete a concessão e avisa cliente e equipe.
