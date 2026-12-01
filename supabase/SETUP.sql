@@ -1,13 +1,11 @@
--- ASTHEN BOT 2.14.0 — configuração única do Supabase
+-- ASTHEN BOT 2.30.0 — configuração atual do Supabase
 -- Execute este arquivo completo em Supabase > SQL Editor > New query.
 -- Cria somente as tabelas necessárias para o bot iniciar e controlar estoque semanal.
 -- Não apaga nem altera tabelas antigas como asthen_bot_kits.
 
 begin;
 
--- ASTHEN BOT 2.6.0
--- Execute uma vez no Supabase > SQL Editor.
--- O bot mantém apenas o snapshot do estado atual em uma linha.
+-- O bot mantém um snapshot compartilhado do estado atual em uma única linha.
 
 create table if not exists public.asthen_bot_state (
   id text primary key,
