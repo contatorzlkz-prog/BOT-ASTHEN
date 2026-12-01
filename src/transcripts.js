@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getStoreDataDir } from './store.js';
+import { readResponseBuffer } from './safe-download.js';
 
 const MAX_MESSAGES = 5000;
 const MAX_ARCHIVED_ATTACHMENTS = 40;
@@ -61,15 +62,18 @@ async function downloadAttachment(attachment, destination) {
     if (!response.ok) return { ok: false, reason: 'download HTTP ' + response.status };
     const declaredLength = Number(response.headers.get('content-length') || 0);
     if (declaredLength > MAX_ATTACHMENT_BYTES) return { ok: false, reason: 'maior que 8 MB' };
-    const data = Buffer.from(await response.arrayBuffer());
-    if (data.length > MAX_ATTACHMENT_BYTES) return { ok: false, reason: 'maior que 8 MB' };
+    const data = await readResponseBuffer(response, MAX_ATTACHMENT_BYTES);
     fs.writeFileSync(destination, data, { mode: 0o600 });
     if (process.platform !== 'win32') {
       try { fs.chmodSync(destination, 0o600); } catch {}
     }
     return { ok: true, bytes: data.length };
   } catch (error) {
-    return { ok: false, reason: error.name === 'TimeoutError' ? 'tempo limite no download' : 'falha no download' };
+    return {
+      ok: false,
+      reason: error instanceof RangeError ? 'maior que 8 MB'
+        : error.name === 'TimeoutError' ? 'tempo limite no download' : 'falha no download'
+    };
   }
 }
 
