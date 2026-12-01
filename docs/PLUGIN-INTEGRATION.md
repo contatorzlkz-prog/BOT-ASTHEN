@@ -157,7 +157,7 @@ O mesmo request_id deve ser reutilizado em uma repetição de entrega para evita
 - O bot identifica esse produto pelo campo `kit` enviado no pedido, mas não reserva as 10 unidades semanais nem envia itens físicos.
 - O plugin concede a mochila diretamente no servidor se o jogador ainda não possuir uma e responde com `status: SUCCESS`.
 - Se o jogador já possuir uma mochila, responda com `status: ALREADY_OWNED`. Esse resultado é final: a Bridge encerra o pedido, o BOT-ASTHEN marca a compra como cancelada, avisa o cliente e registra o caso em `#logs`. Não envie outra concessão para esse pedido.
-- A resposta deve usar o campo `status`, que já transporta os códigos de resultado como `INVENTORY_FULL`, `KIT_PENDING` e `KIT_DELIVERED`; não envie `ALREADY_OWNED` em um campo `error` separado.
+- O campo preferido é `status` (como `INVENTORY_FULL`, `KIT_PENDING` e `KIT_DELIVERED`). Por compatibilidade, a Bridge também aceita o código em `error` quando `status` não vier; ambos são normalizados para `status` internamente.
 - O Pix é conferido manualmente pelo staff e o bot não tem integração com um provedor de reembolso. Por isso, `ALREADY_OWNED` cancela a compra internamente e avisa a equipe para conferir e devolver o Pix manualmente.
 - `SUCCESS` é normalizado internamente como entrega concluída e `PENDING` como pendência; os status legados `KIT_DELIVERED` e `KIT_PENDING` continuam aceitos.
 
