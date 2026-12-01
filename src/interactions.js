@@ -979,6 +979,8 @@ async function decideOrder(interaction, decision) {
       try {
         await interaction.message.edit({
           content: 'Pedido recusado por ' + interaction.user.toString() + '. O canal continua aberto para a equipe orientar o comprador.',
+          embeds: [],
+          attachments: [],
           components: [makeCloseRow()]
         });
       } catch (error) {
@@ -990,7 +992,9 @@ async function decideOrder(interaction, decision) {
       try {
         await interaction.message.edit({
           content: 'Pagamento confirmado por ' + interaction.user.toString() +
-            '. A entrega está sendo processada pelo Plugin-ASTHEN. O botão de estorno só deve ser usado depois de concluir o cancelamento fora do bot.',
+            '. A entrega está sendo processada pelo Plugin-ASTHEN.',
+          embeds: [],
+          attachments: [],
           components: [makeApprovedOrderControls(), makeCloseRow()]
         });
       } catch (error) {
@@ -1131,7 +1135,8 @@ async function requestStockRelease(interaction) {
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (status !== 'KIT_DELIVERED' && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
+  if (!['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)
+      && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
     return replyPrivate(interaction,
       'Ainda não existe um resultado final seguro para liberar o estoque. Estado atual: ' + status +
       '. Não cancele enquanto a Bridge ou o Minecraft ainda puderem concluir a entrega.');
