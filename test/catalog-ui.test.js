@@ -140,18 +140,13 @@ test('paginação administrativa mantém ação vinculada e desabilita limites',
   assert.equal(first[2].disabled, false);
 });
 
-test('kit demo aparece identificado e informa que não gera compra', () => {
-  const demo = {
-    id: 'asthen-demo-kit',
-    name: 'ASTHEN_DEMO_KIT',
-    displayName: 'Kit Demonstração',
-    demo: true,
-    enabled: false,
-    pluginEnabled: false,
-    pluginForSale: false,
-    forSale: false
-  };
-  const option = makeCatalogMenu([demo]).toJSON().components[0].options[0];
-  assert.match(option.label, /^DEMO/);
-  assert.match(option.description, /não gera compra nem cobrança/i);
-});
+test('catálogo vazio não inventa produto e bloqueia seleção até sincronizar o plugin', () => {
+  const row = makeCatalogMenu([]).toJSON();
+  const menu = row.components[0];
+
+  assert.equal(menu.disabled, true);
+  assert.equal(menu.options.length, 1);
+  assert.equal(menu.options[0].label, 'Nenhum kit disponível');
+  assert.equal(menu.options[0].value, 'catalog-empty');
+  assert.match(menu.options[0].description, /Aguardando sincronização/);
+});});
