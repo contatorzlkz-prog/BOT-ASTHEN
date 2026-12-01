@@ -19,7 +19,7 @@ test('edita o cartão Pix antigo em vez de enviar uma segunda mensagem', async (
     messages: {
       async fetch(arg) {
         if (typeof arg === 'string') throw Object.assign(new Error('Unknown Message'), { code: 10008 });
-        return new Map([[original.id, original]]);
+        return [original];
       }
     },
     async send() {
