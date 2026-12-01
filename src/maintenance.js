@@ -376,7 +376,6 @@ export function startMaintenance(client) {
     backupRunning = true;
     try {
       const result = createBackup({ reason: 'automatic' });
-      console.log('[Asthen Backup] Backup criado: ' + result.id + ' (' + result.files + ' arquivo(s)).');
       if (backupHadError) {
         await sendOperationalLog(client, '[ASTHEN] Backup automático normalizado. Último backup: ' + result.id);
       }

@@ -76,11 +76,11 @@ test('fixed shop panel is static and opens the private catalog by button', () =>
   assert.equal(panel.components[0].toJSON().components[0].type, 2);
 });
 
-test('static shop panel never embeds stale or demo kit options', () => {
+test('static shop panel never embeds catalog entries', () => {
   const panel = makeShopPanel([]);
   assert.equal(panel.components.length, 1);
   assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:catalog');
-  assert.equal(JSON.stringify(panel).includes('ASTHEN_DEMO_KIT'), false);
+  assert.deepEqual(panel.components[0].toJSON().components.map(component => component.custom_id), ['shop:catalog']);
 });
 
 test('private catalog pages 30 kits while the public panel stays static', () => {
@@ -140,18 +140,13 @@ test('paginação administrativa mantém ação vinculada e desabilita limites',
   assert.equal(first[2].disabled, false);
 });
 
-test('kit demo aparece identificado e informa que não gera compra', () => {
-  const demo = {
-    id: 'asthen-demo-kit',
-    name: 'ASTHEN_DEMO_KIT',
-    displayName: 'Kit Demonstração',
-    demo: true,
-    enabled: false,
-    pluginEnabled: false,
-    pluginForSale: false,
-    forSale: false
-  };
-  const option = makeCatalogMenu([demo]).toJSON().components[0].options[0];
-  assert.match(option.label, /^DEMO/);
-  assert.match(option.description, /não gera compra nem cobrança/i);
+test('catálogo vazio não inventa produto e bloqueia seleção até sincronizar o plugin', () => {
+  const row = makeCatalogMenu([]).toJSON();
+  const menu = row.components[0];
+
+  assert.equal(menu.disabled, true);
+  assert.equal(menu.options.length, 1);
+  assert.equal(menu.options[0].label, 'Nenhum kit disponível');
+  assert.equal(menu.options[0].value, 'catalog-empty');
+  assert.match(menu.options[0].description, /Aguardando sincronização/);
 });

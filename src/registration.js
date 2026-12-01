@@ -143,7 +143,6 @@ export async function refreshRegistrationPanel(guild) {
       registrationPanelMessageId: message.id,
       registrationPanelVersion: REGISTRATION_PANEL_VERSION
     });
-    console.log('[Asthen Registro] Painel existente preservado em #' + channel.name + '.');
     return true;
   }
 
@@ -152,7 +151,6 @@ export async function refreshRegistrationPanel(guild) {
     registrationPanelMessageId: created.id,
     registrationPanelVersion: REGISTRATION_PANEL_VERSION
   });
-  console.log('[Asthen Registro] Novo painel publicado em #' + channel.name + '; mensagens anteriores preservadas.');
   return true;
 }
 
@@ -215,19 +213,24 @@ export async function reconcileGuildMember(member) {
 
 export async function reconcileGuildMembers(guild) {
   const members = await guild.members.fetch();
-  let registered = 0;
   let pending = 0;
+  const pendingDetails = [];
   for (const member of members.values()) {
     try {
       const result = await reconcileGuildMember(member);
-      if (result.registered) registered += 1;
-      if (result.errors?.length) pending += 1;
+      if (result.errors?.length) {
+        pending += 1;
+        pendingDetails.push(...result.errors.slice(0, 2));
+      }
     } catch (error) {
       pending += 1;
-      console.error('[Asthen Registro] Falha ao reconciliar membro ' + member.id + ':', error.message);
+      pendingDetails.push(error.message);
     }
   }
-  console.log('[Asthen Registro] Reconciliação concluída em ' + guild.name + ': ' + registered + ' registrado(s), ' + pending + ' pendência(s).');
+  if (pending) {
+    console.warn('[Asthen Registro] ' + pending + ' membro(s) com pendência de sincronização' +
+      (pendingDetails.length ? ': ' + pendingDetails.slice(0, 2).join(' · ') : '.') );
+  }
   return { registered, pending, total: members.size };
 }
 

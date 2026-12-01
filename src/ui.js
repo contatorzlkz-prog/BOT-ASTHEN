@@ -158,10 +158,20 @@ export function makeCatalogMenu(kits = [], page = 0) {
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('shop:select:' + currentPage)
-    .setPlaceholder('Escolha um kit para ver os detalhes...')
+    .setPlaceholder(listed.length ? 'Escolha um kit para ver os detalhes...' : 'Nenhum kit disponível')
     .setMinValues(1)
-    .setMaxValues(1)
-    .addOptions(listed.map(kit => {
+    .setMaxValues(1);
+
+  if (!listed.length) {
+    menu.setDisabled(true).addOptions({
+      label: 'Nenhum kit disponível',
+      description: 'Aguardando sincronização do DiscordKitBridge.',
+      value: 'catalog-empty'
+    });
+    return new ActionRowBuilder().addComponents(menu);
+  }
+
+  menu.addOptions(listed.map(kit => {
       const hasWeeklyStock = !isPermanentBackpackProduct(kit)
         && Number.isInteger(kit.weeklyRemaining);
       const soldOut = hasWeeklyStock && kit.weeklyRemaining <= 0;
@@ -172,21 +182,19 @@ export function makeCatalogMenu(kits = [], page = 0) {
         ? Math.max(0, kit.weeklyRemaining) + '/' + weeklyLimit + ' disponíveis'
         : '';
       const priceDescription = String(kit.price || 'Preço indisponível');
-      const reason = kit.demo
-        ? 'Amostra visual · não gera compra nem cobrança'
-        : soldOut
-          ? 'Limite semanal atingido · ' + stockDescription + ' · volta domingo 00h'
-          : kit.missingFromPlugin
-            ? 'Removido do servidor'
-            : kit.manuallyUnavailable
-              ? 'Indisponível pela equipe'
-              : kit.pluginEnabled === false || kit.enabled === false
-                ? 'Desativado no servidor'
-                : kit.pluginForSale !== true
-                  ? (kit.priceCents ? 'Venda desativada no plugin' : 'Preço ainda não definido no Minecraft')
-                  : priceDescription + (stockDescription ? ' · ' + stockDescription : '');
+      const reason = soldOut
+        ? 'Limite semanal atingido · ' + stockDescription + ' · volta domingo 00h'
+        : kit.missingFromPlugin
+          ? 'Removido do servidor'
+          : kit.manuallyUnavailable
+            ? 'Indisponível pela equipe'
+            : kit.pluginEnabled === false || kit.enabled === false
+              ? 'Desativado no servidor'
+              : kit.pluginForSale !== true
+                ? (kit.priceCents ? 'Venda desativada no plugin' : 'Preço ainda não definido no Minecraft')
+                : priceDescription + (stockDescription ? ' · ' + stockDescription : '');
       return {
-        label: (kit.demo ? 'DEMO · ' : soldOut ? 'Esgotado · ' : available ? '' : 'Indisponível · ')
+        label: (soldOut ? 'Esgotado · ' : available ? '' : 'Indisponível · ')
           .concat(displayKitName(kit)).slice(0, 100),
         description: reason.slice(0, 100),
         value: String(kit.id)

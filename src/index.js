@@ -73,7 +73,6 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
         [keys.message]: message.id,
         [keys.version]: PANEL_LAYOUT_VERSION
       });
-      console.log('[Asthen] Painel de ' + label + ' encontrado em #' + channel.name + '; mensagem preservada sem edição.');
       return;
     }
 
@@ -83,7 +82,6 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
       [keys.message]: created.id,
       [keys.version]: PANEL_LAYOUT_VERSION
     });
-    console.log('[Asthen] Painel de ' + label + ' criado em #' + channel.name + '.');
   } catch (error) {
     console.error('[Asthen] Não foi possível verificar o painel de ' + label + ' em ' + guild.name + ':', error.message);
   }
@@ -180,7 +178,6 @@ async function discoverGuildChannels(guild) {
         buyersChannelId: 'compradores',
         registrationChannelId: 'registro'
       }[key]));
-    if (names.length) console.log('[Asthen] Canais reconhecidos em ' + guild.name + ': ' + names.join(', ') + '.');
   }
 
 
@@ -215,7 +212,13 @@ async function findTicketChannel(client, ticket) {
   } catch (error) {
     const code = Number(error?.code ?? error?.rawError?.code ?? error?.status);
     if (code === 10003 || code === 404) {
-      console.warn('[Asthen Bridge] O canal privado do ticket foi removido: ' + String(ticket.channelId) + '. O resultado permanece salvo.');
+      updateTicket(ticket.channelId, {
+        deliveryResultNotificationPending: false,
+        deliveryUpdateNotificationPending: false,
+        ticketChannelUnavailableAt: new Date().toISOString(),
+        ticketChannelUnavailableReason: 'CHANNEL_DELETED'
+      });
+      console.warn('[Asthen Bridge] Resultado preservado; ticket privado já removido (' + String(ticket.channelId) + '). Aviso não será repetido.');
     } else {
       console.error(
         '[Asthen Bridge] Não foi possível acessar o canal privado do ticket ' +
@@ -358,10 +361,7 @@ async function retryPendingDeliveryNotification(client, channelId) {
   const ticket = listTickets().find(item => item.channelId === channelId);
   if (!ticket || ticket.deliveryResultNotificationPending !== true) return;
   const channel = await findTicketChannel(client, ticket);
-  if (!channel?.send) {
-    console.warn('[Asthen Bridge] Resultado salvo, mas o canal do ticket não está disponível:', ticket.channelId);
-    return;
-  }
+  if (!channel?.send) return;
 
   const result = {
     status: String(ticket.deliveryStatus || 'UNKNOWN'),
@@ -435,10 +435,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
 
   if (alreadySent) return;
   const channel = await findTicketChannel(client, ticket);
-  if (!channel?.send) {
-    console.warn('[Asthen Bridge] Kit marcado como entregue, mas o canal do ticket não está disponível:', ticket.channelId);
-    return;
-  }
+  if (!channel?.send) return;
 
   await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({
@@ -562,17 +559,13 @@ async function main() {
   }
 
   loadStore();
-  const supabaseState = await initializeStoreSync();
-  if (supabaseState.enabled) {
-    console.log('[Asthen Supabase] Sincronização ativa.' + (supabaseState.restored ? ' Snapshot remoto restaurado.' : ' Backup local preservado.'));
-  }
+  await initializeStoreSync();
   const bridgeSecret = ensureBridgeSecret();
   if (bridgeSecret.generated) {
     console.log('[Asthen Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
   }
   const rest = new REST({ version: '10' }).setToken(token);
   const body = commandDefinitions.map(command => command.toJSON());
-  console.log('Substituindo os comandos antigos pelos comandos atuais...');
 
   if (guildId) {
     await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
@@ -583,16 +576,14 @@ async function main() {
     await rest.put(Routes.applicationCommands(clientId), { body });
   }
 
-  console.log('Comandos do Discord atualizados: ' + body.length);
-
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
   let bridgeServer = null;
   let shutdownPromise = null;
   let stopWeeklyShopRefresh = null;
   let stopMaintenance = null;
   client.once(Events.ClientReady, async readyClient => {
-    console.log(`Bot online como ${readyClient.user.tag}.`);
-    console.log(`Servidores conectados: ${readyClient.guilds.cache.size}`);
+    console.log('[ASTHEN] Online · ' + readyClient.user.tag + ' · ' +
+      readyClient.guilds.cache.size + ' servidor(es).');
     await refreshConfiguredPanels(readyClient);
     for (const guild of readyClient.guilds.cache.values()) {
       try {
@@ -688,12 +679,9 @@ async function main() {
         void handleBridgeDeliveryUpdate(client, event).catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
-        const enabled = kits.filter(kit => kit.enabled).map(kit => kit.name);
-        let changedGuilds = 0;
         for (const guild of client.guilds.cache.values()) {
           const result = syncPluginKits(guild.id, kits);
           if (result.changed) {
-            changedGuilds += 1;
             try {
               await refreshShopCatalogPanel(guild);
             } catch (error) {
@@ -701,12 +689,8 @@ async function main() {
             }
           }
         }
-        console.log('[Asthen API] Plugin sincronizou ' + kits.length + ' kit(s): ' +
-          (enabled.join(', ') || 'nenhum ativo') +
-          '. Catálogos atualizados: ' + changedGuilds + '.');
       }
     });
-    console.log('[Asthen Bridge] API ativa em http://' + bridgeServer.host + ':' + bridgeServer.port + '.');
     if (client.isReady()) {
       void recoverApprovedDeliveries(client).catch(error => {
         console.error('[Asthen] Falha ao recuperar entregas aprovadas após reinício:', error.message);
