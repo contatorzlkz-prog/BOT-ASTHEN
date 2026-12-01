@@ -57,6 +57,7 @@ import { createBackup, listBackups } from './maintenance.js';
 import { registerPlayerForMember, validateMinecraftNick, validateRegistrationForMember, refreshRegistrationPanel } from './registration.js';
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
+import { isPermanentBackpackProduct } from './products.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -104,11 +105,13 @@ function isKitPurchasable(kit) {
     && kit.missingFromPlugin !== true
     && kit.forSale === true
     && kit.pluginForSale === true
-    && !(Number.isInteger(kit.weeklyRemaining) && kit.weeklyRemaining <= 0);
+    && (isPermanentBackpackProduct(kit)
+      || !(Number.isInteger(kit.weeklyRemaining) && kit.weeklyRemaining <= 0));
 }
 
 function withWeeklyStock(kits, snapshot) {
   return kits.map(kit => {
+    if (isPermanentBackpackProduct(kit)) return kit;
     const current = snapshot.items?.[kit.id];
     const weeklyLimit = Number.isInteger(current?.limit) ? current.limit : snapshot.limit || 10;
     return {
@@ -138,10 +141,14 @@ function makeKitAdminComponents(kits, page = 0) {
 }
 
 async function withCurrentStock(guildId, kits) {
-  const hasPurchasableKit = kits.some(kit => !kit.demo && isKitPurchasable(kit));
-  if (!hasPurchasableKit) return kits;
+  const hasWeeklyKit = kits.some(kit => !kit.demo
+    && !isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  if (!hasWeeklyKit) return kits;
   const snapshot = await getWeeklyKitStock(guildId);
-  return kits.map(kit => kit.demo ? kit : withWeeklyStock([kit], snapshot)[0]);
+  return kits.map(kit => kit.demo || isPermanentBackpackProduct(kit)
+    ? kit
+    : withWeeklyStock([kit], snapshot)[0]);
 }
 
 export async function getShopKitsWithCurrentStock(guildId) {
@@ -149,9 +156,16 @@ export async function getShopKitsWithCurrentStock(guildId) {
 }
 
 function catalogPromptText(kits) {
-  return kits.some(kit => !kit.demo && isKitPurchasable(kit))
-    ? CONFIG.shop.catalogPrompt + '\n\nCada kit tem até 10 unidades por semana. O estoque reinicia domingo às 00:00 (horário de Brasília).'
-    : CONFIG.shop.catalogPrompt;
+  const hasWeeklyKits = kits.some(kit => !kit.demo
+    && !isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  const hasBackpack = kits.some(kit => !kit.demo
+    && isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  const notes = [];
+  if (hasWeeklyKits) notes.push('Kits comuns têm até 10 unidades por semana; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+  if (hasBackpack) notes.push('A mochila é permanente e pode ser concedida uma única vez por jogador; o servidor verifica a propriedade antes de aprovar a concessão.');
+  return notes.length ? CONFIG.shop.catalogPrompt + '\n\n' + notes.join('\n') : CONFIG.shop.catalogPrompt;
 }
 
 function weeklyStockErrorMessage(error) {
@@ -485,15 +499,18 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
     return replyPrivate(interaction, 'Este kit está indisponível para compra. Ele continua no catálogo para consulta.');
   }
 
-  let stockSnapshot;
-  try {
-    stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-  } catch (error) {
-    return replyPrivate(interaction, weeklyStockErrorMessage(error));
-  }
-  const stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
-  if (stockedKit.weeklyRemaining <= 0) {
-    return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).');
+  let stockedKit = kit;
+  if (!isPermanentBackpackProduct(kit)) {
+    let stockSnapshot;
+    try {
+      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
+    } catch (error) {
+      return replyPrivate(interaction, weeklyStockErrorMessage(error));
+    }
+    stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
+    if (stockedKit.weeklyRemaining <= 0) {
+      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).');
+    }
   }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
@@ -683,15 +700,17 @@ async function confirmPurchase(interaction, requestedRevision) {
     return replyPrivate(interaction, 'Este kit foi removido ou está indisponível para compra.');
   }
 
-  let stockSnapshot;
-  try {
-    stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-  } catch (error) {
-    return replyPrivate(interaction, weeklyStockErrorMessage(error));
-  }
-  const currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
-  if (currentKitWithStock.weeklyRemaining <= 0) {
-    return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. Nenhum novo ticket foi criado; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+  if (!isPermanentBackpackProduct(currentKit)) {
+    let stockSnapshot;
+    try {
+      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
+    } catch (error) {
+      return replyPrivate(interaction, weeklyStockErrorMessage(error));
+    }
+    const currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
+    if (currentKitWithStock.weeklyRemaining <= 0) {
+      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. Nenhum novo ticket foi criado; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+    }
   }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
@@ -870,7 +889,8 @@ async function decideOrder(interaction, decision) {
     let reservation = null;
     const reservationId = 'ticket-' + ticket.channelId;
 
-    if (decision === 'approved') {
+    const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
+    if (decision === 'approved' && !permanentBackpackOrder) {
       try {
         reservation = await reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
@@ -1441,8 +1461,16 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
   }
 
   const status = String(result.status || 'UNKNOWN');
+  const alreadyOwnedBackpack = status === 'ALREADY_OWNED'
+    && isPermanentBackpackProduct(current);
   const resultAt = new Date().toISOString();
   updateTicket(ticket.channelId, {
+    ...(alreadyOwnedBackpack ? {
+      orderStatus: 'cancelled',
+      purchaseCancellationReason: 'ALREADY_OWNED',
+      purchaseCancelledAt: resultAt,
+      refundStatus: 'manual_required'
+    } : {}),
     deliveryStatus: status,
     deliveryResponse: String(result.message || ''),
     deliveryUpdatedAt: resultAt,
@@ -1459,7 +1487,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     at: resultAt
   });
 
-  const success = status === 'KIT_DELIVERED' || status === 'KIT_PENDING';
+  const success = ['KIT_DELIVERED', 'KIT_PENDING', 'SUCCESS', 'OK', 'PENDING'].includes(status);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && getBridgeJob(requestId)?.result?.status === 'TIMEOUT';
   const canRetryWithNewRequest = retryableFinalFailures.has(status) || pluginFinalTimeout;
@@ -1502,7 +1530,12 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     }
   }
 
-  if (!success) {
+  if (alreadyOwnedBackpack) {
+    await notifyStaffPrivately(
+      interaction,
+      'DiscordKitBridge respondeu ALREADY_OWNED. O jogador já possui uma mochila permanente; o pedido foi cancelado no bot e nenhuma nova concessão foi feita. O Pix precisa ser conferido e reembolsado manualmente pela equipe, pois o bot não está conectado a um provedor de estorno.'
+    );
+  } else if (!success) {
     try {
       await notifyStaffPrivately(
         interaction,
