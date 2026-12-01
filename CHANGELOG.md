@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.30.0 — 01/12/2026 · Auditoria de confiabilidade
+
+- Centraliza o reconhecimento de resultados `SUCCESS`, `OK`, `PENDING`, `KIT_DELIVERED` e `KIT_PENDING`; cancelamento, estorno, fechamento e retentativas agora usam as mesmas regras.
+- Corrige a confirmação de estorno para resultados `SUCCESS` e `OK`, exigindo a confirmação de remoção do kit quando a entrega foi concluída.
+- Corrige os embeds de resultado para reconhecer os aliases e não exibir instruções de Shulker/`/dk claim` para a mochila permanente.
+- Impede a criação de um segundo cartão de pagamento quando o bot não consegue ler o histórico do ticket.
+- Remove o canal privado recém-criado se o registro local do ticket falhar, evitando canais órfãos.
+- Limita o tamanho de downloads HTTP durante o streaming em frames do TikTok e anexos de transcrições.
+- Atualiza o guia de integração para refletir o catálogo vazio sem produtos reais e a edição do cartão original do pedido.
+
 ## 2.25.4 — 01/12/2026 · Loja real e inicialização silenciosa
 
 - Remove completamente o produto fictício Kit Demonstração, seu fallback e seu caminho de prévia/seleção.
