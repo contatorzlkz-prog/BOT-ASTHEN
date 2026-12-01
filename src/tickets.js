@@ -136,7 +136,20 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     status: 'open',
     createdAt: new Date().toISOString()
   };
-  saveTicket(ticket);
+  try {
+    saveTicket(ticket);
+  } catch (error) {
+    try {
+      await channel.delete('ASTHEN: rollback após falha ao registrar o ticket');
+    } catch (cleanupError) {
+      throw new Error(
+        'Falha ao registrar o ticket localmente (' + error.message +
+        '). O canal privado ' + channel.id + ' também não pôde ser removido (' + cleanupError.message + ').',
+        { cause: error }
+      );
+    }
+    throw error;
+  }
   return { channel, alreadyOpen: false, ticket };
 }
 
