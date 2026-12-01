@@ -522,7 +522,7 @@ export function makeOrderControls() {
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('pix:copy')
-      .setLabel('Copiar chave Pix')
+      .setLabel('Copiar Pix')
       .setStyle(ButtonStyle.Primary)
   );
 }
