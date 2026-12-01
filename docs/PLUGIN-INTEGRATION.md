@@ -1,4 +1,4 @@
-# Integração do BOT-ASTHEN 2.25.3 com Plugin-ASTHEN 1.2.0 / 1.3.0
+# Integração do BOT-ASTHEN 2.30.0 com Plugin-ASTHEN 1.2.0 / 1.3.0
 
 A integração usa o modo poll: o plugin faz as conexões de saída para buscar pedidos e devolver resultados. O servidor Minecraft não precisa aceitar conexões de entrada.
 
@@ -110,7 +110,7 @@ Depois da sincronização, os kits aparecem diretamente no seletor fixo de #kits
 
 Não existe cadastro ou remoção de kits pelo Discord. A criação, os itens, o preço e o estado oficial de venda pertencem ao Plugin-ASTHEN. O Discord só ajusta a apresentação comercial.
 
-Sem plugin conectado ou antes da primeira sincronização, o painel mostra um Kit Demonstração. Ele é apenas visual: não abre compra, não gera Pix, não reserva estoque e não entra na fila de entrega. A primeira lista do plugin remove o demo.
+Sem produtos sincronizados pelo DiscordKitBridge, o catálogo privado fica vazio e o seletor aparece desativado com a mensagem “Nenhum kit disponível”. O bot não cria produtos fictícios nem permite abrir uma cobrança sem um item real do plugin.
 
 ## 5. Contrato HTTP
 
@@ -136,14 +136,14 @@ O BOT-ASTHEN 2.15.0 mantém os pedidos de entrega em data/bridge-queue.json. Pre
 
 Quando o plugin responde KIT_PENDING, esse é o resultado final inicial. Depois que o jogador retirar o kit, o Plugin-ASTHEN 1.3.0 poderá enviar POST /plugin/v1/delivery-update com o mesmo request_id e status KIT_DELIVERED. O bot valida a transição e atualiza o ticket. Não envie um segundo resultado final por POST /plugin/v1/result.
 
-Essa atualização posterior exige os dois lados atualizados: BOT-ASTHEN 2.15.0 e Plugin-ASTHEN 1.3.0. Com Plugin-ASTHEN 1.2.0, a entrega inicial continua funcionando, mas o Discord não recebe a mudança posterior de KIT_PENDING para KIT_DELIVERED.
+Essa atualização posterior exige os dois lados com suporte ao contrato de eventos: BOT-ASTHEN 2.30.0 e Plugin-ASTHEN 1.3.0. Com Plugin-ASTHEN 1.2.0, a entrega inicial continua funcionando, mas o Discord não recebe a mudança posterior de KIT_PENDING para KIT_DELIVERED.
 
-## 6. Fluxo de compra
+## 6. Fluxo de compra · BOT-ASTHEN 2.30.0
 
 1. O cliente escolhe um kit e confirma a prévia.
 2. Informa o nick do Minecraft.
-3. O bot abre o ticket privado com QR Pix, chave, valor e instrução para anexar o comprovante. O ticket registra Bedrock automaticamente.
-4. Um membro autorizado da equipe confere o comprovante e confirma o pagamento. A mensagem original do pedido não é editada na aprovação.
+3. O bot abre o ticket privado com o QR Pix, o valor, o nick Minecraft e o controle para copiar a chave Pix. O cliente anexa o comprovante no canal privado. O ticket registra Bedrock automaticamente.
+4. Um membro autorizado da equipe confere o comprovante e confirma o pagamento. A mensagem original é atualizada para mostrar que o pagamento foi aprovado, sem manter o QR antigo nem criar outro cartão.
 5. O bot solicita a entrega ao plugin com o nick e a plataforma Bedrock definida pela loja.
 6. Se o jogador estiver offline e kits.require-online: false, o plugin guarda o kit como pendente e tenta entregá-lo automaticamente quando ele entrar.
 7. Se o inventário estiver cheio, delivery.pending-if-inventory-full: true mantém o kit pendente; o servidor pede para liberar espaço e usar /dk claim.
