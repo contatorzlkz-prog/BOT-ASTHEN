@@ -213,11 +213,13 @@ export async function reconcileGuildMember(member) {
 
 export async function reconcileGuildMembers(guild) {
   const members = await guild.members.fetch();
+  let registered = 0;
   let pending = 0;
   const pendingDetails = [];
   for (const member of members.values()) {
     try {
       const result = await reconcileGuildMember(member);
+      if (result.registered) registered += 1;
       if (result.errors?.length) {
         pending += 1;
         pendingDetails.push(...result.errors.slice(0, 2));
