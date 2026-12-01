@@ -265,6 +265,7 @@ test('ALREADY_OWNED é aceito como resultado final e não permite reenvio do ped
     player: 'Elber Player',
     platform: 'bedrock',
     kit: 'mochila',
+    status: undefined,
     error: 'ALREADY_OWNED',
     message: 'Este jogador já possui uma mochila.'
   });
