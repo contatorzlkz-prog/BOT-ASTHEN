@@ -1,4 +1,4 @@
-# Integração do ASTHEN BOT 2.17.0 com Plugin-ASTHEN 1.2.0 / 1.3.0
+# Integração do BOT-ASTHEN 2.25.3 com Plugin-ASTHEN 1.2.0 / 1.3.0
 
 A integração usa o modo poll: o plugin faz as conexões de saída para buscar pedidos e devolver resultados. O servidor Minecraft não precisa aceitar conexões de entrada.
 
@@ -147,9 +147,19 @@ Essa atualização posterior exige os dois lados atualizados: BOT-ASTHEN 2.15.0 
 5. O bot solicita a entrega ao plugin com o nick e a plataforma Bedrock definida pela loja.
 6. Se o jogador estiver offline e kits.require-online: false, o plugin guarda o kit como pendente e tenta entregá-lo automaticamente quando ele entrar.
 7. Se o inventário estiver cheio, delivery.pending-if-inventory-full: true mantém o kit pendente; o servidor pede para liberar espaço e usar /dk claim.
-8. O plugin devolve o resultado. O ticket recebe uma mensagem simples quando o Paper confirma KIT_DELIVERED; situações pendentes ou falhas recebem aviso próprio. Em caso de timeout, o bot tenta novamente uma vez com o mesmo request_id.
+8. O plugin devolve o resultado. O ticket recebe uma mensagem simples quando o Paper confirma KIT_DELIVERED/SUCCESS; situações pendentes ou falhas recebem aviso próprio. Em caso de timeout, o bot tenta novamente uma vez com o mesmo request_id.
 
 O mesmo request_id deve ser reutilizado em uma repetição de entrega para evitar duplicidade.
+
+### Mochila permanente
+
+- Sincronize o produto pelo catálogo normal do plugin com o nome `mochila`, preço e `for_sale` habilitado. O preço continua sendo definido pelo plugin.
+- O bot identifica esse produto pelo campo `kit` enviado no pedido, mas não reserva as 10 unidades semanais nem envia itens físicos.
+- O plugin concede a mochila diretamente no servidor se o jogador ainda não possuir uma e responde com `status: SUCCESS`.
+- Se o jogador já possuir uma mochila, responda com `status: ALREADY_OWNED`. Esse resultado é final: a Bridge encerra o pedido, o BOT-ASTHEN marca a compra como cancelada, avisa o cliente e registra o caso em `#logs`. Não envie outra concessão para esse pedido.
+- A resposta deve usar o campo `status`, que já transporta os códigos de resultado como `INVENTORY_FULL`, `KIT_PENDING` e `KIT_DELIVERED`; não envie `ALREADY_OWNED` em um campo `error` separado.
+- O Pix é conferido manualmente pelo staff e o bot não tem integração com um provedor de reembolso. Por isso, `ALREADY_OWNED` cancela a compra internamente e avisa a equipe para conferir e devolver o Pix manualmente.
+- `SUCCESS` é normalizado internamente como entrega concluída e `PENDING` como pendência; os status legados `KIT_DELIVERED` e `KIT_PENDING` continuam aceitos.
 
 ## 7. Supabase
 
