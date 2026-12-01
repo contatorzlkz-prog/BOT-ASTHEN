@@ -451,6 +451,9 @@ export function makeDeliveryMessage(result) {
   if (status === 'KIT_DELIVERED' || status === 'SUCCESS' || status === 'OK') {
     return mention + '✅ Kit **' + kit + '** entregue para **' + player + '** no Minecraft.';
   }
+  if (status === 'PENDING' && isPermanentBackpackProduct(result)) {
+    return mention + '🕒 A concessão da mochila permanente está pendente no servidor. A equipe foi avisada; não é necessário liberar espaço no inventário nem usar /dk claim.';
+  }
   if (status === 'KIT_PENDING' || status === 'PENDING') {
     return mention + (result.pendingReason === 'offline'
       ? '🕒 O kit **' + kit + '** foi reservado. Ele será entregue quando **' + player + '** entrar no servidor.'
