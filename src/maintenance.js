@@ -42,11 +42,18 @@ function makeBackupId(now = new Date()) {
   return 'asthen-' + stamp + '-' + crypto.randomUUID().slice(0, 8);
 }
 
-function readManifest(backupPath) {
+function readManifest(backupPath, expectedId = null) {
   const manifestPath = path.join(backupPath, 'manifest.json');
+  const manifestStat = fs.lstatSync(manifestPath);
+  if (!manifestStat.isFile() || manifestStat.isSymbolicLink()) {
+    throw new Error('Manifesto de backup precisa ser um arquivo regular.');
+  }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (!manifest || manifest.format !== BACKUP_FORMAT || !Array.isArray(manifest.files)) {
     throw new Error('Formato de backup desconhecido.');
+  }
+  if (expectedId && manifest.id !== expectedId) {
+    throw new Error('O identificador do manifesto não corresponde à pasta de backup.');
   }
   for (const item of manifest.files) {
     if (!item || !['.env', ...SNAPSHOT_FILES].includes(item.path)
@@ -63,12 +70,17 @@ export function verifyBackup(backupId, options = {}) {
     if (!BACKUP_ID_RE.test(String(backupId || ''))) throw new Error('Identificador de backup inválido.');
     const backupDir = getBackupDirectory(options.projectDir, options.backupDir);
     const backupPath = path.join(backupDir, backupId);
-    const manifest = readManifest(backupPath);
+    const backupStat = fs.lstatSync(backupPath);
+    if (!backupStat.isDirectory() || backupStat.isSymbolicLink()) {
+      throw new Error('A pasta de backup precisa ser um diretório real.');
+    }
+    const manifest = readManifest(backupPath, backupId);
     for (const item of manifest.files) {
       const filePath = path.join(backupPath, item.path);
-      const stat = fs.statSync(filePath);
-      if (!stat.isFile() || stat.size !== item.size || hashFile(filePath) !== item.sha256) {
-        throw new Error('Integridade inválida em ' + item.path + '.');
+      const stat = fs.lstatSync(filePath);
+      if (!stat.isFile() || stat.isSymbolicLink()
+          || stat.size !== item.size || hashFile(filePath) !== item.sha256) {
+        throw new Error('Integridade inválida em ' + item.path + '. Arquivos simbólicos não são aceitos.');
       }
     }
     return { valid: true, manifest };
@@ -85,7 +97,7 @@ export function listBackups(options = {}) {
     .map(entry => {
       const directory = path.join(backupDir, entry.name);
       try {
-        const manifest = readManifest(directory);
+        const manifest = readManifest(directory, entry.name);
         const stat = fs.statSync(directory);
         return {
           id: entry.name,
