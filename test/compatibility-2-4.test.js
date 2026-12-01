@@ -96,8 +96,11 @@ test('purchase message contains Pix QR details and does not expose order id or k
   }).toJSON();
 
   const fields = embed.fields.map(field => field.value).join('\n');
-  assert.ok(fields.includes('keybytes.a@gmail.com'));
-  assert.ok(fields.includes('R$ 5,00'));
+  assert.equal(fields, 'PlayerTeste');
+  assert.ok(embed.description.includes('R$ 5,00'));
+  assert.ok(embed.description.includes('comprovante'));
+  assert.ok(JSON.stringify(embed).includes('attachment://pix-keybytes.png'));
+  assert.ok(!JSON.stringify(embed).includes('keybytes.a@gmail.com'));
   assert.ok(!JSON.stringify(embed).includes('request_id'));
   assert.ok(!fields.includes('Espada, armadura'));
 });
