@@ -1587,7 +1587,7 @@ async function retryApprovedDelivery(interaction, mode) {
   const previousJob = getBridgeJob(ticket.deliveryRequestId || '');
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || previousJob?.result?.status === 'TIMEOUT');
-  if (mode === 'new' && !retryableFinalFailures.has(ticket.deliveryStatus) && !previousPluginTimedOut) {
+  if (mode === 'new' && !isRetryableFinalDeliveryFailure(ticket.deliveryStatus) && !previousPluginTimedOut) {
     return replyPrivate(interaction,
       'Não é seguro criar outro request_id para este estado (' + String(ticket.deliveryStatus || 'desconhecido') +
       '). Se o timeout foi apenas de comunicação, reutilize o mesmo identificador; uma nova tentativa só é segura após TIMEOUT final confirmado pelo plugin.');
