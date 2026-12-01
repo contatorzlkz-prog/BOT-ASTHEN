@@ -604,13 +604,15 @@ function startBridge(opts) {
 
       if (req.method === 'POST' && url.pathname === '/plugin/v1/result') {
         const body = await readJson(req);
+        const resultStatus = typeof body.status === 'string' ? body.status : body.error;
         if (typeof body.request_id !== 'string' || !ID_RE.test(body.request_id) || body.final !== true
-            || typeof body.status !== 'string' || !FINAL_STATUSES.has(body.status)
+            || typeof resultStatus !== 'string' || !FINAL_STATUSES.has(resultStatus)
+            || (body.error !== undefined && typeof body.error !== 'string')
             || (body.message !== undefined && typeof body.message !== 'string')
             || (body.message && body.message.length > 1000)) {
           return sendJson(res, 400, { success: false, status: 'INVALID_RESULT' });
         }
-        const accepted = acceptFinalResult(body);
+        const accepted = acceptFinalResult({ ...body, status: resultStatus });
         return sendJson(res, accepted.status, accepted.body);
       }
 
