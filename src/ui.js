@@ -457,26 +457,32 @@ export function makeDeliveryEmbed(result) {
   const status = String(result.status || 'UNKNOWN');
   const delivered = isDeliveryDelivered(status);
   const pending = isDeliveryPending(status);
+  const backpack = isPermanentBackpackProduct(result);
+  const backpackPending = pending && backpack;
   const offlinePending = pending && result.pendingReason === 'offline';
   return new EmbedBuilder()
     .setColor(delivered ? 0x3BA55D : pending ? 0xD4A72C : 0xD45B5B)
     .setTitle(
-      delivered ? 'Kit entregue no Minecraft'
-        : offlinePending ? 'Kit reservado até o jogador entrar'
-          : pending ? 'Kit guardado para retirada'
-            : 'Resultado da entrega'
+      delivered && backpack ? 'Mochila permanente ativada'
+        : delivered ? 'Kit entregue no Minecraft'
+          : backpackPending ? 'Mochila permanente pendente'
+            : offlinePending ? 'Kit reservado até o jogador entrar'
+              : pending ? 'Kit guardado para retirada'
+                : 'Resultado da entrega'
     )
     .setDescription(
       String(result.message || (delivered
-        ? 'O plugin confirmou a entrega do kit.'
-        : pending
-          ? 'O plugin guardou o kit completo como pendente.'
-          : 'O plugin não confirmou a entrega. Confira o resultado e tente novamente quando necessário.')) +
-      (delivered
+        ? backpack ? 'O plugin confirmou a concessão da mochila permanente.' : 'O plugin confirmou a entrega do kit.'
+        : backpackPending
+          ? 'O plugin ainda está processando a concessão da mochila permanente.'
+          : pending
+            ? 'O plugin guardou o kit completo como pendente.'
+            : 'O plugin não confirmou a entrega. Confira o resultado e tente novamente quando necessário.')) +
+      (delivered && !backpack
         ? '\n\nO kit foi entregue dentro de uma Shulker Box.'
         : offlinePending
           ? '\n\nO servidor tentará entregar automaticamente quando o jogador entrar.'
-          : pending
+          : pending && !backpack
             ? '\n\nO jogador deve liberar espaço no inventário e usar /dk claim para receber a Shulker Box.'
             : '')
     )
