@@ -5,6 +5,23 @@ import { runWithKeyedLock } from './keyed-lock.js';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function isMissingChannel(error) {
+  const code = Number(error?.code ?? error?.rawError?.code ?? error?.status);
+  return code === 10003 || code === 404;
+}
+
+async function fetchChannelOrNull(guild, channelId) {
+  const cached = guild.channels.cache.get(channelId);
+  if (cached) return cached;
+  try {
+    return await guild.channels.fetch(channelId);
+  } catch (error) {
+    if (isMissingChannel(error)) return null;
+    throw new Error('Não foi possível acessar o canal ' + String(channelId) +
+      '. Verifique as permissões do bot. Detalhe: ' + String(error.message || error));
+  }
+}
+
 function slug(value) {
   return String(value)
     .normalize('NFD')
@@ -42,21 +59,22 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
 
   const existing = findOpenTicket(guild.id, user.id, isShop ? 'shop' : 'support');
   if (existing) {
-    const existingChannel = guild.channels.cache.get(existing.channelId)
-      ?? await guild.channels.fetch(existing.channelId).catch(() => null);
+    const existingChannel = await fetchChannelOrNull(guild, existing.channelId);
     if (existingChannel) return { channel: existingChannel, alreadyOpen: true };
     updateTicket(existing.channelId, { status: 'closed', closedAt: new Date().toISOString() });
   }
 
-  const panelChannel = guild.channels.cache.get(panelId)
-    ?? await guild.channels.fetch(panelId).catch(() => null);
+  const panelChannel = await fetchChannelOrNull(guild, panelId);
   if (!panelChannel || panelChannel.type !== ChannelType.GuildText) {
     throw new Error('O canal do painel não existe mais. Verifique se #kits ou #atendimento continua existindo.');
   }
 
   const parent = panelChannel.parentId || null;
-  if (parent && !guild.channels.cache.has(parent)) {
-    throw new Error('A categoria do painel não existe mais. Confira a categoria do canal #kits ou #atendimento.');
+  if (parent) {
+    const parentChannel = await fetchChannelOrNull(guild, parent);
+    if (!parentChannel) {
+      throw new Error('A categoria do painel não existe mais. Confira a categoria do canal #kits ou #atendimento.');
+    }
   }
 
   const staffRole = config.staffRoleId ? guild.roles.cache.get(config.staffRoleId) : null;
@@ -136,28 +154,79 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     status: 'open',
     createdAt: new Date().toISOString()
   };
-  saveTicket(ticket);
+  try {
+    saveTicket(ticket);
+  } catch (error) {
+    try {
+      await channel.delete('Rollback: não foi possível salvar o ticket localmente');
+    } catch (cleanupError) {
+      error.message += ' O canal criado também não pôde ser removido: ' + String(cleanupError.message || cleanupError);
+    }
+    throw error;
+  }
   return { channel, alreadyOpen: false, ticket };
 }
 
-export async function archiveAndDeleteTicket({ channel, closedById }) {
+export async function archiveAndDeleteTicket({ channel, closedById, delayMs } = {}) {
+  if (!channel?.id) throw new Error('Canal inválido para fechar o ticket.');
+  const closingAt = new Date().toISOString();
+  const delay = Number.isFinite(Number(delayMs))
+    ? Math.max(0, Number(delayMs))
+    : CONFIG.tickets.closeDelaySeconds * 1000;
+
+  updateTicket(channel.id, {
+    status: 'closing',
+    closingBy: closedById,
+    closingStartedAt: closingAt,
+    closeError: null
+  });
+  appendTicketHistory(channel.id, {
+    type: 'ticket_closing',
+    eventId: 'ticket-closing:' + channel.id + ':' + closingAt,
+    closedById,
+    channelId: channel.id,
+    at: closingAt
+  });
+
+  await sleep(delay);
+  try {
+    await channel.delete('Ticket fechado');
+  } catch (error) {
+    if (!isMissingChannel(error)) {
+      const failureAt = new Date().toISOString();
+      updateTicket(channel.id, {
+        status: 'open',
+        closingBy: null,
+        closingStartedAt: null,
+        closeError: String(error.message || 'Não foi possível excluir o canal.'),
+        closeFailedAt: failureAt
+      });
+      appendTicketHistory(channel.id, {
+        type: 'ticket_close_failed',
+        eventId: 'ticket-close-failed:' + channel.id + ':' + failureAt,
+        closedById,
+        message: String(error.message || 'Falha ao excluir o canal.').slice(0, 500),
+        at: failureAt
+      });
+      throw error;
+    }
+  }
+
   const closedAt = new Date().toISOString();
   updateTicket(channel.id, {
     status: 'closed',
     closedBy: closedById,
-    closedAt
+    closedAt,
+    closingBy: null,
+    closingStartedAt: null,
+    closeError: null
   });
   appendTicketHistory(channel.id, {
     type: 'ticket_closed',
+    eventId: 'ticket-closed:' + channel.id,
     closedById,
     channelId: channel.id,
     at: closedAt
   });
-
-  await sleep(CONFIG.tickets.closeDelaySeconds * 1000);
-  try {
-    await channel.delete('Ticket fechado');
-  } catch (error) {
-    if (error?.code !== 10003) throw error;
-  }
+  return { closed: true, alreadyDeleted: false, closedAt };
 }
