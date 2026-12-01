@@ -57,6 +57,8 @@ import { createBackup, listBackups } from './maintenance.js';
 import { registerPlayerForMember, validateMinecraftNick, validateRegistrationForMember, refreshRegistrationPanel } from './registration.js';
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
+import { isPermanentBackpackProduct } from './products.js';
+import { replaceOrderTicketMessage } from './order-messages.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -104,11 +106,13 @@ function isKitPurchasable(kit) {
     && kit.missingFromPlugin !== true
     && kit.forSale === true
     && kit.pluginForSale === true
-    && !(Number.isInteger(kit.weeklyRemaining) && kit.weeklyRemaining <= 0);
+    && (isPermanentBackpackProduct(kit)
+      || !(Number.isInteger(kit.weeklyRemaining) && kit.weeklyRemaining <= 0));
 }
 
 function withWeeklyStock(kits, snapshot) {
   return kits.map(kit => {
+    if (isPermanentBackpackProduct(kit)) return kit;
     const current = snapshot.items?.[kit.id];
     const weeklyLimit = Number.isInteger(current?.limit) ? current.limit : snapshot.limit || 10;
     return {
@@ -138,10 +142,14 @@ function makeKitAdminComponents(kits, page = 0) {
 }
 
 async function withCurrentStock(guildId, kits) {
-  const hasPurchasableKit = kits.some(kit => !kit.demo && isKitPurchasable(kit));
-  if (!hasPurchasableKit) return kits;
+  const hasWeeklyKit = kits.some(kit => !kit.demo
+    && !isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  if (!hasWeeklyKit) return kits;
   const snapshot = await getWeeklyKitStock(guildId);
-  return kits.map(kit => kit.demo ? kit : withWeeklyStock([kit], snapshot)[0]);
+  return kits.map(kit => kit.demo || isPermanentBackpackProduct(kit)
+    ? kit
+    : withWeeklyStock([kit], snapshot)[0]);
 }
 
 export async function getShopKitsWithCurrentStock(guildId) {
@@ -149,9 +157,16 @@ export async function getShopKitsWithCurrentStock(guildId) {
 }
 
 function catalogPromptText(kits) {
-  return kits.some(kit => !kit.demo && isKitPurchasable(kit))
-    ? CONFIG.shop.catalogPrompt + '\n\nCada kit tem até 10 unidades por semana. O estoque reinicia domingo às 00:00 (horário de Brasília).'
-    : CONFIG.shop.catalogPrompt;
+  const hasWeeklyKits = kits.some(kit => !kit.demo
+    && !isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  const hasBackpack = kits.some(kit => !kit.demo
+    && isPermanentBackpackProduct(kit)
+    && isKitPurchasable(kit));
+  const notes = [];
+  if (hasWeeklyKits) notes.push('Kits comuns têm até 10 unidades por semana; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+  if (hasBackpack) notes.push('A mochila é permanente e pode ser concedida uma única vez por jogador; o servidor verifica a propriedade antes de aprovar a concessão.');
+  return notes.length ? CONFIG.shop.catalogPrompt + '\n\n' + notes.join('\n') : CONFIG.shop.catalogPrompt;
 }
 
 function weeklyStockErrorMessage(error) {
@@ -485,15 +500,18 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
     return replyPrivate(interaction, 'Este kit está indisponível para compra. Ele continua no catálogo para consulta.');
   }
 
-  let stockSnapshot;
-  try {
-    stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-  } catch (error) {
-    return replyPrivate(interaction, weeklyStockErrorMessage(error));
-  }
-  const stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
-  if (stockedKit.weeklyRemaining <= 0) {
-    return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).');
+  let stockedKit = kit;
+  if (!isPermanentBackpackProduct(kit)) {
+    let stockSnapshot;
+    try {
+      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
+    } catch (error) {
+      return replyPrivate(interaction, weeklyStockErrorMessage(error));
+    }
+    stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
+    if (stockedKit.weeklyRemaining <= 0) {
+      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).');
+    }
   }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
@@ -612,16 +630,18 @@ function purchasableKits(config) {
 
 async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, guildConfig) {
   const staffMention = guildConfig.staffRoleId ? '<@&' + guildConfig.staffRoleId + '>' : '';
-  await channel.send({
+  const message = await channel.send({
     content: staffMention || undefined,
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [makeOrderControls()],
     allowedMentions: {
-      users: [user.id],
+      users: [],
       roles: guildConfig.staffRoleId ? [guildConfig.staffRoleId] : []
     }
   });
+  updateTicket(channel.id, { orderMessageId: message.id });
+  return message;
 }
 
 async function forcePurchaseBedrock(interaction, requestedRevision) {
@@ -683,15 +703,18 @@ async function confirmPurchase(interaction, requestedRevision) {
     return replyPrivate(interaction, 'Este kit foi removido ou está indisponível para compra.');
   }
 
-  let stockSnapshot;
-  try {
-    stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-  } catch (error) {
-    return replyPrivate(interaction, weeklyStockErrorMessage(error));
-  }
-  const currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
-  if (currentKitWithStock.weeklyRemaining <= 0) {
-    return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. Nenhum novo ticket foi criado; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+  let currentKitWithStock = currentKit;
+  if (!isPermanentBackpackProduct(currentKit)) {
+    let stockSnapshot;
+    try {
+      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
+    } catch (error) {
+      return replyPrivate(interaction, weeklyStockErrorMessage(error));
+    }
+    currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
+    if (currentKitWithStock.weeklyRemaining <= 0) {
+      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. Nenhum novo ticket foi criado; o estoque reinicia domingo às 00:00 (horário de Brasília).');
+    }
   }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
@@ -767,11 +790,12 @@ async function closeTicket(interaction) {
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
-      && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING'].includes(ticket.deliveryStatus))) {
+      && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
     return replyPrivate(interaction, 'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou faça a reconciliação com a equipe.');
   }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
-      && ticket.deliveryStatus !== 'KIT_DELIVERED' && !ticket.stockReleasedAt) {
+      && !['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
+      && !ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A entrega não foi confirmada. Antes de fechar este pedido, tente novamente ou use "Registrar cancelamento/estorno" depois de concluir o cancelamento/reembolso. A reserva semanal só é liberada após essa confirmação.');
   }
 
@@ -870,7 +894,8 @@ async function decideOrder(interaction, decision) {
     let reservation = null;
     const reservationId = 'ticket-' + ticket.channelId;
 
-    if (decision === 'approved') {
+    const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
+    if (decision === 'approved' && !permanentBackpackOrder) {
       try {
         reservation = await reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
@@ -954,6 +979,8 @@ async function decideOrder(interaction, decision) {
       try {
         await interaction.message.edit({
           content: 'Pedido recusado por ' + interaction.user.toString() + '. O canal continua aberto para a equipe orientar o comprador.',
+          embeds: [],
+          attachments: [],
           components: [makeCloseRow()]
         });
       } catch (error) {
@@ -965,7 +992,9 @@ async function decideOrder(interaction, decision) {
       try {
         await interaction.message.edit({
           content: 'Pagamento confirmado por ' + interaction.user.toString() +
-            '. A entrega está sendo processada pelo Plugin-ASTHEN. O botão de estorno só deve ser usado depois de concluir o cancelamento fora do bot.',
+            '. A entrega está sendo processada pelo Plugin-ASTHEN.',
+          embeds: [],
+          attachments: [],
           components: [makeApprovedOrderControls(), makeCloseRow()]
         });
       } catch (error) {
@@ -1095,7 +1124,7 @@ async function requestStockRelease(interaction) {
   }
 
   const status = String(ticket.deliveryStatus || 'UNKNOWN');
-  if (status === 'KIT_PENDING') {
+  if (['KIT_PENDING', 'PENDING'].includes(status)) {
     return replyPrivate(interaction,
       'Este kit ainda está guardado como pendência no Minecraft e pode ser recebido depois. Resolva/remova a pendência no servidor antes de registrar um estorno.');
   }
@@ -1106,7 +1135,8 @@ async function requestStockRelease(interaction) {
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (status !== 'KIT_DELIVERED' && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
+  if (!['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)
+      && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
     return replyPrivate(interaction,
       'Ainda não existe um resultado final seguro para liberar o estoque. Estado atual: ' + status +
       '. Não cancele enquanto a Bridge ou o Minecraft ainda puderem concluir a entrega.');
@@ -1356,7 +1386,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     'KIT_CORRUPT',
     'INVALID_REQUEST'
   ]);
-  if (ticket.deliveryStatus === 'KIT_PENDING' || ticket.deliveryStatus === 'KIT_DELIVERED') {
+  if (['KIT_PENDING', 'PENDING', 'KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
     throw new Error('Este pedido já está pendente/entregue e não pode gerar outra entrega.');
   }
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'
@@ -1418,11 +1448,12 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       message: String(error.message || '').slice(0, 500)
     });
     try {
-      await channel.send({
+      await replaceOrderTicketMessage(channel, current, {
         content: timedOut
-          ? 'O Minecraft não respondeu nas duas tentativas automáticas. O mesmo identificador foi mantido e o pedido continua salvo. A equipe pode consultar ou tentar novamente com o mesmo ID.'
+          ? 'A entrega ainda não recebeu confirmação do Minecraft. O pedido continua salvo e pode ser consultado novamente com o mesmo identificador.'
           : 'A conexão com o Minecraft está indisponível. O pedido permanece salvo para recuperação; não crie outra compra.',
-        components: [makeDeliveryRetryControls('same')]
+        components: [makeDeliveryRetryControls('same')],
+        allowedMentions: { users: [ticket.userId], roles: [] }
       });
     } catch (notificationError) {
       console.error('[Asthen] Não foi possível publicar o aviso de falha de conexão:', notificationError.message);
@@ -1441,8 +1472,16 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
   }
 
   const status = String(result.status || 'UNKNOWN');
+  const alreadyOwnedBackpack = status === 'ALREADY_OWNED'
+    && isPermanentBackpackProduct(current);
   const resultAt = new Date().toISOString();
   updateTicket(ticket.channelId, {
+    ...(alreadyOwnedBackpack ? {
+      orderStatus: 'cancelled',
+      purchaseCancellationReason: 'ALREADY_OWNED',
+      purchaseCancelledAt: resultAt,
+      refundStatus: 'manual_required'
+    } : {}),
     deliveryStatus: status,
     deliveryResponse: String(result.message || ''),
     deliveryUpdatedAt: resultAt,
@@ -1459,23 +1498,29 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     at: resultAt
   });
 
-  const success = status === 'KIT_DELIVERED' || status === 'KIT_PENDING';
+  const success = ['KIT_DELIVERED', 'KIT_PENDING', 'SUCCESS', 'OK', 'PENDING'].includes(status);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && getBridgeJob(requestId)?.result?.status === 'TIMEOUT';
   const canRetryWithNewRequest = retryableFinalFailures.has(status) || pluginFinalTimeout;
   try {
-    await channel.send({
-      content: makeDeliveryMessage({
-        ...result,
-        status,
-        userId: ticket.userId,
-        player: result.player || current.minecraftNick,
-        kitDisplayName: current.kitDisplayName,
-        kit: current.kitName,
-        message: friendlyDeliveryMessage(status, result.message),
-        pendingReason: status === 'KIT_PENDING' && /offline/i.test(String(result.message || '')) ? 'offline' : 'inventory'
-      }),
-      ...(success ? {} : canRetryWithNewRequest ? { components: [makeDeliveryRetryControls('new')] } : {}),
+    const resultMessage = makeDeliveryMessage({
+      ...result,
+      status,
+      userId: ticket.userId,
+      player: result.player || current.minecraftNick,
+      kitDisplayName: current.kitDisplayName,
+      kit: current.kitName,
+      message: friendlyDeliveryMessage(status, result.message),
+      pendingReason: ['KIT_PENDING', 'PENDING'].includes(status) && /offline/i.test(String(result.message || '')) ? 'offline' : 'inventory'
+    });
+    const resultComponents = alreadyOwnedBackpack || success
+      ? [makeCloseRow()]
+      : canRetryWithNewRequest
+        ? [makeDeliveryRetryControls('new'), makeApprovedOrderControls()]
+        : [makeApprovedOrderControls(), makeCloseRow()];
+    await replaceOrderTicketMessage(channel, current, {
+      content: resultMessage,
+      components: resultComponents,
       allowedMentions: { users: [ticket.userId], roles: [] }
     });
     updateTicket(ticket.channelId, {
@@ -1502,7 +1547,12 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     }
   }
 
-  if (!success) {
+  if (alreadyOwnedBackpack) {
+    await notifyStaffPrivately(
+      interaction,
+      'DiscordKitBridge respondeu ALREADY_OWNED. O jogador já possui uma mochila permanente; o pedido foi cancelado no bot e nenhuma nova concessão foi feita. O Pix precisa ser conferido e reembolsado manualmente pela equipe, pois o bot não está conectado a um provedor de estorno.'
+    );
+  } else if (!success) {
     try {
       await notifyStaffPrivately(
         interaction,
@@ -1548,11 +1598,11 @@ async function retryApprovedDelivery(interaction, mode) {
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
   }
-  if (ticket.deliveryStatus === 'KIT_PENDING') {
-    return replyPrivate(interaction, 'O kit já está guardado no Minecraft. Não crie outra entrega; o plugin atualizará este pedido quando o jogador retirar a pendência.');
+  if (['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus)) {
+    return replyPrivate(interaction, 'O produto já está pendente no servidor. Não crie outra tentativa; o plugin atualizará este pedido quando concluir a concessão/entrega.');
   }
-  if (ticket.deliveryStatus === 'KIT_DELIVERED') {
-    return replyPrivate(interaction, 'O plugin já confirmou a entrega deste kit. Uma nova tentativa não será criada.');
+  if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
+    return replyPrivate(interaction, 'O plugin já confirmou a entrega deste produto. Uma nova tentativa não será criada.');
   }
   if (mode !== 'same' && mode !== 'new') {
     return replyPrivate(interaction, 'Modo de tentativa inválido.');

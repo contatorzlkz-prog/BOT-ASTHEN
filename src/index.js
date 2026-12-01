@@ -2,8 +2,10 @@ import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
-import { flushSupabaseSync, getNextBrasiliaSundayAt } from './supabase.js';
-import { makeDeliveryMessage, makeDeliveryRetryControls, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
+import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { isPermanentBackpackProduct } from './products.js';
+import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
@@ -186,11 +188,108 @@ async function discoverGuildChannels(guild) {
 
 async function findTicketChannel(client, ticket) {
   if (!ticket) return null;
-  const guild = client.guilds.cache.get(ticket.guildId)
-    ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
-  if (!guild) return null;
-  return guild.channels.cache.get(ticket.channelId)
-    ?? await guild.channels.fetch(ticket.channelId).catch(() => null);
+
+  let guild = client.guilds.cache.get(ticket.guildId);
+  if (!guild) {
+    try {
+      guild = await client.guilds.fetch(ticket.guildId);
+    } catch (error) {
+      console.error(
+        '[Asthen Bridge] Não foi possível localizar o servidor do ticket ' +
+        String(ticket.channelId) + ' (guild ' + String(ticket.guildId) + '):',
+        error.message
+      );
+      return null;
+    }
+  }
+  if (!guild) {
+    console.error('[Asthen Bridge] Servidor ausente para o ticket ' + String(ticket.channelId) + '.');
+    return null;
+  }
+
+  const cached = guild.channels.cache.get(ticket.channelId);
+  if (cached) return cached;
+
+  try {
+    return await guild.channels.fetch(ticket.channelId);
+  } catch (error) {
+    const code = Number(error?.code ?? error?.rawError?.code ?? error?.status);
+    if (code === 10003 || code === 404) {
+      console.warn('[Asthen Bridge] O canal privado do ticket foi removido: ' + String(ticket.channelId) + '. O resultado permanece salvo.');
+    } else {
+      console.error(
+        '[Asthen Bridge] Não foi possível acessar o canal privado do ticket ' +
+        String(ticket.channelId) + '. Verifique ViewChannel/ReadMessageHistory do bot. Código: ' +
+        String(code || 'desconhecido') + '. ' + String(error.message || '')
+      );
+    }
+    return null;
+  }
+}
+
+async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
+  const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
+  if (current.backpackAlreadyOwnedAdminNotificationSent === true) return;
+  const guild = client.guilds.cache.get(current.guildId)
+    ?? await client.guilds.fetch(current.guildId).catch(() => null);
+  if (!guild) throw new Error('Servidor Discord não encontrado para registrar ALREADY_OWNED.');
+
+  const config = getGuildConfig(current.guildId);
+  const logsChannel = config.logsChannelId
+    ? guild.channels.cache.get(config.logsChannelId)
+      ?? await guild.channels.fetch(config.logsChannelId).catch(() => null)
+    : null;
+  if (!logsChannel?.send) throw new Error('Canal #logs não está disponível para registrar ALREADY_OWNED.');
+
+  let stockNote = 'A mochila não utiliza reserva semanal.';
+  if (current.stockReservationId && !current.stockReleasedAt) {
+    try {
+      const release = await releaseWeeklyKitStock({
+        guildId: current.guildId,
+        requestId: current.stockReservationId
+      });
+      if (release.ok) {
+        stockNote = 'A reserva semanal antiga foi liberada automaticamente.';
+        updateTicket(current.channelId, {
+          stockReleasedAt: new Date().toISOString(),
+          stockReleaseReason: 'ALREADY_OWNED: produto já possuído; reserva liberada automaticamente.',
+          stockReleasedBy: 'DiscordKitBridge'
+        });
+      } else {
+        stockNote = 'A reserva semanal não foi liberada automaticamente (' + String(release.reason || 'motivo desconhecido') + '); a equipe precisa conferir o estoque.';
+      }
+    } catch (error) {
+      stockNote = 'Falha ao liberar uma reserva semanal antiga: ' + String(error.message || 'erro desconhecido');
+    }
+  }
+
+  const cancellationNote = [
+    'ALREADY_OWNED: o jogador já possui a mochila permanente.',
+    'Compra cancelada no BOT-ASTHEN; o plugin não concedeu outra mochila.',
+    'Reembolso Pix manual necessário: o bot não possui integração de estorno.',
+    stockNote
+  ].join(' ');
+
+  await logsChannel.send({
+    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
+      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+    embeds: [makeOrderLogEmbed({
+      ticket: {
+        ...current,
+        orderStatus: 'cancelled',
+        purchaseCancellationReason: 'ALREADY_OWNED',
+        stockReleaseReason: cancellationNote
+      },
+      decision: 'already_owned',
+      staffUser: 'DiscordKitBridge'
+    })],
+    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
+  });
+  updateTicket(current.channelId, {
+    backpackAlreadyOwnedAdminNotificationSent: true,
+    backpackAlreadyOwnedAdminNotificationPending: false,
+    backpackCancellationNote: cancellationNote
+  });
 }
 
 async function handleBridgeResult(client, event) {
@@ -203,12 +302,23 @@ async function handleBridgeResult(client, event) {
 
   const result = event.result || {};
   const status = String(result.status || 'UNKNOWN');
-  if (ticket.deliveryResultNotificationSent === true) return;
+  const alreadyOwnedBackpack = status === 'ALREADY_OWNED'
+    && isPermanentBackpackProduct(ticket);
+  if (ticket.deliveryResultNotificationSent === true
+      && (!alreadyOwnedBackpack || ticket.backpackAlreadyOwnedAdminNotificationSent === true)) return;
 
+  const resultAt = new Date().toISOString();
   updateTicket(ticket.channelId, {
+    ...(alreadyOwnedBackpack ? {
+      orderStatus: 'cancelled',
+      purchaseCancellationReason: 'ALREADY_OWNED',
+      purchaseCancelledAt: resultAt,
+      refundStatus: 'manual_required',
+      backpackAlreadyOwnedAdminNotificationPending: true
+    } : {}),
     deliveryStatus: status,
     deliveryResponse: String(result.message || ''),
-    deliveryUpdatedAt: new Date().toISOString(),
+    deliveryUpdatedAt: resultAt,
     deliveryError: null,
     deliveryPluginFinal: true,
     deliveryResultNotificationPending: true
@@ -220,6 +330,23 @@ async function handleBridgeResult(client, event) {
     status,
     message: String(result.message || '').slice(0, 500)
   });
+
+  if (alreadyOwnedBackpack) {
+    try {
+      await notifyBackpackAlreadyOwnedStaff(client, {
+        ...ticket,
+        orderStatus: 'cancelled',
+        purchaseCancellationReason: 'ALREADY_OWNED',
+        refundStatus: 'manual_required'
+      }, requestId);
+    } catch (error) {
+      console.error('[Asthen Bridge] Não foi possível registrar ALREADY_OWNED em #logs:', error.message);
+      updateTicket(ticket.channelId, {
+        backpackAlreadyOwnedAdminNotificationPending: true,
+        backpackAlreadyOwnedAdminNotificationError: String(error.message || 'Falha ao avisar a equipe.')
+      });
+    }
+  }
 
   // Normal in-process delivery displays its own response. This path is for
   // results recovered after a bot restart or received after the original timeout.
@@ -242,7 +369,7 @@ async function retryPendingDeliveryNotification(client, channelId) {
     player: ticket.minecraftNick,
     platform: ticket.platform,
     kit: ticket.kitDisplayName || ticket.kitName,
-    pendingReason: ticket.deliveryStatus === 'KIT_PENDING' && /offline/i.test(String(ticket.deliveryResponse || ''))
+    pendingReason: ['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus) && /offline/i.test(String(ticket.deliveryResponse || ''))
       ? 'offline'
       : 'inventory'
   };
@@ -258,9 +385,9 @@ async function retryPendingDeliveryNotification(client, channelId) {
   const canRetryWithSameRequest = ticket.deliveryStatus === 'WAITING'
     || (ticket.deliveryStatus === 'TIMEOUT' && Boolean(bridgeJob) && !bridgeJob.result);
   const retryMode = canRetryWithNewRequest ? 'new' : canRetryWithSameRequest ? 'same' : null;
-  await channel.send({
+  await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({ ...result, userId: ticket.userId }),
-    ...(retryMode ? { components: [makeDeliveryRetryControls(retryMode)] } : {}),
+    components: retryMode ? [makeDeliveryRetryControls(retryMode)] : [makeCloseRow()],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -313,7 +440,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
     return;
   }
 
-  await channel.send({
+  await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({
       status: 'KIT_DELIVERED',
       userId: ticket.userId,
@@ -321,6 +448,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
       kitDisplayName: ticket.kitDisplayName,
       kit: ticket.kitName
     }),
+    components: [makeCloseRow()],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -332,6 +460,9 @@ async function handleBridgeDeliveryUpdate(client, event) {
 async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
+      if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
+        await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
+      }
       if (ticket.deliveryResultNotificationPending === true) {
         await retryPendingDeliveryNotification(client, ticket.channelId);
       }

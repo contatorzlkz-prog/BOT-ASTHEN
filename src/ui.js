@@ -6,7 +6,7 @@ import {
   StringSelectMenuBuilder
 } from 'discord.js';
 import { CONFIG, hexToInt } from './config.js';
-import { PIX_KEY_DEFAULT } from './pix.js';
+import { isPermanentBackpackProduct } from './products.js';
 
 export const PANEL_LAYOUT_VERSION = '2.25.0';
 
@@ -85,7 +85,8 @@ function canBuyKit(kit) {
     && kit?.missingFromPlugin !== true
     && kit?.pluginForSale === true
     && kit?.forSale === true
-    && !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0);
+    && (isPermanentBackpackProduct(kit)
+      || !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0));
 }
 
 export function makeRegistrationPanel() {
@@ -161,7 +162,8 @@ export function makeCatalogMenu(kits = [], page = 0) {
     .setMinValues(1)
     .setMaxValues(1)
     .addOptions(listed.map(kit => {
-      const hasWeeklyStock = Number.isInteger(kit.weeklyRemaining);
+      const hasWeeklyStock = !isPermanentBackpackProduct(kit)
+        && Number.isInteger(kit.weeklyRemaining);
       const soldOut = hasWeeklyStock && kit.weeklyRemaining <= 0;
       const available = canBuyKit(kit);
       const weeklyLimit = Number.isInteger(kit.weeklyLimit) && kit.weeklyLimit > 0
@@ -310,7 +312,7 @@ export function makeKitPreviewEmbed(kit) {
       { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
       { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
     );
-  if (Number.isInteger(kit.weeklyRemaining)) {
+  if (!isPermanentBackpackProduct(kit) && Number.isInteger(kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque desta semana',
       value: kit.weeklyRemaining + '/' + (kit.weeklyLimit || 10) +
@@ -366,7 +368,7 @@ export function makePurchaseReviewEmbed(draft) {
       { name: 'Preço', value: String(draft.kit.price), inline: true },
       { name: 'Identificação Minecraft', value: String(draft.minecraftNick || 'Não cadastrada'), inline: true }
     );
-  if (Number.isInteger(draft.kit.weeklyRemaining)) {
+  if (!isPermanentBackpackProduct(draft.kit) && Number.isInteger(draft.kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque semanal',
       value: draft.kit.weeklyRemaining + '/' + (draft.kit.weeklyLimit || 10) +
@@ -399,41 +401,41 @@ export function makePlatformControls(draft) {
 
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
-  const embed = new EmbedBuilder()
+  const backpack = isPermanentBackpackProduct(kit);
+  const description = backpack
+    ? 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. O servidor verifica se o jogador já possui a mochila.'
+    : 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. A equipe confirma após conferir o pagamento.';
+  return new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Pagamento · ' + displayKitName(kit))
-    .setDescription(
-      (userId ? '**Comprador:** <@' + userId + '>\n\n' : '') +
-      'Faça o Pix no valor indicado; informe o valor manualmente no banco. Depois envie a foto ou o arquivo do comprovante aqui. ' +
-      'A equipe confere o pagamento antes de reservar uma unidade e solicitar a entrega.'
-    )
-    .addFields(
-      { name: 'Kit', value: displayKitName(kit), inline: true },
-      { name: 'Valor', value: String(kit.price || '—'), inline: true },
-      { name: 'Nick', value: String(minecraftNick || '—'), inline: true },
-      { name: 'Edição', value: 'Bedrock', inline: true },
-      { name: 'Limite semanal', value: '10 unidades por kit. A unidade é reservada após a aprovação do pagamento.', inline: false },
-      { name: 'Chave Pix', value: '\x60' + PIX_KEY_DEFAULT + '\x60', inline: true },
-      { name: 'Comprovante', value: 'Anexe a imagem ou o PDF nesta conversa.', inline: false }
-    )
+    .setDescription(description)
+    .addFields({
+      name: 'Nick Minecraft',
+      value: String(minecraftNick || 'Não cadastrado'),
+      inline: true
+    })
+    .setImage('attachment://pix-keybytes.png')
     .setTimestamp();
-
-  const kitImage = safeImageUrl(kit.imageUrl);
-  if (kitImage) embed.setThumbnail(kitImage);
-  embed.setImage('attachment://pix-keybytes.png');
-  return embed;
 }
-
 
 export function makeDeliveryMessage(result) {
   const status = String(result.status || 'UNKNOWN');
   const kit = displayKitName({ displayName: result.kitDisplayName || result.kit, name: result.kit || 'Kit' });
   const player = normalizeVisibleText(result.player || 'jogador');
   const mention = result.userId ? '<@' + result.userId + '> ' : '';
-  if (status === 'KIT_DELIVERED') {
+  if (status === 'ALREADY_OWNED' && isPermanentBackpackProduct(result)) {
+    return mention + '❌ Sua compra da mochila foi cancelada: **' + player + '** já possui uma mochila permanente. Nenhuma nova mochila foi concedida. A equipe foi avisada para verificar o reembolso Pix.';
+  }
+  if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status) && isPermanentBackpackProduct(result)) {
+    return mention + '✅ A mochila permanente foi ativada para **' + player + '** no servidor.';
+  }
+  if (status === 'KIT_DELIVERED' || status === 'SUCCESS' || status === 'OK') {
     return mention + '✅ Kit **' + kit + '** entregue para **' + player + '** no Minecraft.';
   }
-  if (status === 'KIT_PENDING') {
+  if (status === 'PENDING' && isPermanentBackpackProduct(result)) {
+    return mention + '🕒 A concessão da mochila permanente está pendente no servidor. A equipe foi avisada; não é necessário liberar espaço no inventário nem usar /dk claim.';
+  }
+  if (status === 'KIT_PENDING' || status === 'PENDING') {
     return mention + (result.pendingReason === 'offline'
       ? '🕒 O kit **' + kit + '** foi reservado. Ele será entregue quando **' + player + '** entrar no servidor.'
       : '🕒 O kit **' + kit + '** ficou guardado. Libere um espaço no inventário e use /dk claim para receber.');
@@ -520,7 +522,7 @@ export function makeOrderControls() {
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('pix:copy')
-      .setLabel('Copiar chave Pix')
+      .setLabel('Copiar Pix')
       .setStyle(ButtonStyle.Primary)
   );
 }
@@ -556,12 +558,14 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
   const closed = decision === 'closed_without_result';
   const approved = decision === 'approved';
   const released = decision === 'refunded';
+  const alreadyOwned = decision === 'already_owned';
   return new EmbedBuilder()
-    .setColor(closed ? 0xD49B42 : approved ? 0x3BA55D : released ? 0xD45B5B : 0xD45B5B)
+    .setColor(closed ? 0xD49B42 : approved ? 0x3BA55D : released || alreadyOwned ? 0xD45B5B : 0xD45B5B)
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
-        : released ? 'Pedido cancelado / estornado'
-          : 'Pedido recusado')
+        : alreadyOwned ? 'Mochila já possuída · compra cancelada'
+          : released ? 'Pedido cancelado / estornado'
+            : 'Pedido recusado')
     .addFields(
       { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
       { name: 'Kit', value: String(ticket.kitName || '—'), inline: true },
@@ -570,7 +574,11 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Edição', value: 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
-      ...(released ? [{ name: 'Motivo', value: String(ticket.stockReleaseReason || 'Não informado').slice(0, 1000), inline: false }] : [])
+      ...((released || alreadyOwned) ? [{
+        name: alreadyOwned ? 'Resultado / ação necessária' : 'Motivo',
+        value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
+        inline: false
+      }] : [])
     )
     .setTimestamp();
 }
