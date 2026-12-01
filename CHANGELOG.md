@@ -7,6 +7,8 @@
 - Isenta a mochila permanente do limite semanal de 10 unidades; kits comuns mantêm o estoque e o fluxo atuais.
 - Aceita `SUCCESS` e `PENDING` preservando a semântica interna de concluído e pendente.
 - Mantém a concessão da mochila no servidor, sem entrega de item físico pelo bot.
+- Simplifica o cartão Pix: valor, nick e QR, sem repetir chave e limite semanal em campos separados.
+- Atualiza a mensagem original do pedido conforme aprovação, pendência e entrega, reduzindo mensagens duplicadas no ticket.
 
 ## 2.25.2 — 27/11/2026 · Publicação de vídeos mais limpa
 
