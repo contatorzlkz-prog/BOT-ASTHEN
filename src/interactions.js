@@ -1115,7 +1115,7 @@ async function requestStockRelease(interaction) {
   }
 
   const status = String(ticket.deliveryStatus || 'UNKNOWN');
-  if (['KIT_PENDING', 'PENDING'].includes(status)) {
+  if (isPendingDelivery(status)) {
     return replyPrivate(interaction,
       'Este kit ainda está guardado como pendência no Minecraft e pode ser recebido depois. Resolva/remova a pendência no servidor antes de registrar um estorno.');
   }
@@ -1126,7 +1126,7 @@ async function requestStockRelease(interaction) {
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (!['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)
+  if (!isSuccessfulDelivery(status)
       && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
     return replyPrivate(interaction,
       'Ainda não existe um resultado final seguro para liberar o estoque. Estado atual: ' + status +
@@ -1158,7 +1158,7 @@ async function requestStockRelease(interaction) {
   const gameConfirmation = new TextInputBuilder()
     .setCustomId('game-confirmation')
     .setLabel('Confirmação do estado do kit no Minecraft')
-    .setPlaceholder(status === 'KIT_DELIVERED' ? 'KIT REMOVIDO' : 'NAO ENTREGUE')
+    .setPlaceholder(requiresDeliveredItemRemoval(status) ? 'KIT REMOVIDO' : 'NAO ENTREGUE')
     .setStyle(TextInputStyle.Short)
     .setMinLength(12)
     .setMaxLength(12)
