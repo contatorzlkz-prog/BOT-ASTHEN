@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeliveryMessage, makeOrderEmbed } from '../src/ui.js';
+import { makeDeliveryEmbed, makeDeliveryMessage, makeOrderEmbed } from '../src/ui.js';
 
 test('cartão Pix compacto mantém QR, valor e nick sem campos repetidos', () => {
   const data = makeOrderEmbed({
@@ -39,4 +39,27 @@ test('SUCCESS da mochila confirma concessão sem falar em item físico', () => {
 
   assert.match(message, /mochila permanente foi ativada/);
   assert.doesNotMatch(message, /Shulker|inventário|item físico/i);
+});
+
+test('PENDING aparece como pendência no embed de status', () => {
+  const embed = makeDeliveryEmbed({
+    status: 'PENDING',
+    player: 'ElberXS1',
+    kit: 'mochila',
+    message: 'Concessão pendente no servidor.'
+  }).toJSON();
+
+  assert.equal(embed.title, 'Kit guardado para retirada');
+  assert.equal(embed.fields.find(field => field.name === 'Status').value, 'PENDING');
+});
+
+test('SUCCESS aparece como entrega concluída no embed de status', () => {
+  const embed = makeDeliveryEmbed({
+    status: 'SUCCESS',
+    player: 'ElberXS1',
+    kit: 'mochila'
+  }).toJSON();
+
+  assert.equal(embed.title, 'Kit entregue no Minecraft');
+  assert.equal(embed.fields.find(field => field.name === 'Status').value, 'SUCCESS');
 });
