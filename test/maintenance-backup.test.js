@@ -78,3 +78,47 @@ test('runtime lock prevents a second process and is removable', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('backup rejeita symlink no lugar de arquivo protegido pelo manifesto', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asthen-backup-symlink-'));
+  const projectDir = path.join(root, 'project');
+  const dataDir = path.join(projectDir, 'data');
+  const backupDir = path.join(projectDir, 'backups');
+  fs.mkdirSync(dataDir, { recursive: true });
+  const outside = path.join(root, 'outside-state.json');
+
+  try {
+    fs.writeFileSync(path.join(dataDir, 'state.json'), '{"guilds":{}}\n');
+    fs.writeFileSync(outside, '{"guilds":{"external":true}}\n');
+    const backup = createBackup({ projectDir, dataDir, backupDir });
+    const target = path.join(backupDir, backup.id, 'data', 'state.json');
+    fs.rmSync(target, { force: true });
+    fs.symlinkSync(outside, target);
+
+    const result = verifyBackup(backup.id, { projectDir, backupDir });
+    assert.equal(result.valid, false);
+    assert.match(result.error, /simbólicos|Integridade inválida/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('backup rejeita manifesto copiado para uma pasta com outro identificador', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asthen-backup-manifest-id-'));
+  const projectDir = path.join(root, 'project');
+  const dataDir = path.join(projectDir, 'data');
+  const backupDir = path.join(projectDir, 'backups');
+  fs.mkdirSync(dataDir, { recursive: true });
+
+  try {
+    fs.writeFileSync(path.join(dataDir, 'state.json'), '{"guilds":{}}\n');
+    const backup = createBackup({ projectDir, dataDir, backupDir });
+    const renamed = 'asthen-20990101T000000Z-1234abcd';
+    fs.cpSync(path.join(backupDir, backup.id), path.join(backupDir, renamed), { recursive: true });
+    const result = verifyBackup(renamed, { projectDir, backupDir });
+    assert.equal(result.valid, false);
+    assert.match(result.error, /identificador do manifesto/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
