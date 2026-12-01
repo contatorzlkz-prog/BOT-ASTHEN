@@ -6,7 +6,6 @@ import {
   StringSelectMenuBuilder
 } from 'discord.js';
 import { CONFIG, hexToInt } from './config.js';
-import { PIX_KEY_DEFAULT } from './pix.js';
 import { isPermanentBackpackProduct } from './products.js';
 
 export const PANEL_LAYOUT_VERSION = '2.25.0';
