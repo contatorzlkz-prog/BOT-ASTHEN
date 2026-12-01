@@ -277,25 +277,38 @@ function startBridge(opts) {
     return new Promise((resolve, reject) => {
       const chunks = [];
       let size = 0;
+      let tooLarge = false;
+      let settled = false;
+      const fail = error => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+
       req.on('data', chunk => {
+        if (tooLarge || settled) return;
         size += chunk.length;
         if (size > maxBody) {
-          reject(Object.assign(new Error('corpo grande demais'), { code: 413 }));
-          req.destroy();
+          tooLarge = true;
+          chunks.length = 0;
           return;
         }
         chunks.push(chunk);
       });
       req.on('end', () => {
+        if (tooLarge) {
+          return fail(Object.assign(new Error('corpo grande demais'), { code: 413 }));
+        }
         try {
           const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
           if (!isRecord(parsed)) throw new Error('O corpo precisa ser um objeto JSON.');
+          settled = true;
           resolve(parsed);
         } catch (error) {
-          reject(Object.assign(new Error('JSON inválido: ' + error.message), { code: 400 }));
+          fail(Object.assign(new Error('JSON inválido: ' + error.message), { code: 400 }));
         }
       });
-      req.on('error', reject);
+      req.on('error', fail);
     });
   }
 
@@ -649,10 +662,16 @@ function startBridge(opts) {
     } catch (error) {
       log.error && log.error('[asthen-bridge] erro HTTP:', error.message);
       if (!res.headersSent) {
-        return sendJson(res, error.code === 413 || error.code === 400 ? error.code : 500, {
+        const httpStatus = error.code === 413 ? 413 : error.code === 400 ? 400 : 500;
+        const resultStatus = error.code === 413
+          ? 'PAYLOAD_TOO_LARGE'
+          : error.code === 400 ? 'INVALID_JSON' : 'ERROR';
+        return sendJson(res, httpStatus, {
           success: false,
-          status: 'ERROR',
-          message: 'Não foi possível processar a solicitação.'
+          status: resultStatus,
+          message: error.code === 413
+            ? 'O corpo da solicitação ultrapassa o limite permitido.'
+            : 'Não foi possível processar a solicitação.'
         });
       }
       if (!res.writableEnded) res.destroy();
