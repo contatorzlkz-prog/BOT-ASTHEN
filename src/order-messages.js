@@ -5,30 +5,52 @@ function isMissingMessage(error) {
   return code === 10008 || code === 10003 || error?.status === 404;
 }
 
+function isOrderPaymentMessage(message) {
+  if (!message?.author?.bot) return false;
+  return (message.embeds || []).some(embed =>
+    String(embed?.title || '').startsWith('Pagamento ·')
+  ) || (message.components || []).some(row =>
+    (row.components || []).some(component =>
+      component.customId === 'order:approve'
+    )
+  );
+}
+
 export async function replaceOrderTicketMessage(channel, ticket, payload) {
+  let message = null;
   const messageId = String(ticket?.orderMessageId || '').trim();
+
   if (messageId && channel?.messages?.fetch) {
     try {
-      const message = await channel.messages.fetch(messageId);
-      await message.edit({
-        ...payload,
-        embeds: payload.embeds || [],
-        attachments: [],
-        allowedMentions: payload.allowedMentions || { users: [], roles: [] }
-      });
-      return message;
+      message = await channel.messages.fetch(messageId);
     } catch (error) {
-      if (!isMissingMessage(error)) {
-        // A missing original message is recoverable by posting one replacement.
-        // Permission/network errors are not silently hidden.
-        throw error;
-      }
+      if (!isMissingMessage(error)) throw error;
     }
   }
 
-  const message = await channel.send(payload);
-  if (ticket?.channelId && message?.id) {
-    updateTicket(ticket.channelId, { orderMessageId: message.id });
+  // Older open tickets do not have orderMessageId yet. Find their original
+  // payment card so the first post-upgrade result edits it instead of duplicating it.
+  if (!message && channel?.messages?.fetch) {
+    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    message = recent?.find(isOrderPaymentMessage) || null;
+    if (message?.id && ticket?.channelId) {
+      updateTicket(ticket.channelId, { orderMessageId: message.id });
+    }
   }
-  return message;
+
+  if (message) {
+    await message.edit({
+      ...payload,
+      embeds: payload.embeds || [],
+      attachments: [],
+      allowedMentions: payload.allowedMentions || { users: [], roles: [] }
+    });
+    return message;
+  }
+
+  const sent = await channel.send(payload);
+  if (ticket?.channelId && sent?.id) {
+    updateTicket(ticket.channelId, { orderMessageId: sent.id });
+  }
+  return sent;
 }
