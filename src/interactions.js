@@ -59,6 +59,7 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
+import { isDeliveryDelivered, isDeliveryPending, isRetryableFinalDeliveryFailure } from './delivery-status.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -780,11 +781,12 @@ async function closeTicket(interaction) {
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
-      && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
+      && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING'].includes(ticket.deliveryStatus)
+        || isDeliveryPending(ticket.deliveryStatus))) {
     return replyPrivate(interaction, 'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou faça a reconciliação com a equipe.');
   }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
-      && !['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
+      && !isDeliveryDelivered(ticket.deliveryStatus)
       && !ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A entrega não foi confirmada. Antes de fechar este pedido, tente novamente ou use "Registrar cancelamento/estorno" depois de concluir o cancelamento/reembolso. A reserva semanal só é liberada após essa confirmação.');
   }
@@ -1114,19 +1116,14 @@ async function requestStockRelease(interaction) {
   }
 
   const status = String(ticket.deliveryStatus || 'UNKNOWN');
-  if (['KIT_PENDING', 'PENDING'].includes(status)) {
+  if (isDeliveryPending(status)) {
     return replyPrivate(interaction,
       'Este kit ainda está guardado como pendência no Minecraft e pode ser recebido depois. Resolva/remova a pendência no servidor antes de registrar um estorno.');
   }
-  const safeFinalFailures = new Set([
-    'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
-    'KIT_NOT_FOUND', 'KIT_DISABLED', 'INVENTORY_FULL', 'DELIVERY_DISABLED',
-    'KIT_CORRUPT', 'INVALID_REQUEST'
-  ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (!['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)
-      && !safeFinalFailures.has(status) && !pluginFinalTimeout) {
+  if (!isDeliveryDelivered(status)
+      && !isRetryableFinalDeliveryFailure(status) && !pluginFinalTimeout) {
     return replyPrivate(interaction,
       'Ainda não existe um resultado final seguro para liberar o estoque. Estado atual: ' + status +
       '. Não cancele enquanto a Bridge ou o Minecraft ainda puderem concluir a entrega.');
@@ -1157,7 +1154,7 @@ async function requestStockRelease(interaction) {
   const gameConfirmation = new TextInputBuilder()
     .setCustomId('game-confirmation')
     .setLabel('Confirmação do estado do kit no Minecraft')
-    .setPlaceholder(status === 'KIT_DELIVERED' ? 'KIT REMOVIDO' : 'NAO ENTREGUE')
+    .setPlaceholder(isDeliveryDelivered(status) ? 'KIT REMOVIDO' : 'NAO ENTREGUE')
     .setStyle(TextInputStyle.Short)
     .setMinLength(12)
     .setMaxLength(12)
@@ -1201,18 +1198,13 @@ async function submitStockReleaseInternal(interaction) {
   }
 
   const status = String(ticket.deliveryStatus || 'UNKNOWN');
-  const safeFinalFailures = new Set([
-    'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
-    'KIT_NOT_FOUND', 'KIT_DISABLED', 'INVENTORY_FULL', 'DELIVERY_DISABLED',
-    'KIT_CORRUPT', 'INVALID_REQUEST'
-  ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (status === 'KIT_PENDING') {
+  if (isDeliveryPending(status)) {
     return replyPrivate(interaction, 'A pendência ainda pode ser recebida no Minecraft. Resolva-a no servidor antes de liberar o estoque.');
   }
   const gameConfirmation = interaction.fields.getTextInputValue('game-confirmation').trim().toUpperCase();
-  if (status === 'KIT_DELIVERED') {
+  if (isDeliveryDelivered(status)) {
     if (gameConfirmation !== 'KIT REMOVIDO') {
       return replyPrivate(interaction, 'Não liberei o estoque. Primeiro remova o kit do jogador no Minecraft e confirme com KIT REMOVIDO.');
     }
@@ -1220,7 +1212,7 @@ async function submitStockReleaseInternal(interaction) {
     if (gameConfirmation !== 'NAO ENTREGUE') {
       return replyPrivate(interaction, 'Confirme NAO ENTREGUE somente depois de verificar que nenhuma Shulker Box está entregue ou pendente.');
     }
-    if (!safeFinalFailures.has(status) && !pluginFinalTimeout) {
+    if (!isRetryableFinalDeliveryFailure(status) && !pluginFinalTimeout) {
       return replyPrivate(interaction, 'O estado ' + status + ' não permite liberar a reserva com segurança. Aguarde a reconciliação da entrega.');
     }
   }
@@ -1318,14 +1310,16 @@ async function wait(ms) {
 
 function friendlyDeliveryMessage(status, originalMessage = '') {
   const original = String(originalMessage || '').toLowerCase();
-  if (status === 'KIT_PENDING' && original.includes('offline')) {
+  if (isDeliveryPending(status) && original.includes('offline')) {
     return 'O jogador estava offline. O plugin guardou o kit na fila e tentará entregá-lo automaticamente quando ele entrar no servidor. Isso exige kits.require-online: false no config.yml do plugin.';
   }
-  if (status === 'KIT_PENDING') {
+  if (isDeliveryPending(status)) {
     return 'O inventário estava cheio. O plugin guardou o kit completo como pendente e avisou o jogador para liberar pelo menos um espaço. Depois de liberar espaço, ele deve usar /dk claim.';
   }
   const messages = {
     KIT_DELIVERED: 'O plugin confirmou a entrega do kit.',
+    SUCCESS: 'O plugin confirmou a entrega do produto.',
+    OK: 'O plugin confirmou a entrega do produto.',
     PLAYER_OFFLINE: 'O jogador está offline, mas o plugin recusou colocar o kit na fila. Ative kits.require-online: false no config.yml do plugin e repita a entrega.',
     KIT_NOT_FOUND: 'O kit não foi encontrado no servidor. A equipe precisa conferir se ele ainda existe no plugin.',
     PLATFORM_MISMATCH: 'O Floodgate não identificou essa conexão como Bedrock. Confira a gamertag e a conexão pelo Geyser.',
@@ -1365,23 +1359,12 @@ async function processApprovedDelivery(channel, ticket, options = {}) {
 }
 
 async function processApprovedDeliveryInternal(channel, ticket, { newRequest = false, interaction = null, recovery = false } = {}) {
-  const retryableFinalFailures = new Set([
-    'PLAYER_OFFLINE',
-    'PLATFORM_MISMATCH',
-    'PLATFORM_UNVERIFIABLE',
-    'KIT_NOT_FOUND',
-    'KIT_DISABLED',
-    'INVENTORY_FULL',
-    'DELIVERY_DISABLED',
-    'KIT_CORRUPT',
-    'INVALID_REQUEST'
-  ]);
-  if (['KIT_PENDING', 'PENDING', 'KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
+  if (isDeliveryPending(ticket.deliveryStatus) || isDeliveryDelivered(ticket.deliveryStatus)) {
     throw new Error('Este pedido já está pendente/entregue e não pode gerar outra entrega.');
   }
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (newRequest && !retryableFinalFailures.has(ticket.deliveryStatus) && !previousPluginTimedOut) {
+  if (newRequest && !isRetryableFinalDeliveryFailure(ticket.deliveryStatus) && !previousPluginTimedOut) {
     throw new Error('Não é seguro criar outro request_id para o estado ' + String(ticket.deliveryStatus || 'desconhecido') + '.');
   }
   const requestId = newRequest
@@ -1488,10 +1471,10 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     at: resultAt
   });
 
-  const success = ['KIT_DELIVERED', 'KIT_PENDING', 'SUCCESS', 'OK', 'PENDING'].includes(status);
+  const success = isDeliveryDelivered(status) || isDeliveryPending(status);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && getBridgeJob(requestId)?.result?.status === 'TIMEOUT';
-  const canRetryWithNewRequest = retryableFinalFailures.has(status) || pluginFinalTimeout;
+  const canRetryWithNewRequest = isRetryableFinalDeliveryFailure(status) || pluginFinalTimeout;
   try {
     const resultMessage = makeDeliveryMessage({
       ...result,
@@ -1588,10 +1571,10 @@ async function retryApprovedDelivery(interaction, mode) {
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
   }
-  if (['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus)) {
+  if (isDeliveryPending(ticket.deliveryStatus)) {
     return replyPrivate(interaction, 'O produto já está pendente no servidor. Não crie outra tentativa; o plugin atualizará este pedido quando concluir a concessão/entrega.');
   }
-  if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
+  if (isDeliveryDelivered(ticket.deliveryStatus)) {
     return replyPrivate(interaction, 'O plugin já confirmou a entrega deste produto. Uma nova tentativa não será criada.');
   }
   if (mode !== 'same' && mode !== 'new') {
@@ -1601,17 +1584,6 @@ async function retryApprovedDelivery(interaction, mode) {
     return replyPrivate(interaction, 'Não encontrei o identificador da entrega anterior. A equipe precisa revisar o histórico antes de criar outra tentativa.');
   }
 
-  const retryableFinalFailures = new Set([
-    'PLAYER_OFFLINE',
-    'PLATFORM_MISMATCH',
-    'PLATFORM_UNVERIFIABLE',
-    'KIT_NOT_FOUND',
-    'KIT_DISABLED',
-    'INVENTORY_FULL',
-    'DELIVERY_DISABLED',
-    'KIT_CORRUPT',
-    'INVALID_REQUEST'
-  ]);
   const previousJob = getBridgeJob(ticket.deliveryRequestId || '');
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || previousJob?.result?.status === 'TIMEOUT');
