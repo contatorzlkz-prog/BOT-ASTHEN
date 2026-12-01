@@ -679,12 +679,9 @@ async function main() {
         void handleBridgeDeliveryUpdate(client, event).catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
-        const enabled = kits.filter(kit => kit.enabled).map(kit => kit.name);
-        let changedGuilds = 0;
         for (const guild of client.guilds.cache.values()) {
           const result = syncPluginKits(guild.id, kits);
           if (result.changed) {
-            changedGuilds += 1;
             try {
               await refreshShopCatalogPanel(guild);
             } catch (error) {
@@ -692,7 +689,6 @@ async function main() {
             }
           }
         }
-
       }
     });
     if (client.isReady()) {
