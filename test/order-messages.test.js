@@ -42,3 +42,27 @@ test('edita o cartão Pix antigo em vez de enviar uma segunda mensagem', async (
   assert.deepEqual(editPayload.embeds, []);
   assert.deepEqual(editPayload.attachments, []);
 });
+
+test('não publica outra mensagem quando falta permissão para ler o histórico do ticket', async () => {
+  let sent = false;
+  const channel = {
+    messages: {
+      async fetch() {
+        throw Object.assign(new Error('Missing Access'), { code: 50001 });
+      }
+    },
+    async send() {
+      sent = true;
+      return { id: 'duplicate-message' };
+    }
+  };
+
+  await assert.rejects(
+    replaceOrderTicketMessage(channel, { channelId: '123456789012345678' }, {
+      content: 'Kit entregue.',
+      components: []
+    }),
+    /Missing Access/
+  );
+  assert.equal(sent, false);
+});
