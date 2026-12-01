@@ -31,8 +31,10 @@ export async function replaceOrderTicketMessage(channel, ticket, payload) {
   // Older open tickets do not have orderMessageId yet. Find their original
   // payment card so the first post-upgrade result edits it instead of duplicating it.
   if (!message && channel?.messages?.fetch) {
-    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    message = recent?.find(isOrderPaymentMessage) || null;
+    // Fail closed: without history access, do not send a replacement that could
+    // duplicate the customer's payment card. Staff can restore permissions first.
+    const recent = await channel.messages.fetch({ limit: 50 });
+    message = recent.find(isOrderPaymentMessage) || null;
     if (message?.id && ticket?.channelId) {
       updateTicket(ticket.channelId, { orderMessageId: message.id });
     }
