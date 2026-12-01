@@ -239,7 +239,8 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   await logsChannel.send({
-    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
+      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
         ...current,
@@ -250,7 +251,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
       decision: 'already_owned',
       staffUser: 'DiscordKitBridge'
     })],
-    allowedMentions: { users: [], roles: [] }
+    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
   });
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
