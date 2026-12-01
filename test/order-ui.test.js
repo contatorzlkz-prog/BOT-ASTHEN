@@ -63,3 +63,15 @@ test('SUCCESS aparece como entrega concluída no embed de status', () => {
   assert.equal(embed.title, 'Kit entregue no Minecraft');
   assert.equal(embed.fields.find(field => field.name === 'Status').value, 'SUCCESS');
 });
+
+test('PENDING da mochila não orienta o jogador a usar claim ou esperar item físico', () => {
+  const embed = makeDeliveryEmbed({
+    status: 'PENDING',
+    kit: 'mochila',
+    player: 'ElberXS1',
+    message: 'Concessão pendente no servidor.'
+  }).toJSON();
+
+  assert.equal(embed.title, 'Mochila permanente pendente');
+  assert.doesNotMatch(embed.description, /Shulker|inventário|\\/dk claim/i);
+});
