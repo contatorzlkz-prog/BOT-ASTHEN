@@ -342,38 +342,15 @@ export function getGuildConfig(guildId) {
   return ensureGuildConfig(guildId);
 }
 
-const DEMO_KIT = Object.freeze({
-  id: 'asthen-demo-kit',
-  name: 'ASTHEN_DEMO_KIT',
-  displayName: 'Kit Demonstração',
-  description: 'Amostra visual da loja ASTHEN. Este item é apenas demonstrativo: não gera compra, Pix, estoque nem entrega no Minecraft.',
-  price: 'Apenas demonstração',
-  priceCents: null,
-  pluginForSale: false,
-  forSale: false,
-  pluginEnabled: false,
-  enabled: false,
-  manuallyUnavailable: false,
-  missingFromPlugin: false,
-  storeConfigured: true,
-  itemCount: 0,
-  demo: true
-});
-
 /**
- * Shows one non-purchasable sample only until the first plugin catalog sync.
- * The demo never enters state.json, Supabase, the inventory, or delivery queue.
+ * Only products synchronized from DiscordKitBridge can appear in the storefront.
+ * An empty catalog stays empty until the plugin supplies real products.
  */
 export function getShopKits(guildId) {
   const config = ensureGuildConfig(guildId);
-  const pluginKits = config.kits.filter(kit => kit.pluginManaged === true);
-
-  // Keep the demo only until the first real catalog arrives. An administrator
-  // may intentionally hide every real kit from the Discord storefront.
-  if (!pluginSyncedGuildsThisSession.has(guildId) || pluginKits.length === 0) {
-    return [{ ...DEMO_KIT }];
-  }
-  return pluginKits.filter(kit => kit.storeVisible !== false);
+  return config.kits.filter(kit =>
+    kit.pluginManaged === true && kit.storeVisible !== false
+  );
 }
 
 export function updateGuildConfig(guildId, changes) {
