@@ -45,8 +45,8 @@ test('PENDING aparece como pendência no embed de status', () => {
   const embed = makeDeliveryEmbed({
     status: 'PENDING',
     player: 'ElberXS1',
-    kit: 'mochila',
-    message: 'Concessão pendente no servidor.'
+    kit: 'KIT_NETH_OP',
+    message: 'O kit está pendente no servidor.'
   }).toJSON();
 
   assert.equal(embed.title, 'Kit guardado para retirada');
@@ -73,5 +73,5 @@ test('PENDING da mochila não orienta o jogador a usar claim ou esperar item fí
   }).toJSON();
 
   assert.equal(embed.title, 'Mochila permanente pendente');
-  assert.doesNotMatch(embed.description, /Shulker|inventário|\\/dk claim/i);
+  assert.doesNotMatch(embed.description, /Shulker|inventário|dk claim/i);
 });
