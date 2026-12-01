@@ -3,8 +3,9 @@ import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Rou
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
-import { makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
+import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
@@ -238,7 +239,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   await logsChannel.send({
-    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual.',
+    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
         ...current,
@@ -335,7 +336,7 @@ async function retryPendingDeliveryNotification(client, channelId) {
     player: ticket.minecraftNick,
     platform: ticket.platform,
     kit: ticket.kitDisplayName || ticket.kitName,
-    pendingReason: ticket.deliveryStatus === 'KIT_PENDING' && /offline/i.test(String(ticket.deliveryResponse || ''))
+    pendingReason: ['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus) && /offline/i.test(String(ticket.deliveryResponse || ''))
       ? 'offline'
       : 'inventory'
   };
@@ -351,9 +352,9 @@ async function retryPendingDeliveryNotification(client, channelId) {
   const canRetryWithSameRequest = ticket.deliveryStatus === 'WAITING'
     || (ticket.deliveryStatus === 'TIMEOUT' && Boolean(bridgeJob) && !bridgeJob.result);
   const retryMode = canRetryWithNewRequest ? 'new' : canRetryWithSameRequest ? 'same' : null;
-  await channel.send({
+  await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({ ...result, userId: ticket.userId }),
-    ...(retryMode ? { components: [makeDeliveryRetryControls(retryMode)] } : {}),
+    components: retryMode ? [makeDeliveryRetryControls(retryMode)] : [makeCloseRow()],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -406,7 +407,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
     return;
   }
 
-  await channel.send({
+  await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({
       status: 'KIT_DELIVERED',
       userId: ticket.userId,
@@ -414,6 +415,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
       kitDisplayName: ticket.kitDisplayName,
       kit: ticket.kitName
     }),
+    components: [makeCloseRow()],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -425,6 +427,9 @@ async function handleBridgeDeliveryUpdate(client, event) {
 async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
+      if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
+        await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
+      }
       if (ticket.deliveryResultNotificationPending === true) {
         await retryPendingDeliveryNotification(client, ticket.channelId);
       }
