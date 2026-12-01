@@ -58,6 +58,7 @@ import { registerPlayerForMember, validateMinecraftNick, validateRegistrationFor
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
+import { isPendingDelivery, isSuccessfulDelivery, requiresDeliveredItemRemoval } from './delivery-status.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
 
 const closingTickets = new Set();
@@ -1208,11 +1209,11 @@ async function submitStockReleaseInternal(interaction) {
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
-  if (status === 'KIT_PENDING') {
+  if (isPendingDelivery(status)) {
     return replyPrivate(interaction, 'A pendência ainda pode ser recebida no Minecraft. Resolva-a no servidor antes de liberar o estoque.');
   }
   const gameConfirmation = interaction.fields.getTextInputValue('game-confirmation').trim().toUpperCase();
-  if (status === 'KIT_DELIVERED') {
+  if (requiresDeliveredItemRemoval(status)) {
     if (gameConfirmation !== 'KIT REMOVIDO') {
       return replyPrivate(interaction, 'Não liberei o estoque. Primeiro remova o kit do jogador no Minecraft e confirme com KIT REMOVIDO.');
     }
