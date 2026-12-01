@@ -1,5 +1,6 @@
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder } from 'discord.js';
 import { normalizeChannelName } from './channel-discovery.js';
+import { readResponseBuffer } from './safe-download.js';
 
 const TIKTOK_HOSTS = new Set(['tiktok.com', 'www.tiktok.com']);
 const FRAME_HOSTS = new Set(['cdn.discordapp.com', 'media.discordapp.net']);
@@ -83,8 +84,8 @@ async function buildFrameAttachment(frame) {
 
   const response = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
   if (!response.ok) throw new Error('Não foi possível baixar a imagem anexada.');
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.length < 1 || buffer.length > MAX_FRAME_BYTES) {
+  const buffer = await readResponseBuffer(response, MAX_FRAME_BYTES);
+  if (buffer.length < 1) {
     throw new Error('A imagem do frame ultrapassa o limite de 8 MB.');
   }
 
