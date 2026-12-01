@@ -142,12 +142,12 @@ function makeKitAdminComponents(kits, page = 0) {
 }
 
 async function withCurrentStock(guildId, kits) {
-  const hasWeeklyKit = kits.some(kit => !kit.demo
-    && !isPermanentBackpackProduct(kit)
-    && isKitPurchasable(kit));
+  const hasWeeklyKit = kits.some(kit =>
+    !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
+  );
   if (!hasWeeklyKit) return kits;
   const snapshot = await getWeeklyKitStock(guildId);
-  return kits.map(kit => kit.demo || isPermanentBackpackProduct(kit)
+  return kits.map(kit => isPermanentBackpackProduct(kit)
     ? kit
     : withWeeklyStock([kit], snapshot)[0]);
 }
@@ -157,12 +157,12 @@ export async function getShopKitsWithCurrentStock(guildId) {
 }
 
 function catalogPromptText(kits) {
-  const hasWeeklyKits = kits.some(kit => !kit.demo
-    && !isPermanentBackpackProduct(kit)
-    && isKitPurchasable(kit));
-  const hasBackpack = kits.some(kit => !kit.demo
-    && isPermanentBackpackProduct(kit)
-    && isKitPurchasable(kit));
+  const hasWeeklyKits = kits.some(kit =>
+    !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
+  );
+  const hasBackpack = kits.some(kit =>
+    isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
+  );
   const notes = [];
   if (hasWeeklyKits) notes.push('Kits comuns têm até 10 unidades por semana; o estoque reinicia domingo às 00:00 (horário de Brasília).');
   if (hasBackpack) notes.push('A mochila é permanente e pode ser concedida uma única vez por jogador; o servidor verifica a propriedade antes de aprovar a concessão.');
@@ -477,20 +477,7 @@ async function continuePurchase(interaction) {
 
 async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = false) {
   const config = getGuildConfig(interaction.guildId);
-  const kit = kitId === 'asthen-demo-kit'
-    ? getShopKits(interaction.guildId).find(item => item.id === kitId)
-    : config.kits.find(item => item.id === kitId);
-
-  if (kit?.demo) {
-    const preview = {
-      content: 'Amostra da loja. Este item não pode ser comprado e não cria cobrança, reserva de estoque ou entrega.',
-      embeds: [makeKitPreviewEmbed(kit)],
-      components: []
-    };
-    return updateExistingMessage
-      ? interaction.update(preview)
-      : interaction.reply({ ...preview, flags: MessageFlags.Ephemeral });
-  }
+  const kit = config.kits.find(item => item.id === kitId);
 
   const player = getInteractionPlayerRegistration(interaction);
   if (!player?.minecraft_nick) {
