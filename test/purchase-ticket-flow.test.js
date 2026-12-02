@@ -21,7 +21,7 @@ function collectionFrom(map) {
 
 function makeTextChannel(id, { failSend = false } = {}) {
   const messages = new Map();
-  return {
+  const channel = {
     id,
     sends: [],
     isTextBased: () => true,
@@ -39,10 +39,11 @@ function makeTextChannel(id, { failSend = false } = {}) {
         edit: async next => Object.assign(message, next)
       };
       messages.set(message.id, message);
-      this?.sends?.push?.(payload);
+      channel.sends.push(payload);
       return message;
     }
   };
+  return channel;
 }
 
 function makeTicket(guildId, channelId, overrides = {}) {
