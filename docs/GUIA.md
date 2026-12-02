@@ -1,15 +1,17 @@
-# Guia do ASTHEN BOT
+# Guia operacional do ASTHEN BOT 2.25.8
 
-Guia operacional para instalar, configurar e manter o bot. O contrato técnico da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md); os endereços HTTPS estão em [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
+Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md); a publicação da API por HTTPS está em [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
 
 ## 1. Instalação
 
+Requisito: **Node.js 22 ou superior**.
+
 ### Windows
 
-1. Extraia o ZIP.
+1. Extraia o ZIP do projeto.
 2. Execute `INSTALAR.bat`.
 3. Informe o token do bot e o Application ID.
-4. Execute `INICIAR.bat`.
+4. Inicie com `INICIAR.bat`.
 
 ### Linux
 
@@ -18,103 +20,89 @@ bash linux/setup-linux.sh
 bash linux/start-linux.sh
 ```
 
-Requisito: Node.js 22 ou superior.
+Não compartilhe o arquivo `.env` nem os segredos da instalação.
 
-## 2. Canais do Discord
+## 2. Preparação manual do Discord
 
-O bot procura estes nomes ao iniciar. Emoji e separadores no nome não impedem a identificação.
+Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padrão existentes, mas **não cria os canais-base, cargos ou permissões globais**.
 
-| Canal | Uso |
+| Canal | Função |
 |---|---|
-| `#atendimento` | Painel de suporte e tickets gerais |
-| `#kits` | Painel da loja e catálogo Minecraft |
-| `#logs` | Registros administrativos; somente administradores e o bot |
-| `#compradores` | Avisos de compras confirmadas |
+| `#registro` | Painel de cadastro Minecraft. |
+| `#atendimento` | Painel de abertura de suporte. |
+| `#kits` | Painel de entrada da loja Bedrock. |
+| `#logs` | Logs, transcrições e decisões administrativas. |
+| `#compradores` | Anúncios de compras confirmadas. |
+| `#comandos-adm` | Canal obrigatório para usar `/videos publicar`. |
+| `#vídeos-novos` | Destino das publicações de vídeo. |
 
-O bot reconhece automaticamente os canais que usam os nomes padrão da tabela. Não há comando de barra para reconfigurar canais ou cargos. Mantenha os nomes padrão e gerencie as permissões diretamente nas configurações do Discord.
+Os cinco primeiros são os canais operacionais da loja/registro. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
 
-### Registro obrigatório por cargo
+Crie também o cargo **Membro**. Configure manualmente as permissões globais:
+- Em `#registro`, permita a visualização para `@everyone` e negue **Ver canal** para `Membro`.
+- Em `#logs`, permita visualização e envio somente para os administradores e para o bot.
+- Nos canais de painéis, permita que os membros consultem os painéis e que o bot veja o canal, envie mensagens, leia o histórico e use os recursos necessários.
+- Configure as demais categorias e canais conforme a política do seu servidor. O bot não reaplica uma política global nem modifica permissões gerais.
 
-1. Crie ou mantenha o cargo `Membro`.
-2. No canal de registro, deixe `@everyone` com **Ver canal** permitido e **Enviar mensagens** negado.
-3. Nas categorias/canais exclusivos para jogadores registrados, negue **Ver canal** para `@everyone` e permita **Ver canal** para `Membro`. Deixe os canais públicos e administrativos fora dessa regra.
-4. Mantenha o cargo do bot acima de `Membro` e conceda somente as permissões necessárias ao funcionamento do bot.
-5. Ative **Server Members Intent** em Developer Portal → Bot → Privileged Gateway Intents.
+O bot pode localizar ou publicar mensagens de painel dentro dos canais existentes. Isso não cria os canais-base. Quando alguém abre um ticket, o bot cria o canal privado daquele atendimento; esse canal é configurado para o proprietário e o bot. Administradores podem acessá-lo pela permissão nativa `Administrator`. Não há cargo Staff.
 
-O cadastro tem confirmação dupla: o jogador clica em **Registrar Minecraft**, informa o nick e envia o formulário; em seguida confere o nick e clica em **Confirmar e liberar acesso**. Após a confirmação final, o bot aguarda 3 segundos, salva o vínculo e aplica `Membro`. Como esse cargo tem **Ver canal** negado em `#registro`, o canal desaparece automaticamente para o jogador. O canal não é excluído e continua disponível para quem ainda precisa se registrar. Não dê `Membro` pelo Onboarding nem manualmente.
+## 3. Registro Minecraft
 
-O bot não oferece comando para remover o cargo `Membro` em massa ou forçar um novo cadastro de todos. O registro normal continua funcionando para novos membros; alterações de cargos e permissões devem ser feitas manualmente no Discord.
+O jogador clica em **Registrar Minecraft**, informa o nick, revisa a prévia e confirma com **Confirmar e liberar acesso**. A confirmação é vinculada ao usuário, expira se não for concluída a tempo e não pode ser confirmada por outra conta.
 
-### Painéis
+Após o clique de confirmação, o bot aguarda três segundos, grava o cadastro e tenta aplicar o cargo `Membro`, sincronizar o apelido do Discord e atualizar o acesso do proprietário aos próprios tickets. A atribuição de `Membro` faz o canal `#registro` ficar oculto porque a permissão correspondente foi configurada manualmente no Discord.
 
-O bot procura os painéis existentes e preserva as mensagens nas inicializações seguintes. Mensagens já publicadas não são editadas automaticamente. Quando o painel de registro muda de versão, o bot publica a nova versão uma única vez e mantém a anterior intacta. O painel da loja é estático: o catálogo, os preços e o estoque são carregados quando o usuário clica para abrir a loja. Se um painel for apagado, ele poderá ser publicado novamente na próxima inicialização.
+O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**, além de acesso a `#registro` e `#logs`. Posicione o cargo do bot acima de `Membro` e dos cargos dos jogadores. Se uma etapa falhar, o cadastro continua salvo e a pendência é reportada; corrija as permissões e deixe a reconciliação tentar novamente.
 
-### Comandos principais
+Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para os campos armazenados, validação do nick e detalhes da confirmação.
 
-O ASTHEN mantém somente dois comandos principais:
+## 4. Comandos do Discord
 
-- `/kit configurar`: abre o painel visual de edição do catálogo de kits.
-- `/videos publicar link:<URL> frame:<imagem opcional>`: publica no canal `#vídeos-novos`.
-- `/backup status` e `/backup criar`: consulta a integridade ou cria um backup manual.
-- `/minecraft status`: mostra a saúde da API, do plugin, da fila e do Supabase.
+O código registra **quatro comandos de topo**. Eles têm a permissão padrão `Administrator` e os handlers conferem novamente essa permissão durante o processamento.
 
-Os comandos de configuração de canais/cargos e de redefinição de permissões em massa não ficam disponíveis no Discord.
-
-### Política de acesso e anti-raid
-
-A política de acesso é mantida diretamente nas configurações do servidor no Discord. O bot não disponibiliza comando para redefinir o cadastro de todos ou reaplicar permissões em massa.
-
-- `@everyone`: somente visualização de `#registro`.
-- `Membro`: acesso aos canais comuns após concluir o formulário.
-- `PC`, `Mobile`, `Console`: cargos cosméticos; não dão acesso aos canais.
-- `Staff` e cargos de gerência: acesso conforme o tipo do canal. Logs fica restrito à gerência superior.
-- Tickets ASTHEN: o dono só recupera acesso depois de registrar.
-- Canais comuns: mensagens, reações e figurinhas; sem anexos, tópicos, enquetes, menções gerais ou comandos de aplicativo. Slowmode mínimo de cinco segundos.
-- `#vídeos-novos`: membros podem ler e reagir; apenas o bot pode publicar.
-- `#comandos-adm`: comandos de aplicativo liberados somente para Staff e gerência. Administradores mantêm o bypass do Discord.
-
-Após o registro, o bot sincroniza o apelido do Discord com o nick Minecraft cadastrado. Para isso, precisa da permissão **Gerenciar apelidos**, e o cargo do bot deve ficar acima dos cargos do jogador na hierarquia. O nick salvo continua sendo utilizado pela loja e pelos tickets.
-
-### Publicação de vídeos do TikTok
-
-Use `/videos publicar` no canal `#comandos-adm`. Informe o link e, opcionalmente, anexe um frame PNG, JPG, WEBP ou GIF de até 8 MB. A publicação em `#vídeos-novos` usa o título do TikTok quando disponível, uma chamada visual do ASTHEN MC e um botão direto para assistir. Sem imagem anexada, o card mantém o layout limpo, sem uma capa automática. O bot verifica duplicados nas últimas 50 mensagens.
-
-## 3. Loja e kits
-
-O **Plugin-ASTHEN é a única origem dos kits reais**. Crie o kit no Minecraft, configure preço e disponibilidade no plugin e aguarde a sincronização. O kit aparece no seletor do canal `#kits`.
-
-Comandos administrativos no Discord:
-
-- `/kit configurar`: consulta os kits e o estado de venda recebido do Minecraft.
-- `/kit configurar`: altera nome exibido, descrição e imagem HTTPS.
-
-O Discord não cria kits, não altera seus itens nem define preço ou disponibilidade oficial. Essas ações pertencem ao Plugin-ASTHEN.
-
-### Kit Demonstração
-
-Enquanto o plugin ainda não sincronizou kits nesta execução do bot, o catálogo mostra um Kit Demonstração. Ele serve apenas para pré-visualização: não cria compra, Pix, reserva de estoque ou entrega.
-
-## 4. Atendimento e pagamentos
-
-O painel `#atendimento` abre tickets privados por assunto. O cliente e a equipe autorizada conversam dentro do canal privado.
-
-As compras são abertas pelo catálogo. O bot apresenta os dados Pix e o QR Code; a equipe confere o comprovante manualmente antes de aprovar. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin.
-
-**Importante:** a chave Pix e a imagem QR desta distribuição estão fixas no código e publicadas no repositório. Confira os dados antes de usar o bot em outra loja; substituir apenas a imagem ou apenas a chave deixa as informações inconsistentes.
-
-## 5. Supabase
-
-Em uma instalação nova, abra **Supabase → SQL Editor → New query** e execute `supabase/SETUP.sql`. Em instalações existentes, aplique as migrações de `supabase/migrations` em ordem; elas preservam os registros atuais.
-
-| Objeto | Uso |
+| Comando | Descrição |
 |---|---|
-| `asthen_bot_state` | Configurações, catálogo sincronizado e tickets |
-| `asthen_bot_weekly_stock` | Estoque semanal por kit e servidor |
-| `asthen_bot_stock_reservations` | Reserva idempotente de cada compra aprovada |
-| `reserve_asthen_weekly_kit_stock(...)` | Reserva transacional, limitada a 10 unidades por kit/semana |
-| `release_asthen_weekly_kit_stock(...)` | Liberação idempotente após cancelamento/estorno confirmado pela equipe |
+| `/kit configurar` | Abre a interface para editar nome exibido, descrição e imagem comercial dos kits sincronizados. |
+| `/videos publicar link:<URL> frame:<anexo opcional>` | Publica um vídeo do TikTok. Use dentro de `#comandos-adm`; a publicação vai para `#vídeos-novos`. |
+| `/backup status` | Lista backups e verifica integridade. |
+| `/backup criar` | Cria e verifica um backup manual. |
+| `/minecraft status` | Mostra API/Bridge, conexão do plugin, fila, catálogo e saúde do Supabase. |
 
-Não crie `asthen_bot_kits` para a versão 2.16.0. Uma tabela antiga com esse nome pode permanecer no projeto; o bot não a consulta.
+Há cinco subcomandos no total: um de `kit`, um de `videos`, dois de `backup` e um de `minecraft`. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
+
+A mesma regra `Administrator` protege as interações administrativas: aprovar/rejeitar pedidos, fechar tickets, liberar estoque, recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
+
+## 5. Loja e kits
+
+A loja atual é **Bedrock**. O fluxo de compra não pergunta ao cliente se deseja Java/Bedrock; as novas compras são registradas como Bedrock.
+
+O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e configure seu preço e disponibilidade pelo plugin. O bot recebe a lista por sincronização e a apresenta no canal `#kits`.
+
+`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
+
+**Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
+
+## 6. Atendimento, tickets e pagamentos
+
+O cliente abre um ticket de suporte em `#atendimento` ou inicia uma compra a partir do catálogo em `#kits`. O bot cria um canal privado para aquele proprietário e dá acesso ao bot. O proprietário pode acessar seu próprio canal; usuários comuns não conseguem acessar tickets de outras pessoas. Administradores podem visualizar e administrar tickets pelo bypass de `Administrator` do Discord.
+
+Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin.
+
+A chave Pix e a imagem QR são dados fixos nesta distribuição. Antes de usar o projeto em outra loja, confira os dois no código e substitua ambos de modo consistente.
+
+## 7. Supabase
+
+Em uma instalação nova ou existente, execute o arquivo completo `supabase/SETUP.sql` em **Supabase → SQL Editor → New query**. O script cria ou atualiza as tabelas e funções necessárias sem apagar os registros existentes.
+
+| Objeto | Função |
+|---|---|
+| `asthen_bot_state` | Snapshot das configurações, registros de jogadores, catálogo e tickets. |
+| `asthen_bot_weekly_stock` | Contador semanal por kit e servidor. |
+| `asthen_bot_stock_reservations` | Reservas idempotentes por pedido. |
+| `reserve_asthen_weekly_kit_stock(...)` | Reserva até 10 unidades por kit/semana. |
+| `release_asthen_weekly_kit_stock(...)` | Libera uma reserva sem duplicar a operação. |
+
+O registro Minecraft fica em `payload.players` no snapshot `asthen_bot_state`; não precisa de tabela de jogadores separada.
 
 Configure no `.env`:
 
@@ -124,64 +112,51 @@ SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE
 SUPABASE_TABLE=asthen_bot_state
 ```
 
-A migração `20261202030227` já foi aplicada ao projeto Asthen; ela adiciona `released_at` e alinha as duas RPCs de estoque. Use a URL base do projeto, sem `/rest/v1`. A chave secreta deve ficar apenas no `.env`. O estoque reinicia domingo às 00:00, horário de Brasília. Abrir catálogo ou ticket não consome unidade; a reserva ocorre na aprovação.
+Use a URL base do projeto. Mantenha a chave secreta apenas no ambiente privado da instalação. O estoque semanal reinicia domingo à 00:00 no horário de Brasília. Abrir catálogo ou ticket não consome estoque; a reserva ocorre quando o pagamento é aprovado.
 
-## 6. Atualização e backups
+## 8. DiscordKitBridge e túnel HTTPS
 
-Antes de atualizar, faça cópia de `.env` e de toda a pasta `data/`.
+O bot já inclui a Bridge em `bot-integration/asthen-bridge.js`; não copie uma Bridge antiga do repositório do plugin. A API local usa por padrão `127.0.0.1:8787`. O DiscordKitBridge acessa essa API por uma URL HTTPS fornecida por túnel ou proxy reverso.
 
-- `.env`: token Discord, `DKB_SECRET` e credenciais Supabase.
-- `data/state.json`: configurações, catálogo, tickets e pedidos.
-- `data/bridge-queue.json`: fila persistente de entregas.
+O segredo `DKB_SECRET` é criado e salvo no `.env` do bot quando necessário. Configure o mesmo segredo em `bridge.secret` no plugin e preserve-o nas atualizações.
 
-Substitua os demais arquivos pelos da nova versão. Nunca compartilhe esses arquivos ou credenciais.
+- [Contrato e configuração atual](PLUGIN-INTEGRATION.md)
+- [Configuração de Tailscale/Cloudflare](TUNNEL-SETUP.md)
 
-## 7. Manutenção, backups e restauração
+## 9. Backups, restauração e manutenção
 
-### Transcrições de tickets
+Antes de atualizar, pare o bot e faça cópia de:
+- `.env`;
+- toda a pasta `data/` (estado local e fila da Bridge);
+- `backups/`, se estiver usando os backups locais.
 
-Ao fechar um ticket, o bot exporta a conversa para o canal privado `#logs` antes de excluir o canal original. A exportação inclui autor, horário, conteúdo, mensagens do bot, embeds e referências a respostas. Anexos de até 8 MB são copiados para a pasta local `data/archives/` e enviados ao canal de logs, com limite de 40 anexos por ticket e 40 MB no total. Arquivos que excederem os limites ou falharem no download ficam identificados na transcrição com o motivo e o link original.
+Não substitua esses dados pelos arquivos de outra instalação.
 
-O ticket não é excluído se a exportação da transcrição falhar. Mantenha `#logs` configurado e permita que o bot envie arquivos nesse canal. O acesso continua restrito a administradores e ao bot; o cargo de atendimento não recebe acesso aos logs.
+### Tickets e transcrições
 
-### Limpeza automática
+Ao fechar um ticket, o bot exporta a transcrição para `#logs` antes de excluir o canal. A exportação inclui mensagens e metadados disponíveis; anexos respeitam os limites definidos pelo código. Se a exportação falhar, o canal é mantido para evitar perda da conversa.
 
-- Rascunhos de compra sem atividade expiram após 7 dias. Rascunhos em criação não são removidos.
-- Tickets fechados só entram na limpeza depois de possuir uma transcrição exportada; a retenção padrão é de 90 dias.
-- Cópias locais de anexos em `data/archives/` são removidas após 180 dias.
-- Backups são limitados a 30 cópias e 45 dias de retenção.
+### Limpeza
 
-Registros sem confirmação de exportação são preservados. A limpeza roda diariamente e não remove tickets abertos nem entregas pendentes.
+- Rascunhos de compra sem atividade expiram após sete dias.
+- Tickets fechados só entram na limpeza depois de a transcrição ter sido exportada; a retenção padrão é de 90 dias.
+- Anexos exportados e backups seguem os prazos e limites da implementação em `src/maintenance.js`.
 
-### Backups e restauração
+### Backups
 
-O ASTHEN cria um backup ao iniciar e a cada 12 horas. Cada cópia contém `.env`, `data/state.json` e `data/bridge-queue.json`, quando presentes. Os arquivos recebem hashes SHA-256 e a restauração verifica a integridade antes de substituir os dados. A pasta `backups/` é privada e está excluída do Git.
+O bot cria backups automáticos e disponibiliza as ações manuais `/backup status` e `/backup criar`. Para restaurar:
+- Windows: feche o bot e execute `RESTAURAR.bat`.
+- Linux: pare o serviço e execute `bash linux/restore-backup.sh`, ou use `node src/maintenance-cli.js restore ID_DO_BACKUP`.
 
-Comandos de administrador no Discord:
+A restauração verifica a integridade e faz uma cópia do estado atual antes de substituir os dados.
 
-- `/backup status`: lista os backups disponíveis e mostra a integridade.
-- `/backup criar`: cria e verifica uma cópia manual.
-
-Para restaurar no Windows, feche o bot e execute `RESTAURAR.bat`. No Linux, execute `bash linux/restore-backup.sh` depois de parar o serviço, ou use `node src/maintenance-cli.js restore ID_DO_BACKUP`. A ferramenta exige que o processo esteja parado, verifica os hashes e cria primeiro uma cópia de segurança do estado atual. Não edite manualmente os arquivos dentro de uma pasta de backup.
-
-### Inicialização e recuperação automáticas
-
-No Windows, execute `INSTALAR-AUTOSTART.bat` para criar a tarefa `ASTHEN BOT` no Agendador de Tarefas. Ela inicia no logon e tenta reiniciar o processo se houver uma falha. Use `REMOVER-AUTOSTART.bat` para desativar.
-
-No Linux com systemd, execute `bash linux/install-autostart.sh`. O serviço de usuário reinicia após falhas; acompanhe com `systemctl --user status asthen-bot` e `journalctl --user -u asthen-bot -f`. Use `bash linux/remove-autostart.sh` para remover.
-
-O bot também cria `data/asthen.pid` para impedir duas instâncias simultâneas. Após reiniciar, ele continua a recuperação das entregas aprovadas usando a fila persistente e o mesmo `request_id`.
-
-### Monitoramento Minecraft
-
-O comando `/minecraft status` mostra o último contato autenticado do Plugin-ASTHEN, se ele está respondendo e a idade do pedido mais antigo na fila. Se a Bridge cair ou o plugin ficar mais de 90 segundos sem contato após já ter conectado, o bot envia um alerta de queda/recuperação para `#logs`. O monitoramento também avisa quando a saúde do Supabase muda entre normal e erro.
-
-## 8. Verificações
+## 10. Verificações
 
 ```bash
+npm ci
 npm run check
 npm run check:commands
 npm test
 ```
 
-Os testes automatizados não substituem a validação de uma compra e entrega em um servidor Paper de teste.
+Ou execute tudo com `npm run verify`. Esses testes não simulam um servidor Paper real; valide uma compra/entrega em ambiente de teste antes da operação.
