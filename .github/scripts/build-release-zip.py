@@ -6,8 +6,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
-import io
-import os
 from pathlib import PurePosixPath
 import re
 import stat
@@ -37,6 +35,15 @@ SKIP_NAMES = {
     "id_ed25519",
     "id_ecdsa",
     "credentials.json",
+    "credentials.yaml",
+    "credentials.yml",
+    "credentials.toml",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml",
+    "secrets.toml",
+    "token.json",
+    "tokens.json",
     "service-account.json",
 }
 SKIP_SUFFIXES = {
@@ -54,6 +61,8 @@ SKIP_SUFFIXES = {
     ".keystore",
     ".secret",
     ".credentials",
+    ".token",
+    ".auth",
 }
 REQUIRED_FILES = {
     "README.md",
@@ -78,6 +87,9 @@ SECRET_PATTERNS = (
     re.compile(rb"\bgh[pousr]_[A-Za-z0-9_]{30,}\b"),
     re.compile(rb"\bgithub_pat_[A-Za-z0-9_]{30,}\b"),
     re.compile(rb"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(rb"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    re.compile(rb"\bAIza[0-9A-Za-z_-]{35}\b"),
+    re.compile(rb"\bsb_secret_[A-Za-z0-9_-]{20,}\b"),
 )
 
 
@@ -107,6 +119,9 @@ def is_excluded(relative_path: str) -> bool:
         return True
     if name.endswith(tuple(SKIP_SUFFIXES)):
         return True
+    if re.search(r"(?:^|[._-])(?:secret|secrets|credential|credentials|token|tokens)(?:[._-]|$)", name):
+        if path.suffix.lower() in {".json", ".yaml", ".yml", ".toml", ".ini", ".txt", ".conf"}:
+            return True
     if name.startswith(("id_rsa.", "id_ed25519.", "id_ecdsa.")):
         return True
     if name.endswith((".zip", ".7z", ".rar")):
