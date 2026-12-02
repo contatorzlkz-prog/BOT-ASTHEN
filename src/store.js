@@ -349,7 +349,9 @@ export function getGuildConfig(guildId) {
 export function getShopKits(guildId) {
   const config = ensureGuildConfig(guildId);
   return config.kits.filter(kit =>
-    kit.pluginManaged === true && kit.storeVisible !== false
+    kit.pluginManaged === true
+    && kit.storeVisible !== false
+    && kit.missingFromPlugin !== true
   );
 }
 
@@ -389,7 +391,9 @@ export function syncPluginKits(guildId, pluginKits) {
   const existingByName = new Map(config.kits.map(kit => [normalizeKitName(kit.name), kit]));
   const syncedKits = [];
 
-  for (const item of incoming) {
+  // The plugin is the source of truth. Collapse duplicate names from a
+  // malformed/replayed payload before building the storefront.
+  for (const item of incomingByName.values()) {
     const key = normalizeKitName(item.name);
     const old = existingByName.get(key);
     const pluginEnabled = item.enabled === true;
