@@ -290,8 +290,8 @@ test('migração antiga exige chave guildId:discordId, cria backup e é idempote
   const backup = JSON.parse(fs.readFileSync(migration.backupPath, 'utf8'));
   assert.equal(backup.players[guildId + ':' + scopedPlayer].guild_id, undefined);
   assert.equal(getPlayerRegistration(scopedPlayer, guildId).minecraft_nick, 'Scoped_Legacy');
-  assert.equal(getPlayerRegistration(unscopedPlayer), null);
-  assert.equal(getPlayerRegistration(unscopedPlayer, guildId), null);
+  assert.equal(getPlayerRegistration(unscopedPlayer).minecraft_nick, 'Unknown_Server');
+  assert.equal(getPlayerRegistration(unscopedPlayer, guildId), null, 'registro sem servidor não pode ser adotado pelo servidor da chave de teste');
 
   // A scoped record plus an ambiguous legacy record for the same Discord ID
   // must keep unscoped lookup ambiguous.
