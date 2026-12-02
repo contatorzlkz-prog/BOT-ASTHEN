@@ -964,6 +964,8 @@ async function decideOrder(interaction, decision) {
       // If #logs is temporarily unavailable, the same approval can safely retry.
       updateTicket(interaction.channelId, {
         pendingOrderDecision: 'approved',
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: new Date().toISOString(),
         orderAuditPending: true,
         orderAuditError: null,
         stockReservationId: reservationId,
@@ -975,6 +977,8 @@ async function decideOrder(interaction, decision) {
     } else if (decision === 'approved') {
       updateTicket(interaction.channelId, {
         pendingOrderDecision: 'approved',
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: new Date().toISOString(),
         orderAuditPending: true,
         orderAuditError: null
       });
@@ -1015,6 +1019,8 @@ async function decideOrder(interaction, decision) {
           stockReleasedBy: interaction.user.id,
           stockReleaseAlreadyApplied: release.already_released === true,
           pendingOrderDecision: 'rejected',
+          pendingOrderDecisionBy: interaction.user.id,
+          pendingOrderDecisionAt: new Date().toISOString(),
           orderAuditPending: true,
           orderAuditError: null
         });
@@ -1030,6 +1036,8 @@ async function decideOrder(interaction, decision) {
       } else {
         updateTicket(interaction.channelId, {
           pendingOrderDecision: 'rejected',
+          pendingOrderDecisionBy: interaction.user.id,
+          pendingOrderDecisionAt: new Date().toISOString(),
           orderAuditPending: true,
           orderAuditError: null
         });
@@ -1057,6 +1065,8 @@ async function decideOrder(interaction, decision) {
     } catch (error) {
       updateTicket(interaction.channelId, {
         pendingOrderDecision: decision,
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: reviewedAt,
         orderAuditPending: true,
         orderAuditError: String(error.message || 'Falha ao publicar em #logs'),
         orderAuditLastAttemptAt: reviewedAt
@@ -1075,6 +1085,8 @@ async function decideOrder(interaction, decision) {
       reviewedBy: interaction.user.id,
       reviewedAt,
       pendingOrderDecision: null,
+      pendingOrderDecisionBy: null,
+      pendingOrderDecisionAt: null,
       orderAuditPending: false,
       orderAuditError: null,
       orderAuditMessageId: auditMessage.id,
