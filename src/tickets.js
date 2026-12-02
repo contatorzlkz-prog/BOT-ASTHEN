@@ -1,5 +1,5 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { appendTicketHistory, findOpenTicket, getGuildConfig, saveTicket, updateTicket } from './store.js';
+import { appendTicketHistory, findOpenTicket, getGuildConfig, listTickets, saveTicket, updateTicket } from './store.js';
 import { CONFIG } from './config.js';
 import { runWithKeyedLock } from './keyed-lock.js';
 
@@ -59,8 +59,13 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     throw new Error('A categoria do painel não existe mais. Confira a categoria do canal #kits ou #atendimento.');
   }
 
-  const staffRole = config.staffRoleId ? guild.roles.cache.get(config.staffRoleId) : null;
-  const botMember = guild.members.me;
+  const botMember = guild.members.me
+    || (typeof guild.members.fetchMe === 'function'
+      ? await guild.members.fetchMe().catch(() => null)
+      : null);
+  // Administrator permissions bypass channel overwrites. The only ordinary
+  // account explicitly allowed here is the ticket owner; no configurable
+  // non-admin role receives access to other users' private tickets.
   const permissions = [
     {
       id: guild.roles.everyone.id,
@@ -77,19 +82,6 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
       ]
     }
   ];
-
-  if (staffRole) {
-    permissions.push({
-      id: staffRole.id,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-        PermissionFlagsBits.AttachFiles,
-        PermissionFlagsBits.EmbedLinks
-      ]
-    });
-  }
 
   if (botMember) {
     permissions.push({
@@ -140,7 +132,76 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
   return { channel, alreadyOpen: false, ticket };
 }
 
-export async function archiveAndDeleteTicket({ channel, closedById }) {
+export async function reconcileGuildTicketPermissions(guild) {
+  const botMember = guild.members.me
+    || (typeof guild.members.fetchMe === 'function'
+      ? await guild.members.fetchMe().catch(() => null)
+      : null);
+  if (!botMember) return { checked: 0, updated: 0, failed: 0 };
+
+  const tickets = listTickets().filter(ticket =>
+    ticket.guildId === guild.id && ticket.status !== 'closed'
+  );
+  let checked = 0;
+  let updated = 0;
+  let failed = 0;
+
+  for (const ticket of tickets) {
+    checked += 1;
+    const channel = guild.channels.cache.get(ticket.channelId)
+      || await guild.channels.fetch(ticket.channelId).catch(() => null);
+    if (!channel?.permissionOverwrites?.set) continue;
+
+    try {
+      await channel.permissionOverwrites.set([
+        {
+          id: guild.roles.everyone.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
+        {
+          id: ticket.userId,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.EmbedLinks
+          ]
+        },
+        {
+          id: botMember.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.EmbedLinks,
+            PermissionFlagsBits.ManageChannels
+          ]
+        }
+      ], 'ASTHEN: restringir ticket ao proprietário, bot e administradores Discord');
+      updated += 1;
+    } catch (error) {
+      failed += 1;
+      console.warn('[Asthen Tickets] Não foi possível reconciliar as permissões do ticket ' +
+        ticket.channelId + ': ' + error.message);
+    }
+  }
+
+  return { checked, updated, failed };
+}
+
+export async function archiveAndDeleteTicket({ channel, closedById, closeDelaySeconds = CONFIG.tickets.closeDelaySeconds }) {
+  await sleep(Math.max(0, Number(closeDelaySeconds) || 0) * 1000);
+  try {
+    await channel.delete('Ticket fechado');
+  } catch (error) {
+    // Discord 10003 means the channel was already deleted; treat that as success.
+    if (error?.code !== 10003) throw error;
+  }
+
+  // Commit the closed state only after the channel deletion succeeds. A
+  // permission/API failure leaves the ticket open and recoverable.
   const closedAt = new Date().toISOString();
   updateTicket(channel.id, {
     status: 'closed',
@@ -153,11 +214,4 @@ export async function archiveAndDeleteTicket({ channel, closedById }) {
     channelId: channel.id,
     at: closedAt
   });
-
-  await sleep(CONFIG.tickets.closeDelaySeconds * 1000);
-  try {
-    await channel.delete('Ticket fechado');
-  } catch (error) {
-    if (error?.code !== 10003) throw error;
-  }
 }
