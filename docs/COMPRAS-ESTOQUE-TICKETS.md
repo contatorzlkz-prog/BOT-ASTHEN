@@ -63,3 +63,7 @@ O SQL e as tabelas existentes do Supabase são mantidos; não é necessário cri
 ## Recuperação da entrega
 
 A Bridge usa request IDs persistidos no ticket. Quando o plugin fica indisponível, o pedido permanece aprovado, a reserva continua ocupada e o estado de entrega fica recuperável. A retomada usa o mesmo request ID; uma nova tentativa com outro ID só é criada em estados finais explicitamente permitidos. Respostas já persistidas pelo plugin são reconciliadas sem nova concessão.
+
+## Verificação local
+
+Execute `npm run verify` para validar sintaxe, definições dos comandos e toda a suíte de testes. A CI do GitHub executa essas mesmas etapas em cada atualização da PR.
