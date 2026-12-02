@@ -594,6 +594,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
         inline: false
       }] : [])
     )
+    .setFooter({ text: 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision })
     .setTimestamp();
 }
 
@@ -609,6 +610,7 @@ export function makeBuyerAnnouncement(ticket) {
       { name: 'Nick', value: String(ticket.minecraftNick || '—'), inline: true },
       { name: 'Edição', value: 'Bedrock', inline: true }
     )
+    .setFooter({ text: 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId })
     .setTimestamp();
   return embed;
 }
