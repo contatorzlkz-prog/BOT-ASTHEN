@@ -38,6 +38,7 @@ function makeTextChannel(id, { failSend = false } = {}) {
         embeds: (payload.embeds || []).map(embed => embed.toJSON ? embed.toJSON() : embed),
         components: payload.components || [],
         author: { bot: true },
+        createdTimestamp: Date.now(),
         edit: async next => Object.assign(message, next)
       };
       messages.set(message.id, message);
