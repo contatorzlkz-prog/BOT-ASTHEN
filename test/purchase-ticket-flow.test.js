@@ -9,8 +9,10 @@ import {
 import {
   getTicket,
   saveTicket,
+  updateTicket,
   updateGuildConfig
 } from '../src/store.js';
+import { retryPendingTicketNotifications } from '../src/index.js';
 
 let sequence = 0;
 function collectionFrom(map) {
@@ -417,4 +419,147 @@ test('liberação manual de estoque exige administrador, resultado seguro e log 
     await submitStockRelease(interaction);
   });
   assert.equal(rpcCalls, 1);
+});
+
+
+test('aprovações concorrentes do mesmo ticket geram somente uma reserva', async () => {
+  const guildId = '200000000000000208';
+  const channelId = '300000000000000208';
+  saveTicket(makeTicket(guildId, channelId));
+  updateGuildConfig(guildId, { logsChannelId: 'logs' });
+  const logs = makeTextChannel('logs');
+  const first = makeInteraction({ guildId, channelId, logsChannel: logs });
+  const second = makeInteraction({ guildId, channelId, logsChannel: logs });
+  let signalStarted;
+  const started = new Promise(resolve => { signalStarted = resolve; });
+  let releaseFetch;
+  const gate = new Promise(resolve => { releaseFetch = resolve; });
+  let reserveCalls = 0;
+
+  await withSupabase(async ({ setFetch }) => {
+    setFetch(async (_url, options = {}) => {
+      reserveCalls += 1;
+      signalStarted();
+      await gate;
+      const body = JSON.parse(options.body || '{}');
+      return new Response(JSON.stringify({
+        ok: true,
+        already_reserved: false,
+        week_start: body.p_week_start,
+        reserved_count: 1,
+        weekly_limit: 10,
+        remaining: 9
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    const firstAttempt = decideOrder(first, 'approved');
+    await started;
+    await decideOrder(second, 'approved');
+    assert.equal(reserveCalls, 1, 'a segunda interação deve ser bloqueada enquanto a primeira reserva está em andamento');
+    releaseFetch();
+    await firstAttempt;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  });
+
+  assert.equal(getTicket(channelId).orderStatus, 'approved');
+  assert.equal(reserveCalls, 1);
+});
+
+test('recuperação após falha de entrega reutiliza o mesmo request_id sem reservar novamente', async () => {
+  const guildId = '200000000000000209';
+  const channelId = '300000000000000209';
+  saveTicket(makeTicket(guildId, channelId));
+  updateGuildConfig(guildId, { logsChannelId: 'logs' });
+  const logs = makeTextChannel('logs');
+  const interaction = makeInteraction({ guildId, channelId, logsChannel: logs });
+  let reserveCalls = 0;
+
+  await withSupabase(async ({ setFetch }) => {
+    setFetch(async (_url, options = {}) => {
+      reserveCalls += 1;
+      const body = JSON.parse(options.body || '{}');
+      return new Response(JSON.stringify({
+        ok: true,
+        already_reserved: false,
+        week_start: body.p_week_start,
+        reserved_count: 1,
+        weekly_limit: 10,
+        remaining: 9
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    await decideOrder(interaction, 'approved');
+    await new Promise(resolve => setTimeout(resolve, 15));
+    const before = getTicket(channelId);
+    assert.equal(before.orderStatus, 'approved');
+    assert.equal(before.deliveryStatus, 'WAITING');
+    const originalRequestId = before.deliveryRequestId;
+
+    const client = {
+      guilds: {
+        cache: new Map([[guildId, interaction.guild]]),
+        fetch: async requestedGuildId => requestedGuildId === guildId ? interaction.guild : null
+      }
+    };
+    await recoverApprovedDeliveries(client);
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    const after = getTicket(channelId);
+    assert.equal(after.orderStatus, 'approved');
+    assert.equal(after.deliveryRequestId, originalRequestId);
+    assert.equal(after.deliveryStatus, 'WAITING');
+    assert.equal(reserveCalls, 1, 'recovery de entrega não pode reservar outra unidade');
+  });
+});
+
+test('auditoria de aprovação pendente é recuperada no reinício sem duplicar mensagem', async () => {
+  const guildId = '200000000000000210';
+  const channelId = '300000000000000210';
+  const reviewerId = '100000000000000210';
+  const reviewedAt = '2026-12-02T12:00:00.000Z';
+  saveTicket(makeTicket(guildId, channelId, {
+    pendingOrderDecision: 'approved',
+    pendingOrderDecisionBy: reviewerId,
+    pendingOrderDecisionAt: reviewedAt,
+    orderAuditPending: true,
+    stockReservationId: 'ticket-' + channelId,
+    stockWeekStart: '2026-11-29',
+    stockReservedAt: reviewedAt
+  }));
+  updateGuildConfig(guildId, { logsChannelId: 'logs' });
+  const logs = makeTextChannel('logs');
+  const guild = {
+    id: guildId,
+    channels: {
+      cache: new Map([['logs', logs]]),
+      fetch: async channelIdValue => channelIdValue === 'logs' ? logs : null
+    }
+  };
+  const client = {
+    guilds: {
+      cache: new Map([[guildId, guild]]),
+      fetch: async idValue => idValue === guildId ? guild : null
+    }
+  };
+
+  await retryPendingTicketNotifications(client);
+  const recovered = getTicket(channelId);
+  assert.equal(recovered.orderStatus, 'approved');
+  assert.equal(recovered.orderAuditPending, false);
+  assert.equal(recovered.reviewedBy, reviewerId);
+  assert.equal(recovered.reviewedAt, reviewedAt);
+  assert.equal(recovered.orderAuditMessageId, 'message-1');
+  assert.equal(logs.sends.length, 1);
+
+  // Simulate a crash after the log send but before the local state update.
+  updateTicket(channelId, {
+    orderStatus: 'pending',
+    pendingOrderDecision: 'approved',
+    pendingOrderDecisionBy: reviewerId,
+    pendingOrderDecisionAt: reviewedAt,
+    orderAuditPending: true
+  });
+  await retryPendingTicketNotifications(client);
+  assert.equal(getTicket(channelId).orderStatus, 'approved');
+  assert.equal(logs.sends.length, 1, 'footer idempotency marker prevents a duplicate #logs message');
 });
