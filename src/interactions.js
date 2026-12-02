@@ -1014,6 +1014,7 @@ export async function decideOrder(interaction, decision) {
           stockReleaseReason: 'Aprovação não concluída; reserva liberada antes da rejeição.',
           stockReleasedBy: interaction.user.id,
           stockReleaseAlreadyApplied: release.already_released === true,
+          stockReleaseRemaining: release.remaining,
           pendingOrderDecision: 'rejected',
           pendingOrderDecisionBy: interaction.user.id,
           pendingOrderDecisionAt: new Date().toISOString(),
@@ -1433,6 +1434,7 @@ async function submitStockReleaseInternal(interaction) {
     stockReleaseReason: reason,
     stockReleasedBy: interaction.user.id,
     stockReleaseAlreadyApplied: release.already_released === true,
+    stockReleaseRemaining: release.remaining,
     stockReleaseAuditPending: true,
     stockReleaseAuditSent: false,
     stockReleaseAuditError: null
