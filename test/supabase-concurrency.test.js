@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { flushSupabaseSync, initializeSupabaseSync, scheduleSupabaseSync } from '../src/supabase.js';
+import { flushSupabaseSync, initializeSupabaseSync, scheduleSupabaseSync, mergeSnapshots } from '../src/supabase.js';
 
 test('flush aguarda sincronização em andamento e envia o snapshot mais recente', { timeout: 15000 }, async () => {
   const previous = {
@@ -26,9 +26,13 @@ test('flush aguarda sincronização em andamento e envia o snapshot mais recente
     releaseFirstPost = resolve;
   });
   const snapshots = [];
+  let allowBootstrap = false;
 
   globalThis.fetch = async (_url, options = {}) => {
     if (options.method === 'GET') {
+      if (!allowBootstrap) {
+        return new Response('temporarily unavailable', { status: 503 });
+      }
       return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
 
@@ -43,11 +47,19 @@ test('flush aguarda sincronização em andamento e envia o snapshot mais recente
 
   try {
     let current = { guilds: {}, tickets: {}, purchaseDrafts: {} };
-    await initializeSupabaseSync({
+    const context = {
       getSnapshot: () => current,
       applySnapshot: remote => { current = remote; },
       saveLocal: () => {}
-    });
+    };
+    const unavailable = await initializeSupabaseSync(context);
+    assert.equal(unavailable.enabled, true);
+    assert.equal(unavailable.syncReady, false, 'a bootstrap temporariamente indisponível não deve marcar o remoto como sincronizado');
+
+    allowBootstrap = true;
+    const recovered = await initializeSupabaseSync(context);
+    assert.equal(recovered.enabled, true);
+    assert.equal(recovered.syncReady, true, 'a reconexão deve restaurar e liberar a sincronização');
 
     current = { guilds: {}, tickets: { version: 1 }, purchaseDrafts: {} };
     scheduleSupabaseSync(current);
@@ -83,4 +95,42 @@ test('flush aguarda sincronização em andamento e envia o snapshot mais recente
     if (previous.stockTable === undefined) delete process.env.SUPABASE_WEEKLY_STOCK_TABLE;
     else process.env.SUPABASE_WEEKLY_STOCK_TABLE = previous.stockTable;
   }
+});
+
+
+test('merge após reinício mantém uma única chave por registro e separa servidores', () => {
+  const discordId = '100000000000000101';
+  const guildA = '200000000000000101';
+  const guildB = '200000000000000102';
+  const local = {
+    players: {
+      [guildA + ':' + discordId]: {
+        discord_id: discordId,
+        guild_id: guildA,
+        minecraft_nick: 'Local_Nick',
+        updated_at: '2026-12-02T12:00:00.000Z'
+      }
+    }
+  };
+  const remote = {
+    players: {
+      [guildA + ':' + discordId]: {
+        discord_id: discordId,
+        guild_id: guildA,
+        minecraft_nick: 'Remote_Older',
+        updated_at: '2026-12-02T11:00:00.000Z'
+      },
+      [guildB + ':' + discordId]: {
+        discord_id: discordId,
+        guild_id: guildB,
+        minecraft_nick: 'Other_Guild',
+        updated_at: '2026-12-02T11:30:00.000Z'
+      }
+    }
+  };
+
+  const merged = mergeSnapshots(local, remote);
+  assert.equal(Object.keys(merged.players).length, 2);
+  assert.equal(merged.players[guildA + ':' + discordId].minecraft_nick, 'Local_Nick');
+  assert.equal(merged.players[guildB + ':' + discordId].minecraft_nick, 'Other_Guild');
 });

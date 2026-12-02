@@ -8,6 +8,7 @@ import {
   updateGuildConfig
 } from './store.js';
 import { makeRegistrationPanel } from './ui.js';
+import { runWithKeyedLock } from './keyed-lock.js';
 
 const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
@@ -228,22 +229,44 @@ export function validateRegistrationForMember(member, minecraftNick) {
   return { nick, previous: getPlayerRegistration(member.id, member.guild.id) };
 }
 
-export async function registerPlayerForMember(member, minecraftNick, source = 'autoatendimento') {
-  const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
-  const record = savePlayerRegistration(member.id, nick, member.guild.id);
-  const sync = await applyRegisteredIdentity(member, record);
-  const status = sync.errors.length
-    ? '\n**Pendências:** ' + sync.errors.join('; ')
-    : '\nCargo e acessos de membro sincronizados.';
-  await sendRegistrationLog(member.guild, {
-    title: previous ? 'Nick Minecraft atualizado' : 'Novo registro Minecraft',
-    description:
-      '**Jogador:** <@' + member.id + '>\n' +
-      '**Minecraft:** ' + nick + '\n' +
-      '**Origem:** ' + String(source).slice(0, 80) + status,
-    color: sync.errors.length ? 0xd99a32 : 0x2eaa72
+function sameRegistrationVersion(current, expected) {
+  if (expected === null) return !current;
+  if (!current || !expected) return false;
+  return ['discord_id', 'guild_id', 'minecraft_nick', 'created_at', 'updated_at']
+    .every(key => String(current[key] ?? '') === String(expected[key] ?? ''));
+}
+
+export async function registerPlayerForMember(
+  member,
+  minecraftNick,
+  source = 'autoatendimento',
+  expectedPrevious = undefined
+) {
+  const lockKey = 'registration:' + String(member.guild.id) + ':' + String(member.id);
+  return runWithKeyedLock(lockKey, async () => {
+    const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
+
+    // The nick and previous record were shown in the first confirmation step.
+    // Reject a stale confirmation instead of silently overwriting a newer one.
+    if (expectedPrevious !== undefined && !sameRegistrationVersion(previous, expectedPrevious)) {
+      throw new Error('Este registro foi alterado enquanto sua confirmação estava aberta. Inicie o formulário novamente.');
+    }
+
+    const record = savePlayerRegistration(member.id, nick, member.guild.id);
+    const sync = await applyRegisteredIdentity(member, record);
+    const status = sync.errors.length
+      ? '\n**Pendências:** ' + sync.errors.join('; ')
+      : '\nCargo e apelido sincronizados.';
+    await sendRegistrationLog(member.guild, {
+      title: previous ? 'Nick Minecraft atualizado' : 'Novo registro Minecraft',
+      description:
+        '**Jogador:** <@' + member.id + '>\n' +
+        '**Minecraft:** ' + nick + '\n' +
+        '**Origem:** ' + String(source).slice(0, 80) + status,
+      color: sync.errors.length ? 0xd99a32 : 0x2eaa72
+    });
+    return { record, previous, sync };
   });
-  return { record, previous, sync };
 }
 
 export async function reconcileGuildMember(member) {
@@ -366,6 +389,29 @@ export async function resetGuildRegistrations(guild, { prepared = null, log = tr
   };
 }
 
+export async function reconcileRegisteredNicknames(guild) {
+  const members = await guild.members.fetch();
+  let checked = 0;
+  let updated = 0;
+  let pending = 0;
+
+  for (const member of members.values()) {
+    const record = getPlayerRegistration(member.id, guild.id);
+    if (!record?.minecraft_nick || member.nickname === record.minecraft_nick
+        || member.displayName === record.minecraft_nick) continue;
+    checked += 1;
+    try {
+      const changed = await syncMinecraftNickname(member, record.minecraft_nick);
+      if (changed) updated += 1;
+    } catch {
+      // Permission and hierarchy checks happen before the Discord API call.
+      // A later role/hierarchy event or normal startup reconciliation can retry.
+      pending += 1;
+    }
+  }
+  return { checked, updated, pending, total: members.size };
+}
+
 export async function handleRegisteredNicknameUpdate(oldMember, newMember) {
   if (!oldMember || !newMember) return;
   const oldRoleIds = [...(oldMember.roles?.cache?.keys?.() || [])].sort();
@@ -379,7 +425,9 @@ export async function handleRegisteredNicknameUpdate(oldMember, newMember) {
   if (!record?.minecraft_nick) return;
 
   if (rolesChanged) await updateMemberTicketVisibility(newMember, true);
-  if (nicknameChanged && newMember.nickname !== record.minecraft_nick) {
+  // A role change may have fixed Manage Nicknames or hierarchy without changing
+  // the player's nickname. Retry on that relevant reconciliation event as well.
+  if (newMember.nickname !== record.minecraft_nick) {
     await syncMinecraftNickname(newMember, record.minecraft_nick);
   }
 }

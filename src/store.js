@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(process.env.ASTHEN_DATA_DIR?.trim() || path.resolve(currentDir, '../data'));
 const dataFile = path.join(dataDir, 'state.json');
+const PLAYER_SCOPE_MIGRATION_VERSION = 'guild-scope-v1';
 
 function secureLocalPath(target, mode) {
   // POSIX permission bits are meaningful on Linux/macOS. Windows uses inherited
@@ -169,6 +170,65 @@ function isPlainRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Migrate only records whose legacy key explicitly encodes both the guild and
+ * Discord IDs. An ID-only key has no reliable server provenance and is kept
+ * untouched for manual review.
+ */
+export function migrateLegacyPlayerRegistrations() {
+  const candidates = [];
+  let unscopedPreserved = 0;
+
+  for (const [key, record] of Object.entries(state.players || {})) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)
+        || String(record.guild_id || '').trim()) continue;
+
+    const match = String(key).match(/^(\d{17,20}):(\d{17,20})$/);
+    const recordDiscordId = String(record.discord_id || '');
+    if (match && recordDiscordId === match[2]) {
+      candidates.push({ key, record, guildId: match[1] });
+    } else {
+      unscopedPreserved += 1;
+    }
+  }
+
+  if (!candidates.length) {
+    return { migrated: 0, unscopedPreserved, backupPath: null };
+  }
+
+  const backupStamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = dataFile + '.pre-registration-' + PLAYER_SCOPE_MIGRATION_VERSION + '-' + backupStamp + '-' + randomUUID().slice(0, 8) + '.bak';
+  try {
+    if (!fs.existsSync(backupPath)) {
+      if (fs.existsSync(dataFile)) {
+        fs.copyFileSync(dataFile, backupPath, fs.constants.COPYFILE_EXCL);
+      } else {
+        fs.writeFileSync(backupPath, JSON.stringify(state, null, 2) + '\n', {
+          encoding: 'utf8',
+          flag: 'wx',
+          mode: 0o600
+        });
+      }
+      secureLocalPath(backupPath, 0o600);
+    }
+  } catch (error) {
+    throw new Error('Migração de registros interrompida: não foi possível criar o backup local. ' + error.message);
+  }
+
+  const originals = candidates.map(({ key, record }) => [key, record]);
+  try {
+    for (const { key, record, guildId } of candidates) {
+      state.players[key] = { ...record, guild_id: guildId };
+    }
+    saveStore();
+  } catch (error) {
+    for (const [key, record] of originals) state.players[key] = record;
+    throw error;
+  }
+
+  return { migrated: candidates.length, unscopedPreserved, backupPath };
+}
+
 export function getStoreDataDir() {
   return dataDir;
 }
@@ -240,6 +300,17 @@ export function saveStore({ syncRemote = true } = {}) {
   }
 }
 
+function reportLegacyRegistrationMigration(migration) {
+  if (migration.migrated) {
+    console.info('[Asthen Registro] ' + migration.migrated +
+      ' registro(s) antigo(s) com servidor identificável foram migrados após backup.');
+  }
+  if (migration.unscopedPreserved) {
+    console.warn('[Asthen Registro] ' + migration.unscopedPreserved +
+      ' registro(s) antigo(s) sem servidor identificável foram preservados sem associação automática.');
+  }
+}
+
 export async function initializeStoreSync() {
   const result = await initializeSupabaseSync({
     getSnapshot: () => JSON.parse(JSON.stringify(state)),
@@ -253,8 +324,20 @@ export async function initializeStoreSync() {
       };
       for (const guildId of Object.keys(state.guilds)) ensureGuildConfig(guildId);
     },
-    saveLocal: () => saveStore({ syncRemote: false })
+    saveLocal: () => saveStore({ syncRemote: false }),
+    afterRemoteRestore: () => {
+      const migration = migrateLegacyPlayerRegistrations();
+      reportLegacyRegistrationMigration(migration);
+      return migration;
+    }
   });
+
+  // Without Supabase, the local state is still eligible for the same narrowly
+  // scoped, backed-up migration. When remote bootstrap is unavailable, wait for
+  // its retry callback so local and remote snapshots are considered together.
+  if (!result.enabled) {
+    reportLegacyRegistrationMigration(migrateLegacyPlayerRegistrations());
+  }
   return result;
 }
 
@@ -268,19 +351,25 @@ export function getPlayerRegistration(discordId, guildId = null) {
     const record = records.find(([, item]) => String(item?.guild_id || '') === String(guildId));
     return record ? { ...record[1] } : null;
   }
-  // Backward compatibility: unscoped lookups only work for a single registration.
-  return records.length === 1 ? { ...records[0][1] } : null;
+  // Without a guild ID, only a single genuinely unscoped record is safe.
+  // If any scoped record also exists, the legacy record is ambiguous.
+  if (records.length !== 1 || String(records[0][1]?.guild_id || '').trim()) return null;
+  return { ...records[0][1] };
 }
 
 export function findPlayerRegistrationByNick(minecraftNick, guildId = null) {
   const normalized = String(minecraftNick || '').trim().toLocaleLowerCase('en-US');
   if (!normalized) return null;
-  const guild = guildId ? String(guildId) : null;
-  const record = Object.values(state.players).find(item => {
-    if (String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
-    return !guild || !item?.guild_id || String(item.guild_id) === guild;
-  });
-  return record ? { ...record } : null;
+  const matches = Object.values(state.players).filter(item =>
+    String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
+    && (guildId
+      ? String(item?.guild_id || '') === String(guildId)
+      : !String(item?.guild_id || '').trim())
+  );
+
+  // A guild-scoped lookup never adopts an unscoped record. Without a guild,
+  // only a unique unscoped legacy record may be returned.
+  return matches.length === 1 ? { ...matches[0] } : null;
 }
 
 export function savePlayerRegistration(discordId, minecraftNick, guildId = null) {
@@ -295,8 +384,10 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   const key = guild ? guild + ':' + id : id;
   const normalized = nick.toLocaleLowerCase('en-US');
   const conflict = Object.values(state.players).find(item =>
-    item?.discord_id !== id
-    && (!guild || !item?.guild_id || String(item.guild_id) === guild)
+    String(item?.discord_id || '') !== id
+    && (guild
+      ? String(item?.guild_id || '') === guild
+      : !String(item?.guild_id || '').trim())
     && String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
   );
   if (conflict) throw new Error('Este nick Minecraft já está vinculado a outra conta Discord neste servidor.');
@@ -324,11 +415,10 @@ export function clearPlayerRegistrationsForGuild(guildId, memberIds = []) {
   if (!/^\d{17,20}$/.test(targetGuildId)) {
     throw new Error('ID do servidor inválido para limpar os registros Minecraft.');
   }
-  const guildMemberIds = new Set([...memberIds].map(id => String(id)));
-
+  // Records without guild_id are ambiguous. The member cache alone does not
+  // prove which server originally owned that registration, so preserve them.
   const idsToRemove = Object.entries(state.players)
-    .filter(([key, record]) => String(record?.guild_id || '') === targetGuildId
-      || (!record?.guild_id && guildMemberIds.has(String(record?.discord_id || key))))
+    .filter(([, record]) => String(record?.guild_id || '') === targetGuildId)
     .map(([key]) => key);
   for (const key of idsToRemove) {
     markDeleted('players', key);

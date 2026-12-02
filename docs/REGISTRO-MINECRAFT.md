@@ -40,3 +40,22 @@ Não execute migração nem crie outra tabela. Os jogadores ficam em `payload.pl
 ## Validação
 
 A validação preserva os caracteres aceitos pelo fluxo Bedrock legado: letras, números, sublinhado, ponto e espaço interno, até 32 caracteres.
+
+
+## Integridade, concorrência e recuperação
+
+- Cada servidor continua tendo seu próprio vínculo por `guild_id`; um registro antigo sem esse campo nunca é assumido como pertencente ao servidor atual.
+- Uma chave antiga no formato `guildId:discordId` só é migrada quando os dois IDs são válidos e o Discord ID da chave confere com o conteúdo do registro. O bot cria uma cópia de segurança de `data/state.json` antes da migração. O processo é idempotente.
+- Registros antigos com chave apenas pelo Discord ID, sem `guild_id`, permanecem preservados e fora das buscas específicas por servidor. Eles não são apagados pelo reset de outro servidor e precisam de identificação manual confiável antes de qualquer migração.
+- Uma conta pode manter vínculos diferentes em servidores diferentes. Dentro do mesmo servidor, o nick Minecraft não pode ser vinculado a duas contas Discord.
+- Só pode existir uma confirmação pendente por conta Discord em cada servidor. A confirmação continua em duas etapas; uma confirmação antiga é recusada se o registro mudou enquanto o botão estava aberto.
+
+### O que acontece quando o bot reinicia
+
+A confirmação temporária fica em memória e não é persistida como se fosse um registro concluído. Se o bot reiniciar antes de salvar, o botão pendente deixa de valer e a pessoa deve abrir o formulário novamente. Se reiniciar depois de salvar, o arquivo local já contém o registro; no próximo início, o bot combina os snapshots local e remoto e reconcilia o cargo e o apelido.
+
+### Indisponibilidade do Supabase e apelido
+
+O arquivo local continua sendo salvo antes da sincronização remota. Se o Supabase estiver indisponível, o bot continua usando os dados locais e tenta restabelecer a leitura/sincronização quando a conexão retornar; o merge usa as chaves dos registros para evitar duplicação.
+
+A falha ao alterar o apelido não remove o registro Minecraft. O bot valida permissão e hierarquia antes de chamar o Discord. Uma tentativa que falha por permissão não fica em loop; pode ser refeita na reconciliação de inicialização, após mudanças de cargos relevantes ou quando a hierarquia do cargo do bot for corrigida. Essa reconciliação de apelidos não altera permissões de canais.
