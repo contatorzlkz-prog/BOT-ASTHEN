@@ -275,20 +275,30 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
     stockNote
   ].join(' ');
 
-  await logsChannel.send({
-    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
-    embeds: [makeOrderLogEmbed({
-      ticket: {
-        ...current,
-        orderStatus: 'cancelled',
-        purchaseCancellationReason: 'ALREADY_OWNED',
-        stockReleaseReason: cancellationNote
-      },
-      decision: 'already_owned',
-      staffUser: 'DiscordKitBridge'
-    })],
-    allowedMentions: { parse: [] }
-  });
+  if (!logsChannel.messages?.fetch) {
+    throw new Error('Ler histórico de mensagens é necessário para evitar auditoria ALREADY_OWNED duplicada.');
+  }
+  const auditMarker = 'ASTHEN-TICKET:' + current.channelId + '|ACTION:already_owned';
+  const recent = await logsChannel.messages.fetch({ limit: 100 });
+  const existingAudit = recent.find(message =>
+    (message.embeds || []).some(embed => embed.footer?.text === auditMarker)
+  );
+  if (!existingAudit) {
+    await logsChannel.send({
+      content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+      embeds: [makeOrderLogEmbed({
+        ticket: {
+          ...current,
+          orderStatus: 'cancelled',
+          purchaseCancellationReason: 'ALREADY_OWNED',
+          stockReleaseReason: cancellationNote
+        },
+        decision: 'already_owned',
+        staffUser: 'DiscordKitBridge'
+      })],
+      allowedMentions: { parse: [] }
+    });
+  }
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
     backpackAlreadyOwnedAdminNotificationPending: false,
