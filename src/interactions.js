@@ -59,13 +59,28 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
+import { runWithKeyedLock } from './keyed-lock.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
 const deliveryAttemptsInFlight = new Set();
 const stockReleaseAttemptsInFlight = new Set();
 const pendingRegistrations = new Map();
+const pendingRegistrationByMember = new Map();
 const PENDING_REGISTRATION_TTL_MS = 5 * 60 * 1000;
+
+function pendingRegistrationKey(guildId, userId) {
+  return String(guildId) + ':' + String(userId);
+}
+
+function removePendingRegistration(token) {
+  const pending = pendingRegistrations.get(token);
+  if (!pending) return false;
+  pendingRegistrations.delete(token);
+  const key = pendingRegistrationKey(pending.guildId, pending.userId);
+  if (pendingRegistrationByMember.get(key) === token) pendingRegistrationByMember.delete(key);
+  return true;
+}
 
 function getInteractionPlayerRegistration(interaction) {
   const guildId = interaction.guildId || interaction.guild?.id;
@@ -1684,22 +1699,43 @@ async function handleRegistrationSubmit(interaction) {
 
   try {
     const member = await interaction.guild.members.fetch(interaction.user.id);
-    validateRegistrationForMember(member, minecraftNick);
+    const guildId = interaction.guild.id;
+    const userId = interaction.user.id;
+    const key = pendingRegistrationKey(guildId, userId);
+    const prepared = await runWithKeyedLock('registration-pending:' + key, async () => {
+      const now = Date.now();
+      for (const [token, pending] of pendingRegistrations) {
+        if (pending.expiresAt <= now) removePendingRegistration(token);
+      }
 
-    const now = Date.now();
-    for (const [token, pending] of pendingRegistrations) {
-      if (pending.expiresAt <= now) pendingRegistrations.delete(token);
-    }
-    const token = randomUUID();
-    pendingRegistrations.set(token, {
-      guildId: interaction.guildId,
-      userId: interaction.user.id,
-      minecraftNick,
-      expiresAt: now + PENDING_REGISTRATION_TTL_MS,
-      processing: false
+      const activeToken = pendingRegistrationByMember.get(key);
+      const active = activeToken ? pendingRegistrations.get(activeToken) : null;
+      if (active && active.expiresAt > now) {
+        return { blocked: true, processing: active.processing };
+      }
+      if (activeToken) removePendingRegistration(activeToken);
+
+      const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
+      const token = randomUUID();
+      pendingRegistrations.set(token, {
+        guildId,
+        userId,
+        minecraftNick: nick,
+        expectedPrevious: previous ? { ...previous } : null,
+        expiresAt: now + PENDING_REGISTRATION_TTL_MS,
+        processing: false
+      });
+      pendingRegistrationByMember.set(key, token);
+      return { token, previous };
     });
 
-    const previous = getInteractionPlayerRegistration(interaction);
+    if (prepared.blocked) {
+      return replyPrivate(interaction, prepared.processing
+        ? 'Seu registro já está sendo processado. Aguarde a confirmação atual.'
+        : 'Você já tem uma confirmação de registro pendente. Use Confirmar ou Cancelar antes de abrir outra.');
+    }
+
+    const { token, previous } = prepared;
     return interaction.reply({
       content:
         '**Confira seu registro Minecraft**\n' +
@@ -1726,7 +1762,7 @@ async function handleRegistrationSubmit(interaction) {
 async function handleRegistrationConfirmation(interaction, token) {
   const pending = pendingRegistrations.get(token);
   if (!pending || pending.expiresAt <= Date.now()) {
-    pendingRegistrations.delete(token);
+    removePendingRegistration(token);
     return interaction.update({
       content: 'Esta confirmação expirou. Clique em Registrar Minecraft para iniciar novamente.',
       embeds: [],
@@ -1736,37 +1772,44 @@ async function handleRegistrationConfirmation(interaction, token) {
   if (pending.userId !== interaction.user.id || pending.guildId !== interaction.guildId) {
     return replyPrivate(interaction, 'Esta confirmação pertence a outro usuário.');
   }
+  const key = pendingRegistrationKey(pending.guildId, pending.userId);
+  if (pendingRegistrationByMember.get(key) !== token) {
+    removePendingRegistration(token);
+    return interaction.update({
+      content: 'Esta confirmação foi substituída ou expirou. Abra o formulário novamente.',
+      embeds: [],
+      components: []
+    });
+  }
   if (pending.processing) {
     return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a confirmação.');
   }
 
   pending.processing = true;
+  let acknowledged = false;
   try {
     const member = await interaction.guild.members.fetch(interaction.user.id);
     validateRegistrationForMember(member, pending.minecraftNick);
-  } catch (error) {
-    pendingRegistrations.delete(token);
-    return interaction.update({
-      content: 'Não foi possível confirmar esse registro: ' + (error.message || 'Confira o nick e tente novamente.'),
+
+    await interaction.update({
+      content:
+        '**Confirmação final recebida.**\n\n' +
+        'Aguarde **3 segundos**. O ASTHEN vai salvar seu registro e sincronizar o cargo e o apelido. **O canal não será excluído do servidor.**',
       embeds: [],
       components: []
     });
-  }
+    acknowledged = true;
 
-  await interaction.update({
-    content:
-      '**Confirmação final recebida.**\n\n' +
-      'Aguarde **3 segundos**. O ASTHEN vai liberar o cargo Membro; assim que ele for aplicado, este canal ficará automaticamente oculto para você. **O canal não será excluído do servidor.**',
-    embeds: [],
-    components: []
-  });
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
-  await new Promise(resolve => setTimeout(resolve, 3000));
-
-  try {
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    const result = await registerPlayerForMember(member, pending.minecraftNick, 'autoatendimento');
-    pendingRegistrations.delete(token);
+    const latestMember = await interaction.guild.members.fetch(interaction.user.id);
+    const result = await registerPlayerForMember(
+      latestMember,
+      pending.minecraftNick,
+      'autoatendimento',
+      pending.expectedPrevious
+    );
+    removePendingRegistration(token);
 
     if (result.sync.errors.length) {
       return interaction.editReply({
@@ -1775,8 +1818,8 @@ async function handleRegistrationConfirmation(interaction, token) {
           'Nick Minecraft: **' + result.record.minecraft_nick + '**\n' +
           result.sync.errors.map(item => '• ' + item).join('\n') +
           '\n' + (result.sync.memberRoleReady
-            ? 'O acesso por cargo está sincronizado; a pendência não bloqueia seu acesso atual.'
-            : 'O cargo Membro ainda não foi aplicado; o acesso aos canais gerais depende dessa correção.') +
+            ? 'O cargo Membro está sincronizado; a pendência restante não apaga seu registro.' 
+            : 'O cargo Membro ainda não foi aplicado; a equipe precisa corrigir a permissão ou hierarquia.') +
           '\nA equipe foi avisada para verificar a pendência.',
         embeds: [],
         components: []
@@ -1792,10 +1835,20 @@ async function handleRegistrationConfirmation(interaction, token) {
       components: []
     });
   } catch (error) {
-    pendingRegistrations.delete(token);
+    removePendingRegistration(token);
     console.error('[Asthen Registro] Falha ao concluir confirmação:', error);
+    const content = error.message || 'Confira o nick e tente novamente.';
+    if (!acknowledged) {
+      return interaction.update({
+        content: 'Não foi possível confirmar esse registro: ' + content,
+        embeds: [],
+        components: []
+      });
+    }
     return interaction.editReply({
-      content: 'Não foi possível concluir a liberação do cargo. A equipe precisa verificar o registro; tente novamente mais tarde.',
+      content: /alterado enquanto sua confirmação/i.test(content)
+        ? 'Seu registro mudou enquanto a confirmação estava aberta. Abra o formulário novamente para confirmar o nick atual.'
+        : 'Não foi possível concluir o registro. Seus dados salvos não serão removidos; tente novamente depois que a pendência for corrigida.',
       embeds: [],
       components: []
     });
@@ -1807,7 +1860,10 @@ async function handleRegistrationCancellation(interaction, token) {
   if (!pending || pending.userId !== interaction.user.id || pending.guildId !== interaction.guildId) {
     return replyPrivate(interaction, 'Esta confirmação expirou ou não pertence a você.');
   }
-  pendingRegistrations.delete(token);
+  if (pending.processing) {
+    return replyPrivate(interaction, 'Sua confirmação já está em andamento e não pode mais ser cancelada.');
+  }
+  removePendingRegistration(token);
   return interaction.update({
     content: 'Registro cancelado. Nenhuma alteração foi feita. Clique em Registrar Minecraft para tentar novamente.',
     embeds: [],

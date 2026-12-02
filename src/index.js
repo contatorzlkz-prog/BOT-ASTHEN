@@ -9,7 +9,7 @@ import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
-import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
+import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 
 let releaseRuntimeLock = null;
@@ -611,6 +611,19 @@ async function main() {
       await handleRegisteredNicknameUpdate(oldMember, newMember);
     } catch (error) {
       console.error('[Asthen Registro] Falha ao validar apelido atualizado de ' + newMember.id + ':', error.message);
+    }
+  });
+
+  // A alteração de posição do cargo do bot pode liberar a sincronização de
+  // apelidos que antes era impossível. Reconciliamos apenas apelidos: nenhuma
+  // permissão de canal ou cargo de membro é alterada por este evento.
+  client.on(Events.GuildRoleUpdate, async (oldRole, newRole) => {
+    const botMember = newRole.guild.members.me;
+    if (!botMember?.roles?.cache?.has?.(newRole.id) || oldRole.position === newRole.position) return;
+    try {
+      await reconcileRegisteredNicknames(newRole.guild);
+    } catch (error) {
+      console.error('[Asthen Registro] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
     }
   });
 

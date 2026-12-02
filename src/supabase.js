@@ -338,6 +338,15 @@ export async function initializeSupabaseSync(context) {
     }
 
     remoteReadReady = true;
+    if (typeof context.afterRemoteRestore === 'function') {
+      try {
+        await context.afterRemoteRestore();
+      } catch (error) {
+        // A failed backup/migration must not prevent the bot from using the
+        // already-restored snapshot. The migration helper rolls back in memory.
+        console.warn('[Asthen Registro] Migração segura de registros antigos não foi aplicada:', error.message);
+      }
+    }
     if (bootstrapRetryTimer) clearTimeout(bootstrapRetryTimer);
     bootstrapRetryTimer = null;
     lastSyncedAt = rows?.[0]?.updated_at || new Date().toISOString();

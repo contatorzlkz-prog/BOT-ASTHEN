@@ -1,7 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { PermissionsBitField } from 'discord.js';
+import {
+  loadStore,
+  getStoreDataDir,
+  getPlayerRegistration,
+  findPlayerRegistrationByNick,
+  savePlayerRegistration,
+  clearPlayerRegistrationsForGuild,
+  migrateLegacyPlayerRegistrations,
+  updateGuildConfig
+} from '../src/store.js';
+import {
+  applyRegisteredIdentity,
+  memberCanBypassRegistration,
+  reconcileGuildMembers,
+  syncMinecraftNickname,
+  validateMinecraftNick,
+  validateRegistrationForMember,
+  registerPlayerForMember,
+  handleRegisteredNicknameUpdate
+} from '../src/registration.js';
 
 loadStore();
 
@@ -22,8 +43,9 @@ test('registro é indexado pelo ID Discord e consultável pelo nick', () => {
   assert.equal(record.minecraft_nick, 'Ruan_MC');
   assert.ok(record.created_at);
   assert.ok(record.updated_at);
-  assert.equal(getPlayerRegistration(discordId).minecraft_nick, 'Ruan_MC');
-  assert.equal(findPlayerRegistrationByNick('ruan_mc').discord_id, discordId);
+  assert.equal(getPlayerRegistration(discordId), null, 'lookup sem guild_id não pode inferir o servidor');
+  assert.equal(findPlayerRegistrationByNick('ruan_mc', '200000000000000001').discord_id, discordId);
+  assert.equal(findPlayerRegistrationByNick('ruan_mc'), null, 'lookup sem guild_id não pode inferir o servidor');
 });
 
 test('nick duplicado é bloqueado no mesmo servidor', () => {
@@ -44,6 +66,18 @@ test('uma conta Discord pode ter registros separados em servidores diferentes', 
   assert.equal(findPlayerRegistrationByNick('player_a', guildB), null);
 });
 
+
+test('consulta Discord sem guild_id não retorna registro de outro servidor', () => {
+  const discordId = '100000000000000061';
+  const guildA = '200000000000000061';
+  const guildB = '200000000000000062';
+  savePlayerRegistration(discordId, 'Only_In_A', guildA);
+
+  assert.equal(getPlayerRegistration(discordId), null);
+  assert.equal(getPlayerRegistration(discordId, guildB), null);
+  assert.equal(getPlayerRegistration(discordId, guildA).minecraft_nick, 'Only_In_A');
+});
+
 test('alterar nick preserva created_at e atualiza o dado canônico', () => {
   const discordId = '100000000000000004';
   const first = savePlayerRegistration(discordId, 'Old_Name');
@@ -53,7 +87,7 @@ test('alterar nick preserva created_at e atualiza o dado canônico', () => {
   assert.ok(Date.parse(updated.updated_at) >= Date.parse(first.updated_at));
 });
 
-test('reset limpa os cadastros do servidor e entradas antigas sem guild_id, preservando outros servidores', () => {
+test('reset remove somente registros identificados para o servidor e preserva registros antigos ambíguos', () => {
   const guildA = '200000000000000011';
   const guildB = '200000000000000012';
   const playerA = '100000000000000011';
@@ -64,9 +98,11 @@ test('reset limpa os cadastros do servidor e entradas antigas sem guild_id, pres
   savePlayerRegistration(playerB, 'Guild_B', guildB);
   savePlayerRegistration(legacyPlayer, 'Legacy_Player');
 
-  assert.equal(clearPlayerRegistrationsForGuild(guildA, [playerA, legacyPlayer]), 2);
+  assert.equal(clearPlayerRegistrationsForGuild(guildA, [playerA, legacyPlayer]), 1);
   assert.equal(getPlayerRegistration(playerA), null);
-  assert.equal(getPlayerRegistration(legacyPlayer), null);
+  assert.equal(getPlayerRegistration(legacyPlayer).minecraft_nick, 'Legacy_Player');
+  assert.equal(getPlayerRegistration(legacyPlayer, guildA), null);
+  assert.equal(findPlayerRegistrationByNick('legacy_player', guildA), null);
   assert.equal(getPlayerRegistration(playerB, guildB).minecraft_nick, 'Guild_B');
   assert.equal(findPlayerRegistrationByNick('guild_a'), null);
   assert.equal(findPlayerRegistrationByNick('guild_b', guildB).discord_id, playerB);
@@ -206,4 +242,209 @@ test('sincronização do apelido respeita a hierarquia de cargos do Discord', as
     setNickname: async () => {}
   };
   await assert.rejects(syncMinecraftNickname(member, 'Player_MC'), /acima dos cargos do jogador/);
+});
+
+test('registro antigo sem guild_id não é atribuído nem bloqueia automaticamente nenhum servidor', () => {
+  const legacyPlayer = '100000000000000071';
+  const otherPlayer = '100000000000000072';
+  const guildA = '200000000000000071';
+  const guildB = '200000000000000072';
+
+  savePlayerRegistration(legacyPlayer, 'Legacy_Identity');
+  assert.equal(findPlayerRegistrationByNick('legacy_identity', guildA), null);
+  assert.equal(findPlayerRegistrationByNick('legacy_identity', guildB), null);
+
+  savePlayerRegistration(otherPlayer, 'Legacy_Identity', guildA);
+  savePlayerRegistration('100000000000000073', 'Legacy_Identity', guildB);
+  assert.equal(findPlayerRegistrationByNick('legacy_identity', guildA).discord_id, otherPlayer);
+  assert.equal(findPlayerRegistrationByNick('legacy_identity', guildB).discord_id, '100000000000000073');
+  assert.equal(getPlayerRegistration(legacyPlayer, guildA), null);
+});
+
+test('migração antiga exige chave guildId:discordId, cria backup e é idempotente', () => {
+  const guildId = '200000000000000081';
+  const scopedPlayer = '100000000000000081';
+  const unscopedPlayer = '100000000000000082';
+  const stateFile = path.join(getStoreDataDir(), 'state.json');
+  const snapshot = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  snapshot.players[guildId + ':' + scopedPlayer] = {
+    discord_id: scopedPlayer,
+    minecraft_nick: 'Scoped_Legacy',
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-02T00:00:00.000Z'
+  };
+  snapshot.players[unscopedPlayer] = {
+    discord_id: unscopedPlayer,
+    minecraft_nick: 'Unknown_Server',
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-02T00:00:00.000Z'
+  };
+  fs.writeFileSync(stateFile, JSON.stringify(snapshot, null, 2));
+  loadStore();
+
+  const migration = migrateLegacyPlayerRegistrations();
+  assert.equal(migration.migrated, 1);
+  assert.ok(migration.unscopedPreserved >= 1);
+  assert.ok(fs.existsSync(migration.backupPath));
+
+  const backup = JSON.parse(fs.readFileSync(migration.backupPath, 'utf8'));
+  assert.equal(backup.players[guildId + ':' + scopedPlayer].guild_id, undefined);
+  assert.equal(getPlayerRegistration(scopedPlayer, guildId).minecraft_nick, 'Scoped_Legacy');
+  assert.equal(getPlayerRegistration(unscopedPlayer).minecraft_nick, 'Unknown_Server');
+  assert.equal(getPlayerRegistration(unscopedPlayer, guildId), null, 'registro sem servidor não pode ser adotado pelo servidor da chave de teste');
+
+  // A scoped record plus an ambiguous legacy record for the same Discord ID
+  // must keep unscoped lookup ambiguous.
+  savePlayerRegistration(unscopedPlayer, 'Known_Guild_Record', '200000000000000082');
+  assert.equal(getPlayerRegistration(unscopedPlayer), null);
+
+  const repeated = migrateLegacyPlayerRegistrations();
+  assert.equal(repeated.migrated, 0);
+  assert.equal(repeated.backupPath, null);
+});
+
+function makeRegistrationMember({
+  guildId,
+  discordId,
+  canManageRoles = true,
+  canManageNicknames = true,
+  nickname = 'Discord_Old'
+}) {
+  const memberRole = { id: 'role-membro-' + guildId, name: 'Membro', managed: false };
+  const memberRoleCache = new Map();
+  const nicknameCalls = [];
+  const botPermissions = {
+    has(flag) {
+      if (flag === PermissionsBitField.Flags.ManageRoles) return canManageRoles;
+      if (flag === PermissionsBitField.Flags.ManageNicknames) return canManageNicknames;
+      return true;
+    }
+  };
+  const guild = {
+    id: guildId,
+    name: 'Test Guild',
+    ownerId: '100000000000000099',
+    channels: { cache: new Map() },
+    roles: { cache: new Map([[memberRole.id, memberRole]]) },
+    members: {
+      me: {
+        permissions: botPermissions,
+        roles: { highest: { comparePositionTo: () => 1 } }
+      }
+    }
+  };
+  const member = {
+    id: discordId,
+    guild,
+    nickname,
+    displayName: nickname,
+    permissions: { has: () => false },
+    roles: {
+      cache: memberRoleCache,
+      highest: { id: 'player-role', comparePositionTo: () => -1 },
+      add: async role => memberRoleCache.set(role.id, role),
+      remove: async role => memberRoleCache.delete(role.id)
+    },
+    setNickname: async next => {
+      nicknameCalls.push(next);
+      member.nickname = next;
+      member.displayName = next;
+    }
+  };
+  return { member, memberRole, nicknameCalls };
+}
+
+test('confirmações concorrentes para o mesmo Discord não sobrescrevem uma à outra', async () => {
+  const guildId = '200000000000000091';
+  const discordId = '100000000000000091';
+  const { member, memberRole } = makeRegistrationMember({ guildId, discordId });
+  updateGuildConfig(guildId, { memberRoleId: memberRole.id });
+
+  const prepared = validateRegistrationForMember(member, 'First_Nick');
+  const results = await Promise.allSettled([
+    registerPlayerForMember(member, 'First_Nick', 'test-concurrency', prepared.previous),
+    registerPlayerForMember(member, 'Second_Nick', 'test-concurrency', prepared.previous)
+  ]);
+
+  assert.equal(results.filter(item => item.status === 'fulfilled').length, 1);
+  assert.equal(results.filter(item => item.status === 'rejected').length, 1);
+  assert.match(results.find(item => item.status === 'rejected').reason.message, /confirmação estava aberta|alterado enquanto/i);
+  const saved = getPlayerRegistration(discordId, guildId);
+  assert.ok(['First_Nick', 'Second_Nick'].includes(saved.minecraft_nick));
+});
+
+test('falha de permissão para apelido preserva o registro e não chama repetidamente a API', async () => {
+  const guildId = '200000000000000092';
+  const discordId = '100000000000000092';
+  const { member, memberRole, nicknameCalls } = makeRegistrationMember({
+    guildId,
+    discordId,
+    canManageNicknames: false
+  });
+  updateGuildConfig(guildId, { memberRoleId: memberRole.id });
+
+  const result = await registerPlayerForMember(member, 'Saved_Nick', 'test-permission');
+  assert.equal(result.record.minecraft_nick, 'Saved_Nick');
+  assert.ok(result.sync.errors.some(item => /Gerenciar apelidos/.test(item)));
+  assert.equal(getPlayerRegistration(discordId, guildId).minecraft_nick, 'Saved_Nick');
+  assert.deepEqual(nicknameCalls, []);
+});
+
+test('mudança de cargo dispara nova tentativa de nickname quando a hierarquia muda', async () => {
+  const guildId = '200000000000000093';
+  const discordId = '100000000000000093';
+  savePlayerRegistration(discordId, 'Retry_Nick', guildId);
+  const { member, nicknameCalls } = makeRegistrationMember({ guildId, discordId });
+
+  const oldMember = {
+    ...member,
+    nickname: 'Discord_Old',
+    displayName: 'Discord_Old',
+    roles: { ...member.roles, cache: new Map() }
+  };
+  const newMember = {
+    ...member,
+    nickname: 'Discord_Old',
+    displayName: 'Discord_Old',
+    roles: { ...member.roles, cache: new Map([['cosmetic-role', { id: 'cosmetic-role' }]]) }
+  };
+
+  await handleRegisteredNicknameUpdate(oldMember, newMember);
+  assert.deepEqual(nicknameCalls, ['Retry_Nick']);
+});
+
+test('falha de permissão para atribuir Membro preserva o vínculo Minecraft', async () => {
+  const guildId = '200000000000000094';
+  const discordId = '100000000000000094';
+  const { member, memberRole } = makeRegistrationMember({
+    guildId,
+    discordId,
+    canManageRoles: false
+  });
+  updateGuildConfig(guildId, { memberRoleId: memberRole.id });
+
+  const result = await registerPlayerForMember(member, 'Role_Pending', 'test-role-permission');
+  assert.equal(result.record.minecraft_nick, 'Role_Pending');
+  assert.ok(result.sync.errors.some(item => /Gerenciar cargos/.test(item)));
+  assert.equal(getPlayerRegistration(discordId, guildId).minecraft_nick, 'Role_Pending');
+});
+
+test('falha inesperada do Discord para mudar nickname gera uma única tentativa e preserva o registro', async () => {
+  const guildId = '200000000000000095';
+  const discordId = '100000000000000095';
+  const { member, memberRole } = makeRegistrationMember({ guildId, discordId });
+  let attempts = 0;
+  member.setNickname = async () => {
+    attempts += 1;
+    const error = new Error('Missing Permissions');
+    error.code = 50013;
+    throw error;
+  };
+  updateGuildConfig(guildId, { memberRoleId: memberRole.id });
+
+  const result = await registerPlayerForMember(member, 'Discord_API_Failure', 'test-api-failure');
+  assert.equal(attempts, 1);
+  assert.equal(result.record.minecraft_nick, 'Discord_API_Failure');
+  assert.equal(getPlayerRegistration(discordId, guildId).minecraft_nick, 'Discord_API_Failure');
+  assert.ok(result.sync.errors.some(item => /Missing Permissions/.test(item)));
 });
