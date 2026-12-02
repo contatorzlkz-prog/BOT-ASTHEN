@@ -276,7 +276,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   const auditMarker = 'ASTHEN-TICKET:' + current.channelId + '|ACTION:already_owned';
-  const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
+  const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, current.createdAt);
   if (!existingAudit) {
     await logsChannel.send({
       content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
@@ -476,7 +476,7 @@ export async function retryPendingTicketNotifications(client) {
         if (logsChannel?.send && logsChannel.messages?.fetch) {
           const decision = ticket.pendingOrderDecision;
           const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
-          const existingAudit = await findMessageByEmbedFooter(logsChannel, marker);
+          const existingAudit = await findMessageByEmbedFooter(logsChannel, marker, ticket.createdAt);
           const auditMessage = existingAudit || await logsChannel.send({
             embeds: [makeOrderLogEmbed({
               ticket: { ...ticket, orderStatus: decision },
@@ -526,7 +526,7 @@ export async function retryPendingTicketNotifications(client) {
           : null;
         if (buyersChannel?.send) {
           const marker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
-          const alreadyPublished = Boolean(await findMessageByEmbedFooter(buyersChannel, marker));
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(buyersChannel, marker, ticket.createdAt));
           if (!alreadyPublished) {
             await buyersChannel.send({
               embeds: [makeBuyerAnnouncement(ticket)],
@@ -551,7 +551,7 @@ export async function retryPendingTicketNotifications(client) {
           : null;
         if (logsChannel?.send) {
           const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
-          const alreadyPublished = Boolean(await findMessageByEmbedFooter(logsChannel, marker));
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(logsChannel, marker, ticket.createdAt));
           if (!alreadyPublished) {
             await logsChannel.send({
               embeds: [makeOrderLogEmbed({
