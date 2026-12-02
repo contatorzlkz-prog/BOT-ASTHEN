@@ -1,51 +1,33 @@
 @echo off
-setlocal
-title ASTHEN BOT - Tunel HTTPS
+setlocal EnableExtensions
+chcp 65001 >nul
 cd /d "%~dp0"
+title ASTHEN BOT - Tunel HTTPS
 
 echo.
 echo ==========================================
 echo   ASTHEN BOT - TUNEL HTTPS PARA TESTES
 echo ==========================================
 echo.
-echo Antes de continuar, inicie o ASTHEN BOT.
-echo No console do bot, confirme:
-echo [Asthen Bridge] API ativa em http://127.0.0.1:8787
-echo.
-echo Este programa cria um endereco HTTPS temporario
-echo para seu amigo acessar a API do bot pela internet.
-echo Mantenha esta janela aberta durante os testes.
+echo Este script verifica o processo do bot e a resposta HTTP real da API.
+echo Somente inicia o cloudflared depois que GET /healthz responder corretamente.
+echo Mantenha esta janela aberta enquanto estiver usando o Quick Tunnel.
 echo.
 
-set "CLOUDFLARED="
-if exist "%~dp0cloudflared.exe" set "CLOUDFLARED=%~dp0cloudflared.exe"
-
-if not defined CLOUDFLARED (
-  for /f "delims=" %%I in ('where cloudflared 2^>nul') do (
-    if not defined CLOUDFLARED set "CLOUDFLARED=%%I"
-  )
-)
-
-if not defined CLOUDFLARED (
-  echo cloudflared.exe nao foi encontrado.
-  echo.
-  echo 1. Abra a pagina oficial:
-  echo https://developers.cloudflare.com/tunnel/downloads/
-  echo 2. Em Windows, baixe o Executable 64-bit.
-  echo 3. Renomeie o arquivo para cloudflared.exe.
-  echo 4. Coloque cloudflared.exe nesta mesma pasta.
-  echo 5. Execute INICIAR-TUNEL.bat novamente.
-  echo.
+where node >nul 2>nul
+if errorlevel 1 (
+  echo Node.js nao encontrado. Execute INSTALAR.bat primeiro.
   pause
-  exit /b 1
+  exit /b 10
 )
 
-echo Iniciando o tunel. Copie o endereco https://...trycloudflare.com
-echo que aparecera abaixo e envie ao amigo em conversa privada.
-echo.
-"%CLOUDFLARED%" tunnel --url http://127.0.0.1:8787
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\start-tunnel.ps1"
+set "TUNNEL_RESULT=%ERRORLEVEL%"
 
 echo.
-echo O tunel foi encerrado. O endereco temporario parou de funcionar.
+if "%TUNNEL_RESULT%"=="10" echo Resultado: BOT DESLIGADO.
+if "%TUNNEL_RESULT%"=="11" echo Resultado: API INDISPONIVEL.
+if "%TUNNEL_RESULT%"=="12" echo Resultado: TUNEL INDISPONIVEL - cloudflared ausente.
+if "%TUNNEL_RESULT%"=="13" echo Resultado: TUNEL INDISPONIVEL - falha ao iniciar ou manter a conexao.
 pause
-endlocal
+exit /b %TUNNEL_RESULT%
