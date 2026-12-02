@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.25.6 — 02/12/2026 · Integridade do estoque e Supabase
+
+- Aplica no projeto Asthen a migração `20261202030227`, adicionando `released_at` sem apagar reservas existentes.
+- Corrige as RPCs de reserva e liberação: repetição idempotente, bloqueio de reutilização de pedido liberado e verificação de inconsistência do contador.
+- Usa `SECURITY INVOKER` com `search_path` vazio e restringe a execução das funções ao `service_role`.
+- Versiona a migração e amplia os testes de esquema para impedir divergência entre o SQL do repositório e o banco.
+- Atualiza os metadados para 2.25.6.
+
 ## 2.25.5 — 01/12/2026 · Compatibilidade com DiscordKitBridge 1.6.0
 
 - Corrige a reconciliação de registros Minecraft: a contagem de membros registrados agora é inicializada e retornada corretamente, sem erro no encerramento da rotina.

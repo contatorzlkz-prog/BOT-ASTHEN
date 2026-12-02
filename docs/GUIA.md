@@ -104,7 +104,7 @@ As compras são abertas pelo catálogo. O bot apresenta os dados Pix e o QR Code
 
 ## 5. Supabase
 
-Abra **Supabase → SQL Editor → New query** e execute o arquivo completo `supabase/SETUP.sql`.
+Em uma instalação nova, abra **Supabase → SQL Editor → New query** e execute `supabase/SETUP.sql`. Em instalações existentes, aplique as migrações de `supabase/migrations` em ordem; elas preservam os registros atuais.
 
 | Objeto | Uso |
 |---|---|
@@ -112,6 +112,7 @@ Abra **Supabase → SQL Editor → New query** e execute o arquivo completo `sup
 | `asthen_bot_weekly_stock` | Estoque semanal por kit e servidor |
 | `asthen_bot_stock_reservations` | Reserva idempotente de cada compra aprovada |
 | `reserve_asthen_weekly_kit_stock(...)` | Reserva transacional, limitada a 10 unidades por kit/semana |
+| `release_asthen_weekly_kit_stock(...)` | Liberação idempotente após cancelamento/estorno confirmado pela equipe |
 
 Não crie `asthen_bot_kits` para a versão 2.16.0. Uma tabela antiga com esse nome pode permanecer no projeto; o bot não a consulta.
 
@@ -123,7 +124,7 @@ SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE
 SUPABASE_TABLE=asthen_bot_state
 ```
 
-Use a URL base do projeto, sem `/rest/v1`. A chave secreta deve ficar apenas no `.env`. O estoque reinicia domingo às 00:00, horário de Brasília. Abrir catálogo ou ticket não consome unidade; a reserva ocorre na aprovação.
+A migração `20261202030227` já foi aplicada ao projeto Asthen; ela adiciona `released_at` e alinha as duas RPCs de estoque. Use a URL base do projeto, sem `/rest/v1`. A chave secreta deve ficar apenas no `.env`. O estoque reinicia domingo às 00:00, horário de Brasília. Abrir catálogo ou ticket não consome unidade; a reserva ocorre na aprovação.
 
 ## 6. Atualização e backups
 
