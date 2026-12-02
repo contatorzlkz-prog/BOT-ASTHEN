@@ -45,7 +45,25 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     const existingChannel = guild.channels.cache.get(existing.channelId)
       ?? await guild.channels.fetch(existing.channelId).catch(() => null);
     if (existingChannel) return { channel: existingChannel, alreadyOpen: true };
-    updateTicket(existing.channelId, { status: 'closed', closedAt: new Date().toISOString() });
+
+    // The channel was deleted outside the bot. Keep an explicit tombstone in
+    // the local ticket history; never pretend a transcript was exported.
+    const missingAt = new Date().toISOString();
+    updateTicket(existing.channelId, {
+      status: 'closed',
+      closedAt: missingAt,
+      transcriptUnavailable: true,
+      transcriptUnavailableAt: missingAt,
+      transcriptUnavailableReason: 'CHANNEL_DELETED_EXTERNALLY'
+    });
+    appendTicketHistory(existing.channelId, {
+      type: 'ticket_channel_missing',
+      eventId: 'ticket-channel-missing:' + existing.channelId,
+      channelId: existing.channelId,
+      reason: 'CHANNEL_DELETED_EXTERNALLY',
+      transcriptExported: false,
+      at: missingAt
+    });
   }
 
   const panelChannel = guild.channels.cache.get(panelId)
