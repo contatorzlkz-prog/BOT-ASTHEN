@@ -157,9 +157,9 @@ export async function reconcileGuildTicketPermissions(guild) {
       : null);
   if (!botMember) return { checked: 0, updated: 0, failed: 0 };
 
-  const tickets = listTickets().filter(ticket =>
-    ticket.guildId === guild.id && ticket.status !== 'closed'
-  );
+  // Include legacy rows marked closed by the old delete-first logic: the Discord
+  // channel may still exist if deletion failed, so its private overwrites matter.
+  const tickets = listTickets().filter(ticket => ticket.guildId === guild.id);
   let checked = 0;
   let updated = 0;
   let failed = 0;
