@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
+import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration } from '../src/store.js';
 import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
@@ -51,25 +51,6 @@ test('alterar nick preserva created_at e atualiza o dado canônico', () => {
   assert.equal(updated.created_at, first.created_at);
   assert.equal(updated.minecraft_nick, 'New_Name');
   assert.ok(Date.parse(updated.updated_at) >= Date.parse(first.updated_at));
-});
-
-test('reset limpa os cadastros do servidor e entradas antigas sem guild_id, preservando outros servidores', () => {
-  const guildA = '200000000000000011';
-  const guildB = '200000000000000012';
-  const playerA = '100000000000000011';
-  const playerB = '100000000000000012';
-  const legacyPlayer = '100000000000000013';
-
-  savePlayerRegistration(playerA, 'Guild_A', guildA);
-  savePlayerRegistration(playerB, 'Guild_B', guildB);
-  savePlayerRegistration(legacyPlayer, 'Legacy_Player');
-
-  assert.equal(clearPlayerRegistrationsForGuild(guildA, [playerA, legacyPlayer]), 2);
-  assert.equal(getPlayerRegistration(playerA), null);
-  assert.equal(getPlayerRegistration(legacyPlayer), null);
-  assert.equal(getPlayerRegistration(playerB, guildB).minecraft_nick, 'Guild_B');
-  assert.equal(findPlayerRegistrationByNick('guild_a'), null);
-  assert.equal(findPlayerRegistrationByNick('guild_b', guildB).discord_id, playerB);
 });
 
 test('somente gerência e Administrator bypassam o registro; Staff e cargos de plataforma não', () => {

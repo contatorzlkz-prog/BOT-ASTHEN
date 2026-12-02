@@ -170,15 +170,6 @@ async function discoverGuildChannels(guild) {
 
   if (Object.keys(changes).length) {
     updateGuildConfig(guild.id, changes);
-    const names = Object.entries(found)
-      .filter(([key, id]) => changes[key] === id)
-      .map(([key]) => ({
-        supportPanelChannelId: 'atendimento',
-        shopPanelChannelId: 'kits',
-        logsChannelId: 'logs',
-        buyersChannelId: 'compradores',
-        registrationChannelId: 'registro'
-      }[key]));
   }
 
 

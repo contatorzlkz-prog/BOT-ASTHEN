@@ -338,25 +338,6 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   return { ...record };
 }
 
-export function clearPlayerRegistrationsForGuild(guildId, memberIds = []) {
-  const targetGuildId = String(guildId || '').trim();
-  if (!/^\d{17,20}$/.test(targetGuildId)) {
-    throw new Error('ID do servidor inválido para limpar os registros Minecraft.');
-  }
-  const guildMemberIds = new Set([...memberIds].map(id => String(id)));
-
-  const idsToRemove = Object.entries(state.players)
-    .filter(([key, record]) => String(record?.guild_id || '') === targetGuildId
-      || (!record?.guild_id && guildMemberIds.has(String(record?.discord_id || key))))
-    .map(([key]) => key);
-  for (const key of idsToRemove) {
-    markDeleted('players', key);
-    delete state.players[key];
-  }
-  if (idsToRemove.length) saveStore();
-  return idsToRemove.length;
-}
-
 export function getGuildConfig(guildId) {
   return ensureGuildConfig(guildId);
 }

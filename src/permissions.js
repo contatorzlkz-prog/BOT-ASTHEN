@@ -1,50 +1,5 @@
 import { PermissionFlagsBits } from 'discord.js';
 
-// Helpers puros de autorização: nenhum cargo ou nome de cargo substitui Administrator.
-
-export function normalizePermissionName(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-}
-
-const MANAGER_NAMES = new Set(['proprietario', 'gerhost', 'gerdiscord', 'gerserver']);
-const PLATFORM_NAMES = new Set(['pc', 'mobile', 'console']);
-const SERVICE_NAMES = new Set(['bot', 'asthinho', 'loritta', 'disboardorg']);
-const ADMIN_CATEGORY_NAMES = new Set(['administracao', 'admin', 'moderacao']);
-
-export function classifyPermissionRole(value) {
-  const name = normalizePermissionName(typeof value === 'string' ? value : value?.name);
-  if (name === 'membro') return 'member';
-  if (PLATFORM_NAMES.has(name)) return 'platform';
-  if (MANAGER_NAMES.has(name)) return 'manager';
-  if (SERVICE_NAMES.has(name)) return 'service';
-  if (name === 'booster') return 'booster';
-  if (name.startsWith('ping')) return 'ping';
-  return 'other';
-}
-
-export function classifyPermissionChannel({
-  name,
-  topic = '',
-  parentName = '',
-  channelId = '',
-  registrationChannelId = ''
-}) {
-  const channel = normalizePermissionName(name);
-  const parent = normalizePermissionName(parentName);
-  if (channelId && registrationChannelId && channelId === registrationChannelId) return 'registration';
-  if (channel === 'registro') return 'registration';
-  if (channel === 'videosnovos') return 'video-feed';
-  if (String(topic || '').startsWith('ASTHEN|type:')) return 'ticket';
-  if (channel === 'logs') return 'logs';
-  if (channel === 'comandosadm') return 'admin-command';
-  if (ADMIN_CATEGORY_NAMES.has(parent)) return 'admin';
-  return 'member';
-}
-
 const ADMIN_COMMANDS = new Set(['kit', 'videos', 'backup', 'minecraft']);
 const ADMIN_BUTTON_IDS = new Set([
   'ticket:close',

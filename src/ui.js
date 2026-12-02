@@ -613,24 +613,3 @@ export function makeBuyerAnnouncement(ticket) {
   return embed;
 }
 
-export function makeKitWizardEmbed(wizard) {
-  const complete = [wizard.name, wizard.price, wizard.description].filter(Boolean).length;
-  const embed = new EmbedBuilder()
-    .setColor(brandColor())
-    .setTitle('Novo kit')
-    .setDescription('Cadastre o identificador do plugin, o preço, a descrição e, se tiver, uma imagem comercial.')
-    .addFields(
-      { name: 'Nome exato no plugin', value: wizard.name || 'Pendente', inline: true },
-      { name: 'Preço', value: wizard.price || 'Pendente', inline: true },
-      { name: 'Descrição', value: wizard.description || 'Pendente', inline: false },
-      { name: 'Imagem', value: wizard.imageUrl ? 'Imagem configurada' : 'Sem imagem (opcional)', inline: false },
-      { name: 'Progresso', value: complete + '/3 etapas', inline: false }
-    );
-  const image = safeImageUrl(wizard.imageUrl);
-  if (image) embed.setImage(image);
-  return embed;
-}
-
-export function makeWizardButton(customId, label, style = ButtonStyle.Primary) {
-  return new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
-}

@@ -140,9 +140,6 @@ async function withCurrentStock(guildId, kits) {
     : withWeeklyStock([kit], snapshot)[0]);
 }
 
-export async function getShopKitsWithCurrentStock(guildId) {
-  return withCurrentStock(guildId, getShopKits(guildId));
-}
 
 function catalogPromptText(kits) {
   if (!kits.length) {
@@ -602,9 +599,6 @@ async function switchPurchaseKit(interaction, requestedRevision) {
   }
 }
 
-function purchasableKits(config) {
-  return config.kits.filter(isKitPurchasable);
-}
 
 async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform) {
   const message = await channel.send({
