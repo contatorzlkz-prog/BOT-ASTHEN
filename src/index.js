@@ -454,7 +454,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
   });
 }
 
-async function retryPendingTicketNotifications(client) {
+export async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
       // Complete an interrupted approval/rejection only after its mandatory
