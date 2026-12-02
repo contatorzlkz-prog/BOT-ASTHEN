@@ -789,7 +789,7 @@ export async function closeTicket(interaction) {
 
     if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
       const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:closed_without_result';
-      const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
+      const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
       if (!existingAudit) {
         await logsChannel.send({
           embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
@@ -1051,7 +1051,7 @@ export async function decideOrder(interaction, decision) {
     let auditMessage;
     try {
       const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
-      auditMessage = await findMessageByEmbedFooter(logsChannel, auditMarker);
+      auditMessage = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
       if (!auditMessage) {
         auditMessage = await logsChannel.send({
           embeds: [makeOrderLogEmbed({ ticket: decisionTicket, decision, staffUser: interaction.user })],
@@ -1463,7 +1463,7 @@ async function submitStockReleaseInternal(interaction) {
 
   try {
     const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
-    const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
+    const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
     if (!existingAudit) {
       await logsChannel.send({
         embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
