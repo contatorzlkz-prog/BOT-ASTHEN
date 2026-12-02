@@ -43,20 +43,23 @@ test('support selector uses Minecraft server departments', () => {
   assert.equal(description.includes('\\n'), false);
 });
 
-test('admin commands match the current compact command surface', () => {
+test('slash commands use direct names and retain administrator permissions', () => {
   const names = commandDefinitions.map(item => item.toJSON().name);
-  assert.deepEqual(names, ['kit', 'admin']);
+  assert.deepEqual(names, ['kit', 'videos', 'backup', 'minecraft']);
   assert.deepEqual(command('kit').options.map(option => option.name), ['configurar']);
-  assert.equal(command('kit').default_member_permissions, '8');
-  const admin = command('admin');
-  assert.equal(admin.default_member_permissions, '8');
-  assert.deepEqual(admin.options.map(option => option.name), ['videos', 'backup', 'minecraft']);
-  const videos = admin.options.find(option => option.name === 'videos');
+
+  for (const name of names) {
+    assert.equal(command(name).default_member_permissions, '8');
+  }
+
+  const videos = command('videos');
   assert.deepEqual(videos.options.map(option => option.name), ['publicar']);
   assert.deepEqual(videos.options[0].options.map(option => option.name), ['link', 'frame']);
-  const backup = admin.options.find(option => option.name === 'backup');
+
+  const backup = command('backup');
   assert.deepEqual(backup.options.map(option => option.name), ['status', 'criar']);
-  const minecraft = admin.options.find(option => option.name === 'minecraft');
+
+  const minecraft = command('minecraft');
   assert.deepEqual(minecraft.options.map(option => option.name), ['status']);
 });
 
