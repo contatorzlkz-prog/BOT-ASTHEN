@@ -116,7 +116,9 @@ O parâmetro --bg grava a configuração do Funnel em segundo plano. Fechar a ja
 
 No arquivo plugins/DiscordKitBridge/config.yml, use a URL real copiada do comando.
 
-Para o Plugin-ASTHEN 1.2.0 (polling tradicional):
+### Configuração atual — BOT-ASTHEN 2.25.8 + DiscordKitBridge 1.6.0
+
+No arquivo `plugins/DiscordKitBridge/config.yml`, use a URL HTTPS base copiada do túnel. A configuração recomendada do plugin atual é:
 
 ~~~yaml
 bridge:
@@ -127,31 +129,22 @@ bridge:
     url: "https://asthen-bot.NOME-DO-TAILNET.ts.net"
     interval-seconds: 3
     max-per-poll: 5
-    http-timeout: 10
-~~~
-
-Não acrescente /plugin/v1 à URL. Copie DKB_SECRET localmente do .env do bot para bridge.secret. Nunca coloque o segredo no GitHub ou em mensagens públicas.
-
-O Plugin-ASTHEN 1.2.0 ainda não envia wait_ms. Portanto, ele continuará usando polling tradicional até receber a atualização 1.3.0.
-
-Depois que o Plugin-ASTHEN 1.3.0 implementar Long Polling para o BOT-ASTHEN 2.15.0, a configuração recomendada será:
-
-~~~yaml
-bridge:
-  enabled: true
-  mode: "poll"
-  secret: "MESMO_DKB_SECRET_DO_BOT"
-  poll:
-    url: "https://asthen-bot.NOME-DO-TAILNET.ts.net"
-    interval-seconds: 3
-    max-per-poll: 5
+    connect-timeout: 10
     http-timeout: 35
     long-poll:
       enabled: true
       wait-seconds: 20
 ~~~
 
-A seção long-poll só funciona depois que a versão 1.3.0 estiver instalada. Não espere economia de consultas enquanto o plugin 1.2.0 continuar instalado.
+Não acrescente `/plugin/v1` à URL. Copie `DKB_SECRET` localmente do `.env` do bot para `bridge.secret`, ou configure a variável de ambiente correspondente no processo do plugin. Nunca coloque o segredo no GitHub ou em mensagens públicas.
+
+O Long Polling envia `wait_ms=20000`; o BOT-ASTHEN aceita esperas de até 25 segundos. `http-timeout` deve ser maior que a espera; use 35 segundos. `connect-timeout: 10` limita o tempo para estabelecer a conexão. O modo `poll` mantém as conexões de saída do Paper e não exige abrir uma porta de entrada no servidor Minecraft.
+
+### Procedimentos legados
+
+- **Plugin-ASTHEN 1.2.0:** fazia polling tradicional a cada `interval-seconds` e não enviava `wait_ms`. Continua sendo uma compatibilidade histórica, mas não é a configuração recomendada para o DiscordKitBridge 1.6.0.
+- **Plugin-ASTHEN 1.3.0:** introduziu Long Polling e a atualização posterior de eventos. A referência a BOT-ASTHEN 2.15.0 encontrada em documentos antigos descreve a versão suportada naquela época, não a versão atual.
+- Não adicione opções de Long Polling a instalações antigas esperando que passem a suportá-las; atualize o plugin de forma controlada e preserve o mesmo segredo.
 
 ### Testar a rota
 

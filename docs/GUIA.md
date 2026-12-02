@@ -86,6 +86,8 @@ O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e conf
 
 O cliente abre um ticket de suporte em `#atendimento` ou inicia uma compra a partir do catálogo em `#kits`. O bot cria um canal privado para aquele proprietário e dá acesso ao bot. O proprietário pode acessar seu próprio canal; usuários comuns não conseguem acessar tickets de outras pessoas. Administradores podem visualizar e administrar tickets pelo bypass de `Administrator` do Discord.
 
+Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
+
 Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin.
 
 A chave Pix e a imagem QR são dados fixos nesta distribuição. Antes de usar o projeto em outra loja, confira os dois no código e substitua ambos de modo consistente.
