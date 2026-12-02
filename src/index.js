@@ -3,7 +3,7 @@ import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Rou
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
-import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { makeBuyerAnnouncement, makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
@@ -11,6 +11,7 @@ import { discoverStandardChannels, messageHasPanel } from './channel-discovery.j
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
+import { reconcileGuildTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
 
@@ -274,8 +275,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   await logsChannel.send({
-    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
-      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
         ...current,
@@ -286,7 +286,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
       decision: 'already_owned',
       staffUser: 'DiscordKitBridge'
     })],
-    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
+    allowedMentions: { parse: [] }
   });
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
@@ -457,6 +457,70 @@ async function handleBridgeDeliveryUpdate(client, event) {
 async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
+      if (ticket.buyerAnnouncementPending === true && ticket.buyerAnnouncementSent !== true) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const buyersChannel = guild && config?.buyersChannelId
+          ? (guild.channels.cache.get(config.buyersChannelId)
+            ?? await guild.channels.fetch(config.buyersChannelId).catch(() => null))
+          : null;
+        if (buyersChannel?.send) {
+          const marker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
+          const recent = buyersChannel.messages?.fetch
+            ? await buyersChannel.messages.fetch({ limit: 100 }).catch(() => null)
+            : null;
+          const alreadyPublished = recent?.some(message =>
+            (message.embeds || []).some(embed => embed.footer?.text === marker)
+          );
+          if (!alreadyPublished) {
+            await buyersChannel.send({
+              embeds: [makeBuyerAnnouncement(ticket)],
+              allowedMentions: { users: [ticket.userId], roles: [] }
+            });
+          }
+          updateTicket(ticket.channelId, {
+            buyerAnnouncementPending: false,
+            buyerAnnouncementSent: true,
+            buyerAnnouncementError: null
+          });
+        }
+      }
+
+      if (ticket.stockReleaseAuditPending === true) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const logsChannel = guild && config?.logsChannelId
+          ? (guild.channels.cache.get(config.logsChannelId)
+            ?? await guild.channels.fetch(config.logsChannelId).catch(() => null))
+          : null;
+        if (logsChannel?.send) {
+          const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
+          const recent = logsChannel.messages?.fetch
+            ? await logsChannel.messages.fetch({ limit: 100 }).catch(() => null)
+            : null;
+          const alreadyPublished = recent?.some(message =>
+            (message.embeds || []).some(embed => embed.footer?.text === marker)
+          );
+          if (!alreadyPublished) {
+            await logsChannel.send({
+              embeds: [makeOrderLogEmbed({
+                ticket,
+                decision: 'refunded',
+                staffUser: ticket.stockReleasedBy ? '<@' + ticket.stockReleasedBy + '>' : 'ASTHEN BOT'
+              })],
+              allowedMentions: { parse: [] }
+            });
+          }
+          updateTicket(ticket.channelId, {
+            stockReleaseAuditPending: false,
+            stockReleaseAuditSent: true,
+            stockReleaseAuditError: null
+          });
+        }
+      }
+
       if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
         await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
       }
@@ -586,6 +650,15 @@ async function main() {
       readyClient.guilds.cache.size + ' servidor(es).');
     await refreshConfiguredPanels(readyClient);
     for (const guild of readyClient.guilds.cache.values()) {
+      try {
+        const ticketPermissions = await reconcileGuildTicketPermissions(guild);
+        if (ticketPermissions.failed) {
+          console.warn('[Asthen Tickets] ' + ticketPermissions.failed +
+            ' ticket(s) ainda precisam de correção de acesso em ' + guild.name + '.');
+        }
+      } catch (error) {
+        console.error('[Asthen Tickets] Não foi possível reconciliar os acessos aos tickets de ' + guild.name + ':', error.message);
+      }
       try {
         await reconcileGuildMembers(guild);
       } catch (error) {
