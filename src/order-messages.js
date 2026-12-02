@@ -87,8 +87,8 @@ export async function findMessageByEmbedFooter(channel, marker, notBefore = null
     // Discord message IDs are snowflakes; use the smallest ID rather than
     // relying on collection iteration order to advance pagination.
     const oldest = messages.reduce((currentOldest, message) => {
-      if (!/^\\d+$/.test(String(currentOldest.id || ''))
-          || !/^\\d+$/.test(String(message.id || ''))) return currentOldest;
+      if (!/^\d+$/.test(String(currentOldest.id || ''))
+          || !/^\d+$/.test(String(message.id || ''))) return currentOldest;
       return BigInt(message.id) < BigInt(currentOldest.id) ? message : currentOldest;
     });
     if (!oldest?.id || oldest.id === before) return null;
