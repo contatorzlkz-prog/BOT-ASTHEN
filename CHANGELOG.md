@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.25.8 — 02/12/2026 · Apelido Minecraft e mochila permanente na loja
+
+- Sincroniza o apelido do Discord com o nick Minecraft após o registro e durante a reconciliação de membros já cadastrados.
+- Reaplica o apelido cadastrado caso ele seja alterado manualmente, sem criar um ciclo de atualizações.
+- Verifica a permissão Gerenciar apelidos e a hierarquia do bot; falhas ficam explícitas no log e na confirmação do jogador.
+- Exibe “Permanente” no lugar das unidades semanais da mochila no catálogo, na prévia e na confirmação da compra.
+- Mantém a mochila fora do limite e da reserva semanal do Supabase.
+- Atualiza testes, documentação e metadados para 2.25.8.
+
 ## 2.25.7 — 02/12/2026 · Comandos sem prefixo administrativo
 
 - Remove `/admin` dos nomes: os comandos agora são `/videos publicar`, `/backup status`, `/backup criar` e `/minecraft status`.
