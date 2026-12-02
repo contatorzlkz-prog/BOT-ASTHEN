@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, validateMinecraftNick } from '../src/registration.js';
+import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -132,4 +132,76 @@ test('registro ausente não remove cargo Membro nem altera permissões', async (
   assert.equal(result.registered, false);
   assert.equal(result.unchanged, true);
   assert.deepEqual(calls, []);
+});
+
+
+test('apelido do Discord é sincronizado com o nick Minecraft quando o bot tem permissão e hierarquia', async () => {
+  const calls = [];
+  const member = {
+    id: '100000000000000041',
+    nickname: 'Discord_Old',
+    displayName: 'Discord_Old',
+    guild: {
+      ownerId: '100000000000000099',
+      members: {
+        me: {
+          permissions: { has: () => true },
+          roles: { highest: { comparePositionTo: () => 1 } }
+        }
+      }
+    },
+    roles: { highest: { id: 'role-player' } },
+    setNickname: async (nick, reason) => {
+      calls.push({ nick, reason });
+      member.nickname = nick;
+      member.displayName = nick;
+    }
+  };
+
+  assert.equal(await syncMinecraftNickname(member, 'Player_MC'), true);
+  assert.equal(member.nickname, 'Player_MC');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].reason, /nick Minecraft registrado/);
+});
+
+test('apelido já correto não exige permissão nem gera atualização', async () => {
+  const member = {
+    id: '100000000000000042',
+    nickname: 'Player_MC',
+    displayName: 'Player_MC',
+    guild: { ownerId: '100000000000000099', members: {} },
+    roles: {},
+    setNickname: async () => { throw new Error('não deveria alterar'); }
+  };
+  assert.equal(await syncMinecraftNickname(member, 'Player_MC'), false);
+});
+
+test('sincronização do apelido informa quando falta Gerenciar apelidos', async () => {
+  const member = {
+    id: '100000000000000043',
+    nickname: 'Outro',
+    displayName: 'Outro',
+    guild: {
+      ownerId: '100000000000000099',
+      members: { me: { permissions: { has: () => false }, roles: { highest: { comparePositionTo: () => 1 } } } }
+    },
+    roles: { highest: {} },
+    setNickname: async () => {}
+  };
+  await assert.rejects(syncMinecraftNickname(member, 'Player_MC'), /Gerenciar apelidos/);
+});
+
+test('sincronização do apelido respeita a hierarquia de cargos do Discord', async () => {
+  const member = {
+    id: '100000000000000044',
+    nickname: 'Outro',
+    displayName: 'Outro',
+    guild: {
+      ownerId: '100000000000000099',
+      members: { me: { permissions: { has: () => true }, roles: { highest: { comparePositionTo: () => 0 } } } }
+    },
+    roles: { highest: {} },
+    setNickname: async () => {}
+  };
+  await assert.rejects(syncMinecraftNickname(member, 'Player_MC'), /acima dos cargos do jogador/);
 });

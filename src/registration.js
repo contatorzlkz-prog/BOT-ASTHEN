@@ -109,6 +109,36 @@ async function updateMemberRole(member, shouldHaveRole, config) {
   return role;
 }
 
+export async function syncMinecraftNickname(member, minecraftNick) {
+  const nick = String(minecraftNick ?? '');
+  if (!validateMinecraftNick(nick)) {
+    throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
+  }
+  if (member.nickname === nick || member.displayName === nick) return false;
+  if (member.id === member.guild.ownerId) {
+    throw new Error('O Discord não permite que o bot altere o apelido do proprietário do servidor.');
+  }
+
+  let botMember = member.guild.members.me;
+  if (!botMember && typeof member.guild.members.fetchMe === 'function') {
+    botMember = await member.guild.members.fetchMe().catch(() => null);
+  }
+  if (!botMember?.permissions?.has?.(FLAGS.ManageNicknames)) {
+    throw new Error('O bot precisa da permissão Gerenciar apelidos.');
+  }
+  if (!botMember.roles?.highest || !member.roles?.highest
+      || typeof botMember.roles.highest.comparePositionTo !== 'function'
+      || botMember.roles.highest.comparePositionTo(member.roles.highest) <= 0) {
+    throw new Error('O cargo mais alto do bot precisa ficar acima dos cargos do jogador para alterar o apelido.');
+  }
+  if (typeof member.setNickname !== 'function') {
+    throw new Error('Não foi possível acessar a alteração de apelido deste membro.');
+  }
+
+  await member.setNickname(nick, 'ASTHEN: apelido sincronizado com o nick Minecraft registrado');
+  return true;
+}
+
 export async function refreshRegistrationPanel(guild) {
   const config = getGuildConfig(guild.id);
   if (!config.registrationChannelId) return false;
@@ -163,13 +193,23 @@ export async function applyRegisteredIdentity(member, record = getPlayerRegistra
   if (!record?.minecraft_nick || String(record.guild_id || '') !== String(member.guild.id)) {
     return { registered: false, errors, ticketsUpdated: 0, unchanged: true };
   }
-  if (!memberCanBypassRegistration(member, config)) {
-    try { await updateMemberRole(member, true, config); }
-    catch (error) { errors.push('cargo Membro: ' + error.message); }
+  let memberRoleReady = memberCanBypassRegistration(member, config);
+  if (!memberRoleReady) {
+    try {
+      await updateMemberRole(member, true, config);
+      memberRoleReady = true;
+    } catch (error) {
+      errors.push('cargo Membro: ' + error.message);
+    }
+  }
+  try {
+    await syncMinecraftNickname(member, record.minecraft_nick);
+  } catch (error) {
+    errors.push('apelido Discord: ' + error.message);
   }
   const tickets = await updateMemberTicketVisibility(member, true, config);
   errors.push(...tickets.failed.map(item => 'ticket ' + item));
-  return { registered: true, errors, ticketsUpdated: tickets.updated };
+  return { registered: true, errors, ticketsUpdated: tickets.updated, memberRoleReady };
 }
 
 export function validateRegistrationForMember(member, minecraftNick) {
@@ -332,9 +372,14 @@ export async function handleRegisteredNicknameUpdate(oldMember, newMember) {
   const newRoleIds = [...(newMember.roles?.cache?.keys?.() || [])].sort();
   const rolesChanged = oldRoleIds.length !== newRoleIds.length
     || oldRoleIds.some((roleId, index) => roleId !== newRoleIds[index]);
-  if (!rolesChanged) return;
+  const nicknameChanged = oldMember.nickname !== newMember.nickname;
+  if (!rolesChanged && !nicknameChanged) return;
 
   const record = getPlayerRegistration(newMember.id, newMember.guild.id);
   if (!record?.minecraft_nick) return;
-  await updateMemberTicketVisibility(newMember, true);
+
+  if (rolesChanged) await updateMemberTicketVisibility(newMember, true);
+  if (nicknameChanged && newMember.nickname !== record.minecraft_nick) {
+    await syncMinecraftNickname(newMember, record.minecraft_nick);
+  }
 }

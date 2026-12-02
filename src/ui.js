@@ -172,15 +172,17 @@ export function makeCatalogMenu(kits = [], page = 0) {
   }
 
   menu.addOptions(listed.map(kit => {
-      const hasWeeklyStock = !isPermanentBackpackProduct(kit)
-        && Number.isInteger(kit.weeklyRemaining);
+      const permanentBackpack = isPermanentBackpackProduct(kit);
+      const hasWeeklyStock = !permanentBackpack && Number.isInteger(kit.weeklyRemaining);
       const soldOut = hasWeeklyStock && kit.weeklyRemaining <= 0;
       const available = canBuyKit(kit);
       const weeklyLimit = Number.isInteger(kit.weeklyLimit) && kit.weeklyLimit > 0
         ? kit.weeklyLimit : 10;
-      const stockDescription = hasWeeklyStock
-        ? Math.max(0, kit.weeklyRemaining) + '/' + weeklyLimit + ' disponíveis'
-        : '';
+      const stockDescription = permanentBackpack
+        ? 'Permanente'
+        : hasWeeklyStock
+          ? Math.max(0, kit.weeklyRemaining) + '/' + weeklyLimit + ' disponíveis'
+          : '';
       const priceDescription = String(kit.price || 'Preço indisponível');
       const reason = soldOut
         ? 'Limite semanal atingido · ' + stockDescription + ' · volta domingo 00h'
@@ -320,7 +322,9 @@ export function makeKitPreviewEmbed(kit) {
       { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
       { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
     );
-  if (!isPermanentBackpackProduct(kit) && Number.isInteger(kit.weeklyRemaining)) {
+  if (isPermanentBackpackProduct(kit)) {
+    embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
+  } else if (Number.isInteger(kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque desta semana',
       value: kit.weeklyRemaining + '/' + (kit.weeklyLimit || 10) +
@@ -376,7 +380,9 @@ export function makePurchaseReviewEmbed(draft) {
       { name: 'Preço', value: String(draft.kit.price), inline: true },
       { name: 'Identificação Minecraft', value: String(draft.minecraftNick || 'Não cadastrada'), inline: true }
     );
-  if (!isPermanentBackpackProduct(draft.kit) && Number.isInteger(draft.kit.weeklyRemaining)) {
+  if (isPermanentBackpackProduct(draft.kit)) {
+    embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
+  } else if (Number.isInteger(draft.kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque semanal',
       value: draft.kit.weeklyRemaining + '/' + (draft.kit.weeklyLimit || 10) +

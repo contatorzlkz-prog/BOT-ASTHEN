@@ -1771,10 +1771,13 @@ async function handleRegistrationConfirmation(interaction, token) {
     if (result.sync.errors.length) {
       return interaction.editReply({
         content:
-          '**Nick salvo, mas a liberação ficou pendente.**\n' +
-          'Nick: **' + result.record.minecraft_nick + '**\n' +
+          '**Registro salvo, mas a sincronização ficou parcial.**\n' +
+          'Nick Minecraft: **' + result.record.minecraft_nick + '**\n' +
           result.sync.errors.map(item => '• ' + item).join('\n') +
-          '\nA equipe foi avisada. O canal continuará acessível enquanto o cargo não for aplicado.',
+          '\n' + (result.sync.memberRoleReady
+            ? 'O acesso por cargo está sincronizado; a pendência não bloqueia seu acesso atual.'
+            : 'O cargo Membro ainda não foi aplicado; o acesso aos canais gerais depende dessa correção.') +
+          '\nA equipe foi avisada para verificar a pendência.',
         embeds: [],
         components: []
       });
@@ -1784,7 +1787,7 @@ async function handleRegistrationConfirmation(interaction, token) {
       content:
         '**Registro concluído!**\n' +
         'Nick Minecraft: **' + result.record.minecraft_nick + '**\n' +
-        'Cargo Membro liberado. O canal de registro vai desaparecer automaticamente da sua lista porque esse cargo não tem acesso a ele. O canal continua existindo para novos membros.',
+        'Apelido do Discord sincronizado com seu nick Minecraft. Cargo Membro liberado; #registro ficará oculto para você.',
       embeds: [],
       components: []
     });
