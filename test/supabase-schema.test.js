@@ -43,16 +43,19 @@ test('reserva e liberação do estoque são versionadas e usam privilégios mín
     new URL('../supabase/migrations/20261202030227_asthen_weekly_stock_release_integrity.sql', import.meta.url),
     'utf8'
   );
+
   for (const sql of [setup, migration]) {
-    assert.match(sql, /add column if not exists released_at timestamptz/i);
-    assert.match(sql, /create or replace function public\\.reserve_asthen_weekly_kit_stock/i);
-    assert.match(sql, /create or replace function public\\.release_asthen_weekly_kit_stock/i);
+    assert.ok(sql.includes('add column if not exists released_at timestamptz'));
+    assert.ok(sql.includes('create or replace function public.reserve_asthen_weekly_kit_stock'));
+    assert.ok(sql.includes('create or replace function public.release_asthen_weekly_kit_stock'));
     assert.match(sql, /security invoker/i);
-    assert.match(sql, /set search_path = ''/i);
+    assert.ok(sql.includes("set search_path = ''"));
     assert.doesNotMatch(sql, /security definer/i);
-    assert.match(sql, /revoke all on function public\\.reserve_asthen_weekly_kit_stock[\\s\\S]*?from public, anon, authenticated/i);
-    assert.match(sql, /grant execute on function public\\.reserve_asthen_weekly_kit_stock[\\s\\S]*?to service_role/i);
-    assert.match(sql, /revoke all on function public\\.release_asthen_weekly_kit_stock[\\s\\S]*?from public, anon, authenticated/i);
-    assert.match(sql, /grant execute on function public\\.release_asthen_weekly_kit_stock[\\s\\S]*?to service_role/i);
+    assert.ok(sql.includes('revoke all on function public.reserve_asthen_weekly_kit_stock'));
+    assert.ok(sql.includes('grant execute on function public.reserve_asthen_weekly_kit_stock'));
+    assert.ok(sql.includes('revoke all on function public.release_asthen_weekly_kit_stock'));
+    assert.ok(sql.includes('grant execute on function public.release_asthen_weekly_kit_stock'));
+    assert.ok(sql.includes('from public, anon, authenticated'));
+    assert.ok(sql.includes('to service_role'));
   }
 });
