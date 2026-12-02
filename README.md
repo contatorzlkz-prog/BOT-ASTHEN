@@ -13,6 +13,12 @@ Atendimento privado, catálogo de kits Bedrock e entrega integrada ao **DiscordK
   </a>
 </p>
 
+<p>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/archive/refs/heads/main.zip">Baixar código-fonte</a> ·
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases">Versões publicadas</a> ·
+  <a href="docs/GUIA.md">Guia de operação</a>
+</p>
+
 ---
 
 ## Visão geral
