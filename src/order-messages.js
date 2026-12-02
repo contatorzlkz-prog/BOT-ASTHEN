@@ -54,3 +54,33 @@ export async function replaceOrderTicketMessage(channel, ticket, payload) {
   }
   return sent;
 }
+
+/**
+ * Find an idempotency marker anywhere in a channel's history.
+ * Full pagination is intentional: a retry after a long outage must not post a
+ * duplicate just because the original audit message is older than the newest
+ * 100 messages.
+ */
+export async function findMessageByEmbedFooter(channel, marker) {
+  if (!marker) throw new Error('Marcador de mensagem ausente.');
+  if (!channel?.messages?.fetch) {
+    throw new Error('O bot precisa de Ler histórico de mensagens para verificar marcadores.');
+  }
+
+  let before;
+  while (true) {
+    const options = { limit: 100 };
+    if (before) options.before = before;
+    const batch = await channel.messages.fetch(options);
+    const messages = [...(batch?.values?.() || [])];
+    const found = messages.find(message =>
+      (message.embeds || []).some(embed => embed.footer?.text === marker)
+    );
+    if (found) return found;
+    if (messages.length < 100) return null;
+
+    const oldest = messages[messages.length - 1];
+    if (!oldest?.id || oldest.id === before) return null;
+    before = oldest.id;
+  }
+}
