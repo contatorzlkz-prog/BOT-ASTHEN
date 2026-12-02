@@ -11,6 +11,7 @@ import { discoverStandardChannels, messageHasPanel } from './channel-discovery.j
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
+import { migrateLegacyTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
 
@@ -230,7 +231,7 @@ async function findTicketChannel(client, ticket) {
   }
 }
 
-async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
+async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
   const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
   if (current.backpackAlreadyOwnedAdminNotificationSent === true) return;
   const guild = client.guilds.cache.get(current.guildId)
@@ -274,8 +275,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   await logsChannel.send({
-    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
-      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
         ...current,
@@ -286,7 +286,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
       decision: 'already_owned',
       staffUser: 'DiscordKitBridge'
     })],
-    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
+    allowedMentions: { users: [], roles: [] }
   });
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
@@ -336,7 +336,7 @@ async function handleBridgeResult(client, event) {
 
   if (alreadyOwnedBackpack) {
     try {
-      await notifyBackpackAlreadyOwnedStaff(client, {
+      await notifyBackpackAlreadyOwnedAdmin(client, {
         ...ticket,
         orderStatus: 'cancelled',
         purchaseCancellationReason: 'ALREADY_OWNED',
@@ -458,7 +458,7 @@ async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
       if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
-        await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
+        await notifyBackpackAlreadyOwnedAdmin(client, ticket, ticket.deliveryRequestId);
       }
       if (ticket.deliveryResultNotificationPending === true) {
         await retryPendingDeliveryNotification(client, ticket.channelId);
@@ -586,6 +586,17 @@ async function main() {
       readyClient.guilds.cache.size + ' servidor(es).');
     await refreshConfiguredPanels(readyClient);
     for (const guild of readyClient.guilds.cache.values()) {
+      try {
+        const migration = await migrateLegacyTicketPermissions(guild);
+        if (migration.removed) {
+          console.info('[Asthen Permissões] Removida autorização legada em ' + migration.removed + ' ticket(s) de ' + guild.name + '.');
+        }
+        if (migration.errors.length) {
+          console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
+        }
+      } catch (error) {
+        console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
+      }
       try {
         await reconcileGuildMembers(guild);
       } catch (error) {

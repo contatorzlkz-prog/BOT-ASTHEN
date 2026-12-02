@@ -18,8 +18,8 @@ export function validateMinecraftNick(value) {
   return nick === nick.trim() && /^[A-Za-z0-9_. ]{1,32}$/.test(nick);
 }
 
-const REGISTRATION_STAFF_NAMES = new Set([
-  'proprietario', 'gerhost', 'gerdiscord', 'gerserver', 'staff'
+const REGISTRATION_MANAGER_NAMES = new Set([
+  'proprietario', 'gerhost', 'gerdiscord', 'gerserver'
 ]);
 
 function normalizeRegistrationRoleName(value) {
@@ -33,10 +33,13 @@ function normalizeRegistrationRoleName(value) {
 export function memberCanBypassRegistration(member, config = getGuildConfig(member.guild.id)) {
   if (member.permissions?.has?.(FLAGS.Administrator)
       || member.permissions?.has?.(FLAGS.ManageGuild)) return true;
-  if (config.staffRoleId && member.roles?.cache?.has?.(config.staffRoleId)) return true;
-  if ((config.registrationBypassRoleIds || []).some(roleId => member.roles?.cache?.has?.(roleId))) return true;
-  return [...(member.roles?.cache?.values?.() || [])]
-    .some(role => REGISTRATION_STAFF_NAMES.has(normalizeRegistrationRoleName(role.name)));
+  const roles = [...(member.roles?.cache?.values?.() || [])];
+  const configuredBypassIds = new Set((config.registrationBypassRoleIds || []).map(String));
+  if (roles.some(role =>
+    configuredBypassIds.has(String(role.id))
+    && normalizeRegistrationRoleName(role.name) !== 'staff'
+  )) return true;
+  return roles.some(role => REGISTRATION_MANAGER_NAMES.has(normalizeRegistrationRoleName(role.name)));
 }
 
 async function sendRegistrationLog(guild, { title, description, color = 0x7652c7 }) {

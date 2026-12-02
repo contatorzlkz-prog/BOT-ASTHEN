@@ -72,7 +72,7 @@ test('reset limpa os cadastros do servidor e entradas antigas sem guild_id, pres
   assert.equal(findPlayerRegistrationByNick('guild_b', guildB).discord_id, playerB);
 });
 
-test('somente equipe e gerência autorizadas bypassam o registro; cargos de plataforma não', () => {
+test('somente gerência e Administrator bypassam o registro; Staff e cargos de plataforma não', () => {
   const guild = { id: '200000000000000099' };
   const makeMember = roleName => ({
     guild,
@@ -81,10 +81,10 @@ test('somente equipe e gerência autorizadas bypassam o registro; cargos de plat
       cache: new Map(roleName ? [['role-id', { id: 'role-id', name: roleName }]] : [])
     }
   });
-  const config = { staffRoleId: null, registrationBypassRoleIds: [] };
+  const config = { staffRoleId: 'role-id', registrationBypassRoleIds: ['role-id'] };
 
   assert.equal(memberCanBypassRegistration(makeMember('Ger. Host'), config), true);
-  assert.equal(memberCanBypassRegistration(makeMember('Staff'), config), true);
+  assert.equal(memberCanBypassRegistration(makeMember('Staff'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('PC'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('Mobile'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('Console'), config), false);

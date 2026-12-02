@@ -91,7 +91,7 @@ function defaultGuildConfig() {
     shopCategoryId: null,
     logsChannelId: null,
     buyersChannelId: null,
-    staffRoleId: null,
+    pendingTicketRoleCleanupId: null,
     registrationChannelId: null,
     registrationPanelMessageId: null,
     registrationPanelVersion: null,
@@ -105,6 +105,13 @@ function ensureGuildConfig(guildId) {
   if (!state.guilds[guildId]) state.guilds[guildId] = defaultGuildConfig();
   const config = state.guilds[guildId];
   const defaults = defaultGuildConfig();
+  let migratedLegacyPermissions = false;
+  const legacyStaffRoleId = String(config.staffRoleId || '').trim();
+  if (legacyStaffRoleId) {
+    config.pendingTicketRoleCleanupId ||= legacyStaffRoleId;
+    delete config.staffRoleId;
+    migratedLegacyPermissions = true;
+  }
 
   for (const [key, value] of Object.entries(defaults)) {
     if (!(key in config)) config[key] = value;
@@ -113,6 +120,17 @@ function ensureGuildConfig(guildId) {
   if (!Array.isArray(config.kits)) config.kits = [];
   if (!Array.isArray(config.registrationBypassRoleIds)) config.registrationBypassRoleIds = [];
   config.registrationBypassRoleIds = [...new Set(config.registrationBypassRoleIds.map(String).filter(Boolean))];
+  const legacyRoleIds = new Set([
+    legacyStaffRoleId,
+    String(config.pendingTicketRoleCleanupId || '').trim()
+  ].filter(Boolean));
+  if (legacyRoleIds.size) {
+    const filteredBypassIds = config.registrationBypassRoleIds.filter(id => !legacyRoleIds.has(id));
+    if (filteredBypassIds.length !== config.registrationBypassRoleIds.length) {
+      config.registrationBypassRoleIds = filteredBypassIds;
+      migratedLegacyPermissions = true;
+    }
+  }
   delete config.hiddenPluginKits;
   delete config.pluginSyncReceived;
 
@@ -146,6 +164,7 @@ function ensureGuildConfig(guildId) {
     enabled: kit.enabled !== false
   }));
 
+  if (migratedLegacyPermissions) saveStore({ syncRemote: false });
   return config;
 }
 
@@ -355,9 +374,33 @@ export function getShopKits(guildId) {
 
 export function updateGuildConfig(guildId, changes) {
   const config = ensureGuildConfig(guildId);
-  Object.assign(config, changes, { updatedAt: new Date().toISOString() });
+  const safeChanges = { ...(changes || {}) };
+  if (Object.prototype.hasOwnProperty.call(safeChanges, 'staffRoleId')) {
+    const legacyRoleId = String(safeChanges.staffRoleId || '').trim();
+    delete safeChanges.staffRoleId;
+    if (legacyRoleId) {
+      config.pendingTicketRoleCleanupId = legacyRoleId;
+      config.registrationBypassRoleIds = (config.registrationBypassRoleIds || [])
+        .map(String)
+        .filter(roleId => roleId !== legacyRoleId);
+    }
+  }
+  Object.assign(config, safeChanges, { updatedAt: new Date().toISOString() });
   saveStore();
   return config;
+}
+
+export function getPendingTicketRoleCleanupId(guildId) {
+  const roleId = String(ensureGuildConfig(guildId).pendingTicketRoleCleanupId || '').trim();
+  return roleId || null;
+}
+
+export function completeTicketRoleCleanup(guildId, roleId) {
+  const config = ensureGuildConfig(guildId);
+  if (String(config.pendingTicketRoleCleanupId || '') !== String(roleId || '')) return false;
+  config.pendingTicketRoleCleanupId = null;
+  saveStore();
+  return true;
 }
 
 /**

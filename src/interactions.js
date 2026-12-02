@@ -4,7 +4,6 @@ import {
   ButtonStyle,
   ModalBuilder,
   MessageFlags,
-  PermissionsBitField,
   TextInputBuilder,
   TextInputStyle
 } from 'discord.js';
@@ -59,6 +58,7 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
+import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -83,19 +83,7 @@ function normalizeImageUrl(value) {
 }
 
 function isAdministrator(interaction) {
-  return Boolean(interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator));
-}
-
-function canManage(interaction) {
-  return isAdministrator(interaction)
-    || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild);
-}
-
-function isStaff(interaction, config = getGuildConfig(interaction.guildId)) {
-  // Administrator bypasses channel overwrites. ManageGuild alone does not, so it
-  // is not sufficient to review a private ticket unless the member has the staff role.
-  return isAdministrator(interaction)
-    || Boolean(config.staffRoleId && interaction.member?.roles?.cache?.has?.(config.staffRoleId));
+  return hasAdministratorPermission(interaction);
 }
 
 function isKitPurchasable(kit) {
@@ -618,17 +606,12 @@ function purchasableKits(config) {
   return config.kits.filter(isKitPurchasable);
 }
 
-async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, guildConfig) {
-  const staffMention = guildConfig.staffRoleId ? '<@&' + guildConfig.staffRoleId + '>' : '';
+async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform) {
   const message = await channel.send({
-    content: staffMention || undefined,
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [makeOrderControls()],
-    allowedMentions: {
-      users: [],
-      roles: guildConfig.staffRoleId ? [guildConfig.staffRoleId] : []
-    }
+    allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
   return message;
@@ -740,8 +723,7 @@ async function confirmPurchase(interaction, requestedRevision) {
         interaction.user,
         currentKitWithStock,
         player.minecraft_nick,
-        draft.platform,
-        getGuildConfig(interaction.guildId)
+        draft.platform
       );
     }
 
@@ -776,7 +758,7 @@ async function closeTicket(interaction) {
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) return replyPrivate(interaction, 'Somente a equipe autorizada pode fechar este canal.');
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem fechar este ticket.');
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
@@ -858,8 +840,8 @@ async function decideOrder(interaction, decision) {
   if (!ticket || ticket.type !== 'shop') return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) {
-    return replyPrivate(interaction, 'Somente a equipe pode confirmar ou recusar um pedido.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem confirmar ou recusar um pedido.');
   }
   if (ticket.status !== 'open') return replyPrivate(interaction, 'Este pedido já está fechado.');
   if (ticket.orderStatus !== 'pending') {
@@ -1037,8 +1019,8 @@ async function handleBackupCommand(interaction) {
 }
 
 async function handleBridgeCommand(interaction) {
-  if (!canManage(interaction)) {
-    return replyPrivate(interaction, 'Somente administradores ou quem tem Gerenciar servidor pode usar este comando.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores com a permissão Administrator podem usar este comando.');
   }
   const action = interaction.options.getSubcommand();
   if (action !== 'status') {
@@ -1097,8 +1079,8 @@ async function requestStockRelease(interaction) {
   if (!ticket || ticket.type !== 'shop') {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Somente pedidos aprovados podem liberar uma reserva semanal.');
@@ -1184,8 +1166,8 @@ async function submitStockReleaseInternal(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este pedido não está aprovado ou já foi encerrado.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A reserva semanal deste pedido já foi liberada.');
@@ -1298,7 +1280,7 @@ async function submitStockReleaseInternal(interaction) {
   );
 }
 
-async function notifyStaffPrivately(interaction, content) {
+async function notifyAdminPrivately(interaction, content) {
   if (!interaction) return;
   try {
     if (interaction.deferred || interaction.replied) {
@@ -1451,7 +1433,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       console.error('[Asthen] Não foi possível publicar o aviso de falha de conexão:', notificationError.message);
     }
     try {
-      await notifyStaffPrivately(
+      await notifyAdminPrivately(
         interaction,
         (timedOut ? 'A entrega excedeu o tempo limite nas duas tentativas automáticas.' : 'Não foi possível alcançar a Bridge do Minecraft.') +
         ' O pedido foi preservado com o mesmo identificador. Detalhe técnico: ' +
@@ -1532,7 +1514,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     });
     console.error('[Asthen] A entrega foi processada, mas o embed do resultado não pôde ser publicado:', notificationError.message);
     try {
-      await notifyStaffPrivately(interaction, 'A entrega respondeu com status ' + status +
+      await notifyAdminPrivately(interaction, 'A entrega respondeu com status ' + status +
         ', mas a mensagem de resultado não foi publicada no ticket. Request ID: ' + requestId);
     } catch (staffError) {
       console.error('[Asthen] Não foi possível notificar a equipe sobre a falha de mensagem:', staffError.message);
@@ -1540,13 +1522,13 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
   }
 
   if (alreadyOwnedBackpack) {
-    await notifyStaffPrivately(
+    await notifyAdminPrivately(
       interaction,
       'DiscordKitBridge respondeu ALREADY_OWNED. O jogador já possui uma mochila permanente; o pedido foi cancelado no bot e nenhuma nova concessão foi feita. O Pix precisa ser conferido e reembolsado manualmente pela equipe, pois o bot não está conectado a um provedor de estorno.'
     );
   } else if (!success) {
     try {
-      await notifyStaffPrivately(
+      await notifyAdminPrivately(
         interaction,
         'A entrega não foi concluída. Status: ' + status + '. ' +
         String(result.message || 'Confira a configuração do plugin.') +
@@ -1563,8 +1545,8 @@ async function setLegacyTicketPlatform(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode atualizar este pedido.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
   }
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
   const platform = existingJob?.payload?.platform || 'bedrock';
@@ -1584,8 +1566,8 @@ async function retryApprovedDelivery(interaction, mode) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não possui um pedido pago aguardando entrega.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe pode solicitar outra tentativa de entrega.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem solicitar outra tentativa de entrega.');
   }
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
@@ -1656,16 +1638,10 @@ async function openSupportTicket(interaction, kind) {
   });
 
   if (!result.alreadyOpen) {
-    const config = getGuildConfig(interaction.guildId);
-    const staffMention = config.staffRoleId ? '<@&' + config.staffRoleId + '>' : '';
     await result.channel.send({
-      content: staffMention || undefined,
       embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
       components: [makeCloseRow()],
-      allowedMentions: {
-        users: [interaction.user.id],
-        roles: config.staffRoleId ? [config.staffRoleId] : []
-      }
+      allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
 
@@ -1850,6 +1826,9 @@ async function handleCommand(interaction) {
 }
 
 export async function handleInteraction(interaction) {
+  if (requiresAdministrator(interaction) && !isInteractionAuthorized(interaction)) {
+    return replyPrivate(interaction, 'Esta ação exige a permissão Administrator do Discord no servidor.');
+  }
   if (interaction.isChatInputCommand()) return handleCommand(interaction);
 
   if (interaction.isButton()) {
