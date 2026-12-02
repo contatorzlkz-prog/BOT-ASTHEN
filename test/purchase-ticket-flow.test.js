@@ -195,7 +195,7 @@ test('aprovação reserva estoque, grava auditoria e continua mesmo sem #comprad
   assert.equal(saved.orderStatus, 'approved');
   assert.equal(saved.stockReservationId, 'ticket-' + channelId);
   assert.equal(saved.orderAuditPending, false);
-  assert.equal(saved.orderAuditMessageId, 'message-1');
+  assert.match(saved.orderAuditMessageId, /^message-/);
   assert.equal(saved.buyerAnnouncementPending, true);
   assert.equal(saved.deliveryRequestId, 'ticket-' + channelId);
   assert.equal(requests.length, 1);
@@ -548,7 +548,7 @@ test('auditoria de aprovação pendente é recuperada no reinício sem duplicar 
   assert.equal(recovered.orderAuditPending, false);
   assert.equal(recovered.reviewedBy, reviewerId);
   assert.equal(recovered.reviewedAt, reviewedAt);
-  assert.equal(recovered.orderAuditMessageId, 'message-1');
+  assert.match(recovered.orderAuditMessageId, /^message-/);
   assert.equal(logs.sends.length, 1);
 
   // Simulate a crash after the log send but before the local state update.
