@@ -156,12 +156,13 @@ A seção long-poll só funciona depois que a versão 1.3.0 estiver instalada. N
 ### Testar a rota
 
 1. Deixe o bot e o Tailscale ativos.
-2. Execute tailscale funnel status e copie a URL exibida.
-3. Abra a raiz do endereço no navegador. A API exige Authorization: Bearer; por isso um HTTP 401 na raiz pode ser esperado e confirma que a requisição chegou à API.
-4. Confirme que o segredo no bot e no plugin é idêntico.
-5. Inicie ou recarregue o Paper e confira os logs do plugin.
+2. Execute `tailscale funnel status` e copie a URL exibida.
+3. Abra `https://SEU-ENDERECO/healthz`. A resposta esperada é HTTP 200 com `{"status":"ok"}`. Esse endpoint público revela somente que a API HTTP está viva; não exibe segredos, fila ou jogadores e não conta como contato autenticado do plugin.
+4. A raiz (`/`) não é uma página de status e pode responder HTTP 401 porque não há rota pública ali.
+5. Confirme que o segredo no bot e no plugin é idêntico.
+6. Inicie ou recarregue o Paper e confira os logs do plugin.
 
-O navegador não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
+O health check não testa uma compra completa nem prova que o plugin está conectado. A validação final exige o plugin autenticado e uma compra de teste controlada.
 
 ### O que fica disponível 24 horas?
 
@@ -261,13 +262,14 @@ O subdomínio seusite.netlify.app não substitui um domínio próprio para essa 
 
 ### Teste rápido no Windows com Quick Tunnel
 
-O repositório inclui INICIAR-TUNEL.bat.
+O repositório inclui `INICIAR-TUNEL.bat` e `windows/start-tunnel.ps1`.
 
-1. Inicie o BOT-ASTHEN.
-2. Execute INICIAR-TUNEL.bat.
-3. Copie a URL trycloudflare.com mostrada no terminal.
-4. Coloque a URL-base em bridge.poll.url no plugin.
-5. Mantenha o processo cloudflared e o bot ativos.
+1. Inicie o BOT-ASTHEN, manualmente ou pela tarefa automática.
+2. Execute `INICIAR-TUNEL.bat`. O script confere o PID do próprio bot e exige uma resposta real `HTTP 200` de `GET /healthz` antes de iniciar o túnel.
+3. Se o bot estiver desligado, a API não responder ou o `cloudflared` não iniciar, o script informa qual camada falhou e encerra com código diferente. As tentativas HTTP são limitadas; a espera pela URL Quick Tunnel tem limite de 30 segundos.
+4. O script detecta um `cloudflared` já apontado para a mesma porta e não cria uma segunda instância.
+5. Copie a URL `trycloudflare.com` mostrada no terminal e coloque a URL-base em `bridge.poll.url` no plugin.
+6. Mantenha o bot e a janela do túnel ativos. Pressione `Ctrl+C` nessa janela para encerrar o processo iniciado por ela.
 
 Quando o processo do Quick Tunnel é encerrado, a URL deixa de funcionar. Ao criar outro Quick Tunnel, o endereço pode mudar e precisa ser atualizado no plugin. Use somente para testes temporários.
 
