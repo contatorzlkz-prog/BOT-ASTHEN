@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.25.5 — 01/12/2026 · Compatibilidade com DiscordKitBridge 1.6.0
+
+- Corrige a reconciliação de registros Minecraft: a contagem de membros registrados agora é inicializada e retornada corretamente, sem erro no encerramento da rotina.
+- Aceita o resultado final `BACKPACK_UNAVAILABLE` enviado pelo DiscordKitBridge 1.6.0, em vez de rejeitá-lo como payload inválido.
+- Permite que a equipe inicie uma nova tentativa depois de disponibilizar o AsthenBackpack. O pedido anterior continua finalizado e não é reenviado com o mesmo identificador.
+- Inclui testes de regressão para a reconciliação de membros e para a resposta real de falha da Mochila permanente.
+- Atualiza a documentação de integração e os metadados para 2.25.5.
+
 ## 2.25.4 — 01/12/2026 · Loja real e inicialização silenciosa
 
 - Remove completamente o produto fictício Kit Demonstração, seu fallback e seu caminho de prévia/seleção.
