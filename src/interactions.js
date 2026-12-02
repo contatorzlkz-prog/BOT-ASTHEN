@@ -1121,7 +1121,7 @@ async function requestStockRelease(interaction) {
   const safeFinalFailures = new Set([
     'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
     'KIT_NOT_FOUND', 'KIT_DISABLED', 'INVENTORY_FULL', 'DELIVERY_DISABLED',
-    'KIT_CORRUPT', 'INVALID_REQUEST'
+    'KIT_CORRUPT', 'INVALID_REQUEST', 'BACKPACK_UNAVAILABLE'
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
@@ -1204,7 +1204,7 @@ async function submitStockReleaseInternal(interaction) {
   const safeFinalFailures = new Set([
     'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
     'KIT_NOT_FOUND', 'KIT_DISABLED', 'INVENTORY_FULL', 'DELIVERY_DISABLED',
-    'KIT_CORRUPT', 'INVALID_REQUEST'
+    'KIT_CORRUPT', 'INVALID_REQUEST', 'BACKPACK_UNAVAILABLE'
   ]);
   const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || getBridgeJob(ticket.deliveryRequestId || '')?.result?.status === 'TIMEOUT');
@@ -1333,7 +1333,8 @@ function friendlyDeliveryMessage(status, originalMessage = '') {
     KIT_DISABLED: 'Este kit está desativado no servidor e não pode ser entregue no momento.',
     KIT_CORRUPT: 'O plugin encontrou um problema nos dados deste kit. A equipe foi avisada.',
     INVENTORY_FULL: 'O inventário está cheio e o plugin não conseguiu guardar o kit como pendente. A equipe foi avisada.',
-    DELIVERY_DISABLED: 'A entrega pelo Discord está desativada na configuração do plugin. A equipe foi avisada.'
+    DELIVERY_DISABLED: 'A entrega pelo Discord está desativada na configuração do plugin. A equipe foi avisada.',
+    BACKPACK_UNAVAILABLE: 'A Mochila permanente não foi concedida porque o AsthenBackpack não está disponível no servidor. A equipe deve verificar o plugin e, depois de corrigir, iniciar uma nova tentativa.'
   };
   return messages[status] || originalMessage || 'O plugin não confirmou a entrega. A equipe foi avisada e vai verificar o pedido.';
 }
@@ -1374,7 +1375,8 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     'INVENTORY_FULL',
     'DELIVERY_DISABLED',
     'KIT_CORRUPT',
-    'INVALID_REQUEST'
+    'INVALID_REQUEST',
+    'BACKPACK_UNAVAILABLE'
   ]);
   if (['KIT_PENDING', 'PENDING', 'KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)) {
     throw new Error('Este pedido já está pendente/entregue e não pode gerar outra entrega.');
@@ -1610,7 +1612,8 @@ async function retryApprovedDelivery(interaction, mode) {
     'INVENTORY_FULL',
     'DELIVERY_DISABLED',
     'KIT_CORRUPT',
-    'INVALID_REQUEST'
+    'INVALID_REQUEST',
+    'BACKPACK_UNAVAILABLE'
   ]);
   const previousJob = getBridgeJob(ticket.deliveryRequestId || '');
   const previousPluginTimedOut = ticket.deliveryStatus === 'TIMEOUT'

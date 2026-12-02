@@ -284,6 +284,34 @@ test('ALREADY_OWNED é aceito como resultado final e não permite reenvio do ped
   assert.equal((await duplicate.json()).duplicate, true);
 });
 
+
+test('BACKPACK_UNAVAILABLE do DiscordKitBridge 1.6.0 é aceito como resultado final', async () => {
+  const requestId = 'test-backpack-unavailable-001';
+  const pendingResult = deliverKit({
+    requestId,
+    player: 'Elber Player',
+    platform: 'bedrock',
+    kit: 'mochila',
+    timeoutMs: 5000
+  });
+
+  const pull = await fetch(baseUrl + '/plugin/v1/pull?limit=5', { headers: authHeaders() });
+  assert.equal(pull.status, 200);
+  assert.ok((await pull.json()).requests.some(item => item.request_id === requestId));
+
+  const posted = await postResult(requestId, {
+    player: 'Elber Player',
+    platform: 'bedrock',
+    kit: 'mochila',
+    success: false,
+    status: 'BACKPACK_UNAVAILABLE',
+    message: 'AsthenBackpack não está disponível.'
+  });
+  assert.equal(posted.status, 200);
+  assert.equal((await pendingResult).status, 'BACKPACK_UNAVAILABLE');
+  assert.equal(getBridgeJob(requestId).status, 'FAILED');
+});
+
 test('SUCCESS e PENDING são aceitos e mapeados para o ciclo interno correto', async () => {
   for (const [suffix, status, expectedQueueStatus] of [
     ['success', 'SUCCESS', 'KIT_DELIVERED'],

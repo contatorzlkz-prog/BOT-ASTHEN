@@ -376,7 +376,7 @@ async function retryPendingDeliveryNotification(client, channelId) {
   const retryableFinalFailures = new Set([
     'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
     'KIT_NOT_FOUND', 'KIT_DISABLED', 'INVENTORY_FULL', 'DELIVERY_DISABLED',
-    'KIT_CORRUPT', 'INVALID_REQUEST'
+    'KIT_CORRUPT', 'INVALID_REQUEST', 'BACKPACK_UNAVAILABLE'
   ]);
   const bridgeJob = getBridgeJob(ticket.deliveryRequestId || '');
   const pluginFinalTimeout = ticket.deliveryStatus === 'TIMEOUT'
