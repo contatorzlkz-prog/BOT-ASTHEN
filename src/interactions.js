@@ -248,7 +248,7 @@ async function handleKitCommand(interaction) {
   }
   const pluginKits = getGuildConfig(interaction.guildId).kits.filter(kit => kit.pluginManaged === true);
   if (!pluginKits.length) {
-    return replyPrivate(interaction, 'Nenhum kit foi sincronizado ainda. Crie os kits no Minecraft e confira /admin minecraft status.');
+    return replyPrivate(interaction, 'Nenhum kit foi sincronizado ainda. Crie os kits no Minecraft e confira /minecraft status.');
   }
   return interaction.reply({
     content: 'Configuração de kits · selecione um kit para editar nome, descrição ou imagem.',
@@ -280,7 +280,7 @@ async function handleKitAdminSelection(interaction) {
   if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem editar kits.');
   const kitId = interaction.values[0];
   const kit = getGuildConfig(interaction.guildId).kits.find(item => item.id === kitId && item.pluginManaged === true);
-  if (!kit) return replyPrivate(interaction, 'Este kit não está mais sincronizado. Confira /admin minecraft status.');
+  if (!kit) return replyPrivate(interaction, 'Este kit não está mais sincronizado. Confira /minecraft status.');
   return interaction.update({
     content: 'Kit selecionado: **' + String(kit.displayName || makeKitDisplayName(kit.name)) + '**. Escolha o que deseja editar.',
     embeds: [makeKitPreviewEmbed(kit)],
@@ -1838,18 +1838,12 @@ async function handleTikTokCommand(interaction) {
     return interaction.editReply('**Não foi possível publicar.** ' + (error.message || 'Confira o link e tente novamente.'));
   }
 }
-async function handleAdminCommand(interaction) {
-  const group = interaction.options.getSubcommandGroup();
-  if (group === 'videos') return handleTikTokCommand(interaction);
-  if (group === 'backup') return handleBackupCommand(interaction);
-  if (group === 'minecraft') return handleBridgeCommand(interaction);
-  return replyPrivate(interaction, 'Grupo administrativo desconhecido.');
-}
-
 async function handleCommand(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use este comando dentro do servidor.');
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
-  if (interaction.commandName === 'admin') return handleAdminCommand(interaction);
+  if (interaction.commandName === 'videos') return handleTikTokCommand(interaction);
+  if (interaction.commandName === 'backup') return handleBackupCommand(interaction);
+  if (interaction.commandName === 'minecraft') return handleBridgeCommand(interaction);
 }
 
 export async function handleInteraction(interaction) {

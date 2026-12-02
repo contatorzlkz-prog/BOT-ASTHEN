@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.25.7 — 02/12/2026 · Comandos sem prefixo administrativo
+
+- Remove `/admin` dos nomes: os comandos agora são `/videos publicar`, `/backup status`, `/backup criar` e `/minecraft status`.
+- Mantém as permissões administrativas e os controles internos de acesso; altera apenas os nomes e o roteamento dos comandos.
+- Atualiza as instruções do README e do guia operacional.
+
 ## 2.25.6 — 02/12/2026 · Integridade do estoque e Supabase
 
 - Aplica no projeto Asthen a migração `20261202030227`, adicionando `released_at` sem apagar reservas existentes.

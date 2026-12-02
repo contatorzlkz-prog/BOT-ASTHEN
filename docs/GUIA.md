@@ -54,9 +54,9 @@ O bot procura os painéis existentes e preserva as mensagens nas inicializaçõe
 O ASTHEN mantém somente dois comandos principais:
 
 - `/kit configurar`: abre o painel visual de edição do catálogo de kits.
-- `/admin videos publicar link:<URL> frame:<imagem opcional>`: publica no canal `#vídeos-novos`.
-- `/admin backup status` e `/admin backup criar`: consulta a integridade ou cria um backup manual.
-- `/admin minecraft status`: mostra a saúde da API, do plugin, da fila e do Supabase.
+- `/videos publicar link:<URL> frame:<imagem opcional>`: publica no canal `#vídeos-novos`.
+- `/backup status` e `/backup criar`: consulta a integridade ou cria um backup manual.
+- `/minecraft status`: mostra a saúde da API, do plugin, da fila e do Supabase.
 
 Os comandos de configuração de canais/cargos e de redefinição de permissões em massa não ficam disponíveis no Discord.
 
@@ -77,7 +77,7 @@ O bot não modifica apelidos do Discord. O nick Minecraft fica salvo no vínculo
 
 ### Publicação de vídeos do TikTok
 
-Use `/admin videos publicar` no canal `#comandos-adm`. Informe o link e, opcionalmente, anexe um frame PNG, JPG, WEBP ou GIF de até 8 MB. A publicação em `#vídeos-novos` usa o título do TikTok quando disponível, uma chamada visual do ASTHEN MC e um botão direto para assistir. Sem imagem anexada, o card mantém o layout limpo, sem uma capa automática. O bot verifica duplicados nas últimas 50 mensagens.
+Use `/videos publicar` no canal `#comandos-adm`. Informe o link e, opcionalmente, anexe um frame PNG, JPG, WEBP ou GIF de até 8 MB. A publicação em `#vídeos-novos` usa o título do TikTok quando disponível, uma chamada visual do ASTHEN MC e um botão direto para assistir. Sem imagem anexada, o card mantém o layout limpo, sem uma capa automática. O bot verifica duplicados nas últimas 50 mensagens.
 
 ## 3. Loja e kits
 
@@ -159,8 +159,8 @@ O ASTHEN cria um backup ao iniciar e a cada 12 horas. Cada cópia contém `.env`
 
 Comandos de administrador no Discord:
 
-- `/admin backup status`: lista os backups disponíveis e mostra a integridade.
-- `/admin backup criar`: cria e verifica uma cópia manual.
+- `/backup status`: lista os backups disponíveis e mostra a integridade.
+- `/backup criar`: cria e verifica uma cópia manual.
 
 Para restaurar no Windows, feche o bot e execute `RESTAURAR.bat`. No Linux, execute `bash linux/restore-backup.sh` depois de parar o serviço, ou use `node src/maintenance-cli.js restore ID_DO_BACKUP`. A ferramenta exige que o processo esteja parado, verifica os hashes e cria primeiro uma cópia de segurança do estado atual. Não edite manualmente os arquivos dentro de uma pasta de backup.
 
@@ -174,7 +174,7 @@ O bot também cria `data/asthen.pid` para impedir duas instâncias simultâneas.
 
 ### Monitoramento Minecraft
 
-O comando `/admin minecraft status` mostra o último contato autenticado do Plugin-ASTHEN, se ele está respondendo e a idade do pedido mais antigo na fila. Se a Bridge cair ou o plugin ficar mais de 90 segundos sem contato após já ter conectado, o bot envia um alerta de queda/recuperação para `#logs`. O monitoramento também avisa quando a saúde do Supabase muda entre normal e erro.
+O comando `/minecraft status` mostra o último contato autenticado do Plugin-ASTHEN, se ele está respondendo e a idade do pedido mais antigo na fila. Se a Bridge cair ou o plugin ficar mais de 90 segundos sem contato após já ter conectado, o bot envia um alerta de queda/recuperação para `#logs`. O monitoramento também avisa quando a saúde do Supabase muda entre normal e erro.
 
 ## 8. Verificações
 

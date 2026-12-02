@@ -1,8 +1,8 @@
-# Integração do BOT-ASTHEN 2.25.6 com Plugin-ASTHEN (DiscordKitBridge) 1.6.0
+# Integração do BOT-ASTHEN 2.25.7 com Plugin-ASTHEN (DiscordKitBridge) 1.6.0
 
 A integração usa o modo poll: o plugin faz as conexões de saída para buscar pedidos e devolver resultados. O servidor Minecraft não precisa aceitar conexões de entrada.
 
-> **Compatibilidade atual:** BOT-ASTHEN 2.25.6 com [DiscordKitBridge 1.6.0](https://github.com/ElbsxS1/DiscordKitBridge). A versão 1.6.0 adiciona os resultados `ALREADY_OWNED` e `BACKPACK_UNAVAILABLE`; ambos agora são reconhecidos pelo bot. Quando `BACKPACK_UNAVAILABLE` ocorrer, disponibilize o AsthenBackpack no servidor e use a opção de nova tentativa no ticket. Como é um resultado final, a nova tentativa recebe outro `request_id`.
+> **Compatibilidade atual:** BOT-ASTHEN 2.25.7 com [DiscordKitBridge 1.6.0](https://github.com/ElbsxS1/DiscordKitBridge). A versão 1.6.0 adiciona os resultados `ALREADY_OWNED` e `BACKPACK_UNAVAILABLE`; ambos agora são reconhecidos pelo bot. Quando `BACKPACK_UNAVAILABLE` ocorrer, disponibilize o AsthenBackpack no servidor e use a opção de nova tentativa no ticket. Como é um resultado final, a nova tentativa recebe outro `request_id`.
 
 > **Fonte oficial da Bridge:** use sempre `bot-integration/asthen-bridge.js` deste repositório BOT-ASTHEN. A cópia antiga que ainda aparece em versões do repositório Plugin-ASTHEN é legada e não deve ser copiada por cima desta. Ela não contém fila persistente, long polling e recuperação completa de eventos. O plugin só precisa cumprir o contrato HTTP documentado abaixo.
 
