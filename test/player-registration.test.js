@@ -55,14 +55,22 @@ test('alterar nick preserva created_at e atualiza o dado canônico', () => {
 
 test('somente gerência e Administrator bypassam o registro; Staff e cargos de plataforma não', () => {
   const guild = { id: '200000000000000099' };
-  const makeMember = roleName => ({
-    guild,
-    permissions: { has: () => false },
-    roles: {
-      cache: new Map(roleName ? [['role-id', { id: 'role-id', name: roleName }]] : [])
-    }
-  });
-  const config = { staffRoleId: 'role-id', registrationBypassRoleIds: ['role-id'] };
+  const makeMember = roleName => {
+    const roleId = roleName === 'Staff'
+      ? 'legacy-staff-role'
+      : 'role-' + String(roleName || 'none').toLowerCase().replace(/[^a-z0-9]/g, '-');
+    return {
+      guild,
+      permissions: { has: () => false },
+      roles: {
+        cache: new Map(roleName ? [[roleId, { id: roleId, name: roleName }]] : [])
+      }
+    };
+  };
+  const config = {
+    staffRoleId: 'legacy-staff-role',
+    registrationBypassRoleIds: ['legacy-staff-role']
+  };
 
   assert.equal(memberCanBypassRegistration(makeMember('Ger. Host'), config), true);
   assert.equal(memberCanBypassRegistration(makeMember('Staff'), config), false);
