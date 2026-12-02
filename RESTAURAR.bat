@@ -19,8 +19,23 @@ if errorlevel 1 (
   exit /b 1
 )
 
-schtasks /End /TN "ASTHEN BOT" >nul 2>nul
-schtasks /Change /TN "ASTHEN BOT" /Disable >nul 2>nul
+set "AUTOSTART_STATE="
+for /f "delims=" %%S in ('powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\get-autostart-state.ps1" 2^>nul') do set "AUTOSTART_STATE=%%S"
+
+if not defined AUTOSTART_STATE goto task_state_error
+if not "%AUTOSTART_STATE%"=="ABSENT" if not "%AUTOSTART_STATE%"=="DISABLED" if not "%AUTOSTART_STATE%"=="ENABLED" goto task_state_error
+
+echo Estado original da inicializacao automatica: %AUTOSTART_STATE%
+echo.
+
+if not "%AUTOSTART_STATE%"=="ABSENT" (
+  schtasks /End /TN "ASTHEN BOT" >nul 2>nul
+)
+
+if "%AUTOSTART_STATE%"=="ENABLED" (
+  schtasks /Change /TN "ASTHEN BOT" /Disable >nul 2>nul
+  if errorlevel 1 goto task_suspend_error
+)
 
 echo Backups disponiveis:
 node src/maintenance-cli.js list
@@ -39,21 +54,47 @@ if errorlevel 1 goto failed
 
 echo.
 echo Restauracao concluida. O backup anterior tambem foi preservado.
-schtasks /Change /TN "ASTHEN BOT" /Enable >nul 2>nul
-echo A tarefa automatica foi reativada, se estava instalada.
-pause
-exit /b 0
+set "RESTORE_EXIT=0"
+goto finalize
 
 :failed
 echo.
-echo A restauracao nao foi concluida. Os dados anteriores foram preservados.
-schtasks /Change /TN "ASTHEN BOT" /Enable >nul 2>nul
-pause
-exit /b 1
+echo A restauracao nao foi concluida. Confira a mensagem acima; o backup de seguranca foi preservado.
+set "RESTORE_EXIT=1"
+goto finalize
 
 :cancelled
 echo.
 echo Restauracao cancelada.
-schtasks /Change /TN "ASTHEN BOT" /Enable >nul 2>nul
+set "RESTORE_EXIT=0"
+goto finalize
+
+:task_suspend_error
+echo.
+echo Nao foi possivel suspender a tarefa ASTHEN BOT. A restauracao foi interrompida por seguranca.
+set "RESTORE_EXIT=1"
+goto finalize
+
+:task_state_error
+echo.
+echo Nao foi possivel identificar com seguranca o estado original da tarefa ASTHEN BOT.
+echo Nenhuma alteracao de agendamento foi solicitada; a restauracao foi cancelada.
+set "RESTORE_EXIT=1"
+goto finalize
+
+:finalize
+if "%AUTOSTART_STATE%"=="ENABLED" (
+  schtasks /Change /TN "ASTHEN BOT" /Enable >nul 2>nul
+  if errorlevel 1 (
+    echo AVISO: a tarefa estava HABILITADA antes, mas nao foi possivel reabilita-la.
+    set "RESTORE_EXIT=1"
+  )
+  else (
+    echo Estado restaurado: tarefa ASTHEN BOT HABILITADA como antes.
+  )
+)
+if "%AUTOSTART_STATE%"=="DISABLED" echo Estado preservado: tarefa ASTHEN BOT continua DESABILITADA.
+if "%AUTOSTART_STATE%"=="ABSENT" echo Estado preservado: a tarefa ASTHEN BOT continua ausente.
+echo.
 pause
-exit /b 0
+exit /b %RESTORE_EXIT%
