@@ -128,6 +128,25 @@ if (-not (Test-Path -LiteralPath $cloudflared -PathType Leaf)) {
     exit 12
 }
 
+# Acquire an OS-backed exclusive file handle before checking or starting cloudflared.
+# The handle is released automatically if this PowerShell process exits unexpectedly.
+$lockSeed = $ProjectRoot.ToLowerInvariant() + '|' + $Port
+$hashProvider = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $lockHash = [BitConverter]::ToString($hashProvider.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($lockSeed))).Replace('-', '').Substring(0, 20)
+}
+finally {
+    $hashProvider.Dispose()
+}
+$tunnelLockPath = Join-Path ([System.IO.Path]::GetTempPath()) ('asthen-tunnel-' + $lockHash + '.lock')
+try {
+    $tunnelLockStream = [System.IO.File]::Open($tunnelLockPath, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+}
+catch [System.IO.IOException] {
+    Write-Host '[TUNEL_JA_ATIVO] Outra janela já está verificando ou mantendo o túnel desta API. Nenhum processo duplicado foi iniciado.'
+    exit 0
+}
+
 # Prevent duplicate Quick Tunnels pointing to the same local API port.
 $duplicatePattern = '(?i)--url\s+http://127\.0\.0\.1:' + $Port + '(\s|$)'
 $existingTunnels = @(
@@ -251,6 +270,9 @@ finally {
         catch {
             # Best effort: only the child process started by this script is targeted.
         }
+    }
+    if ($tunnelLockStream) {
+        $tunnelLockStream.Dispose()
     }
     Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
 }
