@@ -184,9 +184,12 @@ async function fetchTextChannel(guild, channelId) {
 }
 
 async function findMessageByEmbedFooter(channel, marker) {
-  if (!channel?.messages?.fetch || !marker) return null;
-  const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-  return recent?.find(message =>
+  if (!marker) throw new Error('Marcador de auditoria ausente.');
+  if (!channel?.messages?.fetch) {
+    throw new Error('O bot precisa de Ler histórico de mensagens para verificar auditorias idempotentes.');
+  }
+  const recent = await channel.messages.fetch({ limit: 100 });
+  return recent.find(message =>
     (message.embeds || []).some(embed => embed.footer?.text === marker)
   ) || null;
 }
