@@ -104,7 +104,8 @@ jobs:
           echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
-      - name: Refuse to overwrite an existing version tag
+      - name: Check whether this version is already published
+        id: release_tag
         env:
           VERSION: ${{ steps.package.outputs.version }}
         run: |
@@ -114,11 +115,14 @@ jobs:
             exit 1
           fi
           if [[ -s "$RUNNER_TEMP/tag-refs.txt" ]]; then
-            echo "::error::A tag $TAG já existe. Atualize package.json, package-lock.json, VERSION.txt e CHANGELOG.md para uma nova versão antes de publicar."
-            exit 1
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::A tag $TAG já existe. A release existente foi preservada; aumente a versão para publicar um novo ZIP."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish versioned GitHub Release
+        if: steps.release_tag.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.package.outputs.version }}
