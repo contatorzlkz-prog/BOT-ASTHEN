@@ -595,7 +595,8 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
           ticket.stockWeekStart ? 'Semana: ' + String(ticket.stockWeekStart) : null,
           Number.isInteger(ticket.stockReservedCount) ? 'Reservado: ' + String(ticket.stockReservedCount) + '/10' : null,
           Number.isInteger(ticket.stockRemaining) ? 'Restante: ' + String(ticket.stockRemaining) : null,
-          ticket.stockReleasedAt ? 'Liberado: ' + String(ticket.stockReleasedAt) : null
+          ticket.stockReleasedAt ? 'Liberado: ' + String(ticket.stockReleasedAt) : null,
+          Number.isInteger(ticket.stockReleaseRemaining) ? 'Restante após liberação: ' + String(ticket.stockReleaseRemaining) : null
         ].filter(Boolean).join(' · ').slice(0, 1000),
         inline: false
       }] : []),
