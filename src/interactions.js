@@ -770,7 +770,7 @@ async function showPixKey(interaction) {
   );
 }
 
-async function closeTicket(interaction) {
+export async function closeTicket(interaction) {
   const ticket = getTicket(interaction.channelId);
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
 
@@ -889,7 +889,7 @@ async function closeTicket(interaction) {
 }
 
 
-async function decideOrder(interaction, decision) {
+export async function decideOrder(interaction, decision) {
   const ticket = getTicket(interaction.channelId);
   if (!ticket || ticket.type !== 'shop') {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
@@ -1277,7 +1277,7 @@ async function requestStockRelease(interaction) {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
   if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Somente pedidos aprovados podem liberar uma reserva semanal.');
@@ -1345,7 +1345,7 @@ async function requestStockRelease(interaction) {
   return interaction.showModal(modal);
 }
 
-async function submitStockRelease(interaction) {
+export async function submitStockRelease(interaction) {
   const channelId = interaction.channelId;
   if (stockReleaseAttemptsInFlight.has(channelId)) {
     return replyPrivate(interaction, 'A liberação desta reserva já está sendo processada.');
@@ -1364,7 +1364,7 @@ async function submitStockReleaseInternal(interaction) {
     return replyPrivate(interaction, 'Este pedido não está aprovado ou já foi encerrado.');
   }
   if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A reserva semanal deste pedido já foi liberada.');
@@ -1763,7 +1763,7 @@ async function setLegacyTicketPlatform(interaction) {
     return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
   }
   if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode atualizar este pedido.');
+    return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
   }
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
   const platform = existingJob?.payload?.platform || 'bedrock';
@@ -1784,7 +1784,7 @@ async function retryApprovedDelivery(interaction, mode) {
     return replyPrivate(interaction, 'Este canal não possui um pedido pago aguardando entrega.');
   }
   if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente a equipe pode solicitar outra tentativa de entrega.');
+    return replyPrivate(interaction, 'Somente administradores podem solicitar outra tentativa de entrega.');
   }
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
