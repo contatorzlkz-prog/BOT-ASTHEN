@@ -1,4 +1,4 @@
-# Registro Minecraft — ASTHEN BOT 2.25.0
+# Registro Minecraft — ASTHEN BOT 2.25.8
 
 ## Modelo de acesso
 
@@ -8,14 +8,14 @@
 - `Staff` e gerência: recebem acesso somente às áreas de trabalho que correspondem à função.
 - Tickets: o dono só tem acesso enquanto estiver registrado.
 
-O nick Minecraft é salvo como identidade da conta, mas **não é copiado para o apelido do Discord**. O bot não altera apelidos.
+O nick Minecraft é a identidade principal da conta. Após o registro, o bot sincroniza esse nick com o apelido do Discord. Para funcionar, o bot precisa de **Gerenciar apelidos** e seu cargo mais alto deve ficar acima dos cargos do jogador, inclusive PC, Mobile ou Console.
 
 ## Configuração
 
 1. Em `/configurar`, selecione o canal `📝・registro` e o cargo `Membro`. Se o canal não existir, o bot pode criá-lo em `👋 Entrada`.
 2. Ative **Server Members Intent** em Developer Portal → Bot → Privileged Gateway Intents.
-3. Dê ao bot **Manage Roles**, **Manage Channels**, **View Channels**, **Send Messages** e **Read Message History**.
-4. Posicione o cargo do bot acima de `Membro` e dos cargos que ele precisa administrar.
+3. Dê ao bot **Gerenciar cargos**, **Gerenciar apelidos**, **Gerenciar canais**, **Ver canais**, **Enviar mensagens** e **Ler histórico de mensagens**.
+4. Posicione o cargo do bot acima de `Membro`, `Mobile`, `PC`, `Console` e dos demais cargos dos jogadores para permitir a atribuição de cargo e a sincronização dos apelidos.
 5. Execute `/outros seguranca analisar` para conferir a prévia.
 6. Execute `/outros seguranca aplicar membro:@Membro confirmar:true` para aplicar a política e exigir que todos façam novo registro.
 
@@ -24,10 +24,10 @@ O nick Minecraft é salvo como identidade da conta, mas **não é copiado para o
 1. O membro entra e pode ter `PC`, `Mobile` ou `Console` selecionado no Onboarding.
 2. Nenhum desses cargos libera canais; ele continua vendo apenas `#📝・registro`.
 3. Envia o nick Minecraft no formulário.
-4. O bot salva o vínculo, concede `Membro`, libera os canais e oculta `#📝・registro`.
+4. O bot salva o vínculo, concede `Membro`, define o apelido do Discord com o nick Minecraft, libera os canais e oculta `#📝・registro`.
 5. A loja e os tickets usam o nick salvo automaticamente.
 
-O log de cada cadastro é enviado como um único embed consolidado. O bot não gera mensagens separadas para falha de apelido, porque não tenta alterar o apelido do Discord.
+O log de cada cadastro é enviado como um único embed consolidado. Se faltar permissão ou a hierarquia impedir a troca do apelido, o registro permanece salvo e a pendência aparece no log para a equipe corrigir.
 
 ## Reinício geral
 

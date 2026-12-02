@@ -73,7 +73,7 @@ A política de acesso é mantida diretamente nas configurações do servidor no 
 - `#vídeos-novos`: membros podem ler e reagir; apenas o bot pode publicar.
 - `#comandos-adm`: comandos de aplicativo liberados somente para Staff e gerência. Administradores mantêm o bypass do Discord.
 
-O bot não modifica apelidos do Discord. O nick Minecraft fica salvo no vínculo e é utilizado automaticamente pela loja e pelos tickets. Administradores podem mudar os apelidos diretamente no Discord.
+Após o registro, o bot sincroniza o apelido do Discord com o nick Minecraft cadastrado. Para isso, precisa da permissão **Gerenciar apelidos**, e o cargo do bot deve ficar acima dos cargos do jogador na hierarquia. O nick salvo continua sendo utilizado pela loja e pelos tickets.
 
 ### Publicação de vídeos do TikTok
 

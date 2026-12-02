@@ -19,7 +19,7 @@ Atendimento privado, loja de kits Bedrock e entrega integrada ao Plugin-ASTHEN.
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/ASTHEN-2.25.7-555B63?style=flat-square" alt="Versão 2.25.7">
+  <img src="https://img.shields.io/badge/ASTHEN-2.25.8-555B63?style=flat-square" alt="Versão 2.25.8">
   <img src="https://img.shields.io/badge/Node.js-22%2B-555B63?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
   <img src="https://img.shields.io/badge/discord.js-14.27.0-555B63?style=flat-square&logo=discord&logoColor=white" alt="discord.js 14.27.0">
   <img src="https://img.shields.io/badge/npm-lockfile-ativo-555B63?style=flat-square&logo=npm&logoColor=white" alt="Lockfile npm">
@@ -142,7 +142,7 @@ Os comandos de segurança e redefinição em massa foram removidos da lista do b
 - `Staff` e cargos de gerência recebem acesso conforme a finalidade do canal.
 - Tickets existentes só ficam acessíveis ao dono depois de concluir o cadastro; os canais de equipe e logs continuam restritos.
 - Membros comuns podem ler, conversar, reagir e usar figurinhas. Não podem criar tópicos, enquetes, anexar arquivos, mencionar todos ou usar comandos de aplicativo.
-- O bot não sincroniza o nick Minecraft com o apelido do Discord. O apelido é administrado diretamente no Discord.
+- Após o registro, o bot sincroniza o apelido do Discord com o nick Minecraft. Ele precisa de `Gerenciar apelidos` e estar acima dos cargos do jogador na hierarquia.
 - `#vídeos-novos` é somente leitura para membros. Apenas o ASTHEN BOT publica.
 
 Não há comando no bot para redefinir cadastros ou reaplicar permissões em massa.
@@ -245,7 +245,7 @@ No Linux/macOS, o bot restringe as permissões de `data/` e dos arquivos de esta
 
 <div align="center">
 
-**ASTHEN BOT · 2.25.0**
+**ASTHEN BOT · 2.25.8**
 
 <sub>Atendimento, loja e entregas em uma única integração.</sub>
 

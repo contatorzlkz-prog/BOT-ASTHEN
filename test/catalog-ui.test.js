@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCatalogMenu, makeCatalogPaginationRow, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeShopPanel, makeSupportTicketEmbed } from '../src/ui.js';
+import { makeCatalogMenu, makeCatalogPaginationRow, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeKitPreviewEmbed, makePurchaseReviewEmbed, makeShopPanel, makeSupportTicketEmbed } from '../src/ui.js';
 import { CONFIG } from '../src/config.js';
 
 function makeKits(count) {
@@ -149,4 +149,28 @@ test('catálogo vazio não inventa produto e bloqueia seleção até sincronizar
   assert.equal(menu.options[0].label, 'Nenhum kit disponível');
   assert.equal(menu.options[0].value, 'catalog-empty');
   assert.match(menu.options[0].description, /Aguardando sincronização/);
+});
+
+
+test('mochila permanente mostra Permanente no lugar de unidades semanais em toda a loja', () => {
+  const backpack = {
+    ...makeKits(1)[0],
+    name: 'Mochila Permanente',
+    displayName: 'Mochila Permanente',
+    weeklyRemaining: 0,
+    weeklyLimit: 10
+  };
+
+  const option = makeCatalogMenu([backpack]).toJSON().components[0].options[0];
+  assert.equal(option.description, 'R$ 1,00 · Permanente');
+  assert.doesNotMatch(option.label, /^Esgotado/);
+
+  const detailFields = makeKitPreviewEmbed(backpack).toJSON().fields;
+  assert.ok(detailFields.some(field => field.name === 'Unidades' && field.value === 'Permanente'));
+
+  const reviewFields = makePurchaseReviewEmbed({
+    kit: backpack,
+    minecraftNick: 'Player_MC'
+  }).toJSON().fields;
+  assert.ok(reviewFields.some(field => field.name === 'Unidades' && field.value === 'Permanente'));
 });
