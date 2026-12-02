@@ -251,3 +251,63 @@ test('ticket cujo canal sumiu externamente preserva marca de transcrição indis
   assert.equal(getTicket(oldChannelId).transcriptUnavailableReason, 'CHANNEL_DELETED_EXTERNALLY');
   assert.ok(getTicket(oldChannelId).history.some(item => item.type === 'ticket_channel_missing'));
 });
+
+
+test('reconciliação também restringe ticket marcado fechado cujo canal ainda existe', async () => {
+  const guildId = '200000000000000908';
+  const ownerId = '100000000000000908';
+  const channelId = '300000000000000908';
+  saveTicket({
+    channelId, guildId, userId: ownerId,
+    type: 'support', status: 'closed'
+  });
+
+  let applied = null;
+  const channel = {
+    id: channelId,
+    permissionOverwrites: {
+      set: async overwrites => { applied = overwrites; }
+    }
+  };
+  const channels = new Map([[channelId, channel]]);
+  const guild = {
+    id: guildId,
+    roles: { everyone: { id: 'everyone' } },
+    members: { me: { id: 'bot-id' } },
+    channels: {
+      cache: channels,
+      fetch: async idValue => channels.get(idValue) || null
+    }
+  };
+
+  const result = await reconcileGuildTicketPermissions(guild);
+  assert.deepEqual(result, { checked: 1, updated: 1, failed: 0 });
+  assert.deepEqual(applied.map(item => item.id), ['everyone', ownerId, 'bot-id']);
+});
+
+test('busca marcadores de auditoria além das últimas 100 mensagens', async () => {
+  const { findMessageByEmbedFooter } = await import('../src/order-messages.js');
+  const marker = 'ASTHEN-TICKET:old|ACTION:approved';
+  let pages = 0;
+  const channel = {
+    messages: {
+      fetch: async ({ before } = {}) => {
+        pages += 1;
+        const start = before ? Number(before) - 1 : 400;
+        const values = [];
+        for (let i = 0; i < 100; i += 1) {
+          const idValue = start - i;
+          values.push({
+            id: String(idValue),
+            embeds: idValue === 1 ? [{ footer: { text: marker } }] : []
+          });
+        }
+        return collectionFrom(values);
+      }
+    }
+  };
+
+  const found = await findMessageByEmbedFooter(channel, marker);
+  assert.equal(found.id, '1');
+  assert.equal(pages, 4);
+});
