@@ -91,12 +91,6 @@ function canManage(interaction) {
     || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild);
 }
 
-function isStaff(interaction) {
-  // Ticket administration is Administrator-only. No configurable role grants
-  // access to other customers' private tickets or purchase decisions.
-  return isAdministrator(interaction);
-}
-
 function isKitPurchasable(kit) {
   return Boolean(kit)
     && kit.enabled !== false
@@ -187,6 +181,14 @@ async function fetchTextChannel(guild, channelId) {
   const channel = guild.channels.cache.get(channelId)
     ?? await guild.channels.fetch(channelId).catch(() => null);
   return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
+}
+
+async function findMessageByEmbedFooter(channel, marker) {
+  if (!channel?.messages?.fetch || !marker) return null;
+  const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+  return recent?.find(message =>
+    (message.embeds || []).some(embed => embed.footer?.text === marker)
+  ) || null;
 }
 
 async function refreshPublishedShopPanel(guild, guildId) {
@@ -1044,10 +1046,14 @@ async function decideOrder(interaction, decision) {
 
     let auditMessage;
     try {
-      auditMessage = await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket: decisionTicket, decision, staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
+      const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
+      auditMessage = await findMessageByEmbedFooter(logsChannel, auditMarker);
+      if (!auditMessage) {
+        auditMessage = await logsChannel.send({
+          embeds: [makeOrderLogEmbed({ ticket: decisionTicket, decision, staffUser: interaction.user })],
+          allowedMentions: { users: [], roles: [] }
+        });
+      }
     } catch (error) {
       updateTicket(interaction.channelId, {
         pendingOrderDecision: decision,
@@ -1103,10 +1109,14 @@ async function decideOrder(interaction, decision) {
       try {
         const buyersChannel = await fetchTextChannel(interaction.guild, config.buyersChannelId);
         if (!buyersChannel) throw new Error('Canal #compradores não configurado ou indisponível.');
-        await buyersChannel.send({
-          embeds: [makeBuyerAnnouncement(decisionTicket)],
-          allowedMentions: { users: [ticket.userId], roles: [] }
-        });
+        const buyerMarker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
+        const existingAnnouncement = await findMessageByEmbedFooter(buyersChannel, buyerMarker);
+        if (!existingAnnouncement) {
+          await buyersChannel.send({
+            embeds: [makeBuyerAnnouncement(decisionTicket)],
+            allowedMentions: { users: [ticket.userId], roles: [] }
+          });
+        }
         updateTicket(interaction.channelId, {
           buyerAnnouncementPending: false,
           buyerAnnouncementSent: true,
@@ -1251,7 +1261,7 @@ async function requestStockRelease(interaction) {
   if (!ticket || ticket.type !== 'shop') {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
+  if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
   }
   if (ticket.orderStatus !== 'approved') {
@@ -1338,7 +1348,7 @@ async function submitStockReleaseInternal(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este pedido não está aprovado ou já foi encerrado.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
+  if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
   }
   if (ticket.stockReleasedAt) {
@@ -1442,10 +1452,14 @@ async function submitStockReleaseInternal(interaction) {
   }
 
   try {
-    await logsChannel.send({
-      embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
-      allowedMentions: { users: [], roles: [] }
-    });
+    const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
+    const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
+    if (!existingAudit) {
+      await logsChannel.send({
+        embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
+        allowedMentions: { users: [], roles: [] }
+      });
+    }
     updateTicket(interaction.channelId, {
       stockReleaseAuditPending: false,
       stockReleaseAuditSent: true,
@@ -1733,7 +1747,7 @@ async function setLegacyTicketPlatform(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
+  if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente a equipe autorizada pode atualizar este pedido.');
   }
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
@@ -1754,7 +1768,7 @@ async function retryApprovedDelivery(interaction, mode) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não possui um pedido pago aguardando entrega.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
+  if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente a equipe pode solicitar outra tentativa de entrega.');
   }
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
