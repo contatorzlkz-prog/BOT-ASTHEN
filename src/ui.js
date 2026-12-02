@@ -588,6 +588,17 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Edição', value: 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
+      ...(ticket.stockReservationId ? [{
+        name: 'Reserva semanal',
+        value: [
+          'ID: ' + String(ticket.stockReservationId),
+          ticket.stockWeekStart ? 'Semana: ' + String(ticket.stockWeekStart) : null,
+          Number.isInteger(ticket.stockReservedCount) ? 'Reservado: ' + String(ticket.stockReservedCount) + '/10' : null,
+          Number.isInteger(ticket.stockRemaining) ? 'Restante: ' + String(ticket.stockRemaining) : null,
+          ticket.stockReleasedAt ? 'Liberado: ' + String(ticket.stockReleasedAt) : null
+        ].filter(Boolean).join(' · ').slice(0, 1000),
+        inline: false
+      }] : []),
       ...((released || alreadyOwned || (decision === 'rejected' && ticket.stockReleasedAt)) ? [{
         name: alreadyOwned ? 'Resultado / ação necessária' : released ? 'Motivo' : 'Reserva de estoque',
         value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
