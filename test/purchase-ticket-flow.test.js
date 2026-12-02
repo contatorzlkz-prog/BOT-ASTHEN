@@ -335,6 +335,87 @@ test('rejeição grava auditoria sem reservar estoque', async () => {
   assert.equal(logs.sends.length, 1);
 });
 
+test('rejeição de aprovação interrompida libera a reserva antes de concluir a auditoria', async () => {
+  const guildId = '200000000000000211';
+  const channelId = '300000000000000211';
+  const reservationId = 'ticket-' + channelId;
+  saveTicket(makeTicket(guildId, channelId, {
+    pendingOrderDecision: 'approved',
+    pendingOrderDecisionBy: '100000000000000211',
+    pendingOrderDecisionAt: new Date().toISOString(),
+    orderAuditPending: true,
+    stockReservationId: reservationId,
+    stockWeekStart: '2026-11-29',
+    stockReservedCount: 1,
+    stockRemaining: 9
+  }));
+  updateGuildConfig(guildId, { logsChannelId: 'logs' });
+  const logs = makeTextChannel('logs');
+  const interaction = makeInteraction({ guildId, channelId, logsChannel: logs });
+  const calls = [];
+
+  await withSupabase(async ({ setFetch }) => {
+    setFetch(async (url, options = {}) => {
+      calls.push({ url: String(url), body: JSON.parse(options.body || '{}') });
+      assert.match(String(url), /release_asthen_weekly_kit_stock$/);
+      return new Response(JSON.stringify({
+        ok: true,
+        already_released: false,
+        remaining: 10
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    await decideOrder(interaction, 'rejected');
+  });
+
+  const saved = getTicket(channelId);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body, {
+    p_guild_id: guildId,
+    p_request_id: reservationId
+  });
+  assert.equal(saved.orderStatus, 'rejected');
+  assert.ok(saved.stockReleasedAt);
+  assert.equal(saved.stockReleaseRemaining, 10);
+  assert.equal(saved.orderAuditPending, false);
+  assert.equal(logs.sends.length, 1);
+  assert.ok(saved.history.some(item => item.type === 'stock_released'));
+  assert.ok(saved.history.some(item => item.type === 'order_decision'));
+});
+
+test('anúncio pendente de #compradores é recuperado uma vez após reinício', async () => {
+  const guildId = '200000000000000212';
+  const channelId = '300000000000000212';
+  const ticket = makeTicket(guildId, channelId, {
+    orderStatus: 'approved',
+    buyerAnnouncementPending: true,
+    buyerAnnouncementSent: false
+  });
+  saveTicket(ticket);
+  updateGuildConfig(guildId, { buyersChannelId: 'buyers' });
+  const buyers = makeTextChannel('buyers');
+  const guild = {
+    id: guildId,
+    channels: {
+      cache: new Map([['buyers', buyers]]),
+      fetch: async requestedId => requestedId === 'buyers' ? buyers : null
+    }
+  };
+  const client = {
+    guilds: {
+      cache: new Map([[guildId, guild]]),
+      fetch: async requestedId => requestedId === guildId ? guild : null
+    }
+  };
+
+  await retryPendingTicketNotifications(client);
+  assert.equal(getTicket(channelId).buyerAnnouncementPending, false);
+  assert.equal(getTicket(channelId).buyerAnnouncementSent, true);
+  assert.equal(buyers.sends.length, 1);
+
+  await retryPendingTicketNotifications(client);
+  assert.equal(buyers.sends.length, 1);
+});
+
 test('mochila permanente é aprovada sem reserva semanal', async () => {
   const guildId = '200000000000000206';
   const channelId = '300000000000000206';
@@ -405,6 +486,7 @@ test('liberação manual de estoque exige administrador, resultado seguro e log 
   assert.equal(rpcCalls, 1);
   assert.equal(saved.orderStatus, 'cancelled');
   assert.ok(saved.stockReleasedAt);
+  assert.equal(saved.stockReleaseRemaining, 10);
   assert.equal(saved.stockReleaseAuditPending, false);
   assert.equal(saved.stockReleaseAuditSent, true);
   assert.equal(logs.sends.length, 1);
