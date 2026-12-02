@@ -799,10 +799,14 @@ export async function closeTicket(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
+      const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:closed_without_result';
+      const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
+      if (!existingAudit) {
+        await logsChannel.send({
+          embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
+          allowedMentions: { users: [], roles: [] }
+        });
+      }
       updateTicket(interaction.channelId, {
         orderStatus: 'closed_without_result',
         closedWithoutResultBy: interaction.user.id,
