@@ -210,3 +210,44 @@ test('transcrição incompleta mantém o canal e não exclui o ticket', async ()
   assert.equal(getTicket(channelId).transcriptIncomplete, true);
   assert.ok(replies.some(reply => /incompleta/.test(reply)));
 });
+
+
+test('ticket cujo canal sumiu externamente preserva marca de transcrição indisponível', async () => {
+  const guildId = '200000000000000906';
+  const ownerId = '100000000000000907';
+  const supportPanel = { id: 'support-panel-missing', type: ChannelType.GuildText, parentId: null };
+  const oldChannelId = '300000000000000906';
+  saveTicket({
+    channelId: oldChannelId,
+    guildId,
+    userId: ownerId,
+    type: 'support',
+    status: 'open',
+    createdAt: new Date().toISOString()
+  });
+  updateGuildConfig(guildId, { supportPanelChannelId: supportPanel.id });
+  const newChannel = { id: 'new-ticket-channel', send: async () => ({ id: 'new-message' }) };
+  const guild = {
+    id: guildId,
+    roles: { everyone: { id: 'everyone' } },
+    members: { me: { id: 'bot-id' } },
+    channels: {
+      cache: new Map([[supportPanel.id, supportPanel]]),
+      fetch: async channelIdValue => channelIdValue === supportPanel.id ? supportPanel : null,
+      create: async () => newChannel
+    }
+  };
+
+  const result = await createPrivateTicket({
+    guild,
+    user: { id: ownerId, username: 'Player', tag: 'Player#0001' },
+    type: 'support',
+    minecraftNick: null
+  });
+
+  assert.equal(result.alreadyOpen, false);
+  assert.equal(getTicket(oldChannelId).status, 'closed');
+  assert.equal(getTicket(oldChannelId).transcriptUnavailable, true);
+  assert.equal(getTicket(oldChannelId).transcriptUnavailableReason, 'CHANNEL_DELETED_EXTERNALLY');
+  assert.ok(getTicket(oldChannelId).history.some(item => item.type === 'ticket_channel_missing'));
+});
