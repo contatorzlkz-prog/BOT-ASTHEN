@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
+import { loadStore, getGuildConfig, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild, updateGuildConfig } from '../src/store.js';
+import { DEFAULT_MEMBER_ROLE_ID, applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -99,24 +99,88 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
   savePlayerRegistration(registeredId, 'Registered_Player', guildId);
 
   const members = new Map();
+  const memberRole = { id: DEFAULT_MEMBER_ROLE_ID, name: 'Membro', managed: false };
   const guild = {
     id: guildId,
     channels: { cache: new Map() },
-    members: { fetch: async () => members }
+    roles: {
+      cache: new Map([[memberRole.id, memberRole]]),
+      fetch: async roleId => roleId ? (roleId === memberRole.id ? memberRole : null) : new Map([[memberRole.id, memberRole]])
+    },
+    members: {
+      me: {
+        permissions: { has: () => true },
+        roles: { highest: { comparePositionTo: () => 1 } }
+      },
+      fetch: async () => members
+    }
   };
-  const makeMember = id => ({
-    id,
-    guild,
-    nickname: id === registeredId ? 'Registered_Player' : null,
-    displayName: id === registeredId ? 'Registered_Player' : 'Unregistered_Player',
-    permissions: { has: () => false },
-    roles: { cache: new Map() }
-  });
+  const makeMember = id => {
+    const roleCache = new Map();
+    return {
+      id,
+      guild,
+      nickname: id === registeredId ? 'Registered_Player' : null,
+      displayName: id === registeredId ? 'Registered_Player' : 'Unregistered_Player',
+      permissions: { has: () => false },
+      roles: {
+        cache: roleCache,
+        add: async role => roleCache.set(role.id, role)
+      }
+    };
+  };
   members.set(registeredId, makeMember(registeredId));
   members.set('100000000000000032', makeMember('100000000000000032'));
 
   const result = await reconcileGuildMembers(guild);
   assert.deepEqual(result, { registered: 1, pending: 0, total: 2 });
+});
+
+test('reconciliação recupera o ID antigo do cargo Membro e salva o ID confirmado', async () => {
+  const guildId = '200000000000000033';
+  const playerId = '100000000000000033';
+  const staleRoleId = '1540000000000000000';
+  savePlayerRegistration(playerId, 'Recovered_Player', guildId);
+  updateGuildConfig(guildId, { memberRoleId: staleRoleId });
+
+  const memberRole = { id: DEFAULT_MEMBER_ROLE_ID, name: 'Membro', managed: false };
+  const roleCache = new Map([[memberRole.id, memberRole]]);
+  const members = new Map();
+  const guild = {
+    id: guildId,
+    channels: { cache: new Map() },
+    roles: {
+      cache: roleCache,
+      fetch: async roleId => roleId
+        ? (roleId === memberRole.id ? memberRole : null)
+        : roleCache
+    },
+    members: {
+      me: {
+        permissions: { has: () => true },
+        roles: { highest: { comparePositionTo: () => 1 } }
+      },
+      fetch: async () => members
+    }
+  };
+  const memberRoles = new Map();
+  const member = {
+    id: playerId,
+    guild,
+    nickname: 'Recovered_Player',
+    displayName: 'Recovered_Player',
+    permissions: { has: () => false },
+    roles: {
+      cache: memberRoles,
+      add: async role => memberRoles.set(role.id, role)
+    }
+  };
+  members.set(playerId, member);
+
+  const result = await reconcileGuildMembers(guild);
+  assert.deepEqual(result, { registered: 1, pending: 0, total: 1 });
+  assert.equal(memberRoles.has(DEFAULT_MEMBER_ROLE_ID), true);
+  assert.equal(getGuildConfig(guildId).memberRoleId, DEFAULT_MEMBER_ROLE_ID);
 });
 
 test('registro ausente não remove cargo Membro nem altera permissões', async () => {
