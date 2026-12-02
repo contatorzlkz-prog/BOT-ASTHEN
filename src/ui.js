@@ -588,8 +588,8 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Edição', value: 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
-      ...((released || alreadyOwned) ? [{
-        name: alreadyOwned ? 'Resultado / ação necessária' : 'Motivo',
+      ...((released || alreadyOwned || (decision === 'rejected' && ticket.stockReleasedAt)) ? [{
+        name: alreadyOwned ? 'Resultado / ação necessária' : released ? 'Motivo' : 'Reserva de estoque',
         value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
         inline: false
       }] : [])
