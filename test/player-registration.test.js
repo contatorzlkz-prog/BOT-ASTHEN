@@ -107,6 +107,8 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
   const makeMember = id => ({
     id,
     guild,
+    nickname: id === registeredId ? 'Registered_Player' : null,
+    displayName: id === registeredId ? 'Registered_Player' : 'Unregistered_Player',
     permissions: { has: () => false },
     roles: { cache: new Map() }
   });
