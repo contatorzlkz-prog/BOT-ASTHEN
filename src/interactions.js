@@ -728,14 +728,14 @@ async function confirmPurchase(interaction, requestedRevision) {
       platform: draft.platform
     });
 
-    if (!result.alreadyOpen) {
+    const persistedTicket = getTicket(result.channel.id);
+    if (!persistedTicket?.orderMessageId) {
       await sendOrderTicketMessage(
         result.channel,
         interaction.user,
         currentKitWithStock,
         player.minecraft_nick,
-        draft.platform,
-        getGuildConfig(interaction.guildId)
+        draft.platform
       );
     }
 
@@ -770,9 +770,12 @@ async function closeTicket(interaction) {
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) return replyPrivate(interaction, 'Somente a equipe autorizada pode fechar este canal.');
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem fechar tickets.');
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
+  if (ticket.orderAuditPending || ticket.stockReleaseAuditPending) {
+    return replyPrivate(interaction, 'Há um registro administrativo pendente em #logs. Conclua a auditoria antes de fechar este ticket.');
+  }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
     return replyPrivate(interaction, 'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou faça a reconciliação com a equipe.');
@@ -810,12 +813,46 @@ async function closeTicket(interaction) {
         logsChannel,
         closedBy: interaction.user
       });
+
+      if (transcript.complete !== true) {
+        const details = [
+          transcript.truncated ? 'limite de mensagens atingido' : null,
+          transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
+          transcript.unarchivedAttachmentCount ? transcript.unarchivedAttachmentCount + ' anexo(s) não baixado(s)' : null,
+          transcript.failedAttachmentUploadGroups ? transcript.failedAttachmentUploadGroups + ' lote(s) de anexos não enviado(s) a #logs' : null
+        ].filter(Boolean).join('; ') || 'exportação incompleta';
+        updateTicket(interaction.channelId, {
+          transcriptIncomplete: true,
+          transcriptLastAttemptAt: transcript.exportedAt,
+          transcriptLastAttemptMessageId: transcript.logMessageId,
+          transcriptLastAttemptMessageCount: transcript.messageCount,
+          transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
+          transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
+          transcriptIncompleteReason: details
+        });
+        appendTicketHistory(interaction.channelId, {
+          type: 'transcript_incomplete',
+          eventId: 'transcript-incomplete:' + interaction.channelId + ':' + transcript.exportedAt,
+          logMessageId: transcript.logMessageId,
+          localTranscriptPath: transcript.localTranscriptPath,
+          reason: details,
+          messageCount: transcript.messageCount,
+          attachmentCount: transcript.attachmentCount
+        });
+        return interaction.editReply(
+          'A transcrição foi preservada parcialmente em #logs e no arquivo local, mas está incompleta (' +
+          details + '). O canal foi mantido e NÃO será excluído. Corrija a exportação e tente fechar novamente.'
+        );
+      }
+
       updateTicket(interaction.channelId, {
         transcriptExportedAt: transcript.exportedAt,
         transcriptMessageId: transcript.logMessageId,
         transcriptExportedBy: interaction.user.id,
         transcriptMessageCount: transcript.messageCount,
-        transcriptAttachmentCount: transcript.attachmentCount
+        transcriptAttachmentCount: transcript.attachmentCount,
+        transcriptIncomplete: false,
+        transcriptIncompleteReason: null
       });
       appendTicketHistory(interaction.channelId, {
         type: 'transcript_exported',
@@ -1773,16 +1810,10 @@ async function openSupportTicket(interaction, kind) {
   });
 
   if (!result.alreadyOpen) {
-    const config = getGuildConfig(interaction.guildId);
-    const staffMention = config.staffRoleId ? '<@&' + config.staffRoleId + '>' : '';
     await result.channel.send({
-      content: staffMention || undefined,
       embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
       components: [makeCloseRow()],
-      allowedMentions: {
-        users: [interaction.user.id],
-        roles: config.staffRoleId ? [config.staffRoleId] : []
-      }
+      allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
 
