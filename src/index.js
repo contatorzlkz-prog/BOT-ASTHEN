@@ -258,7 +258,8 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
         updateTicket(current.channelId, {
           stockReleasedAt: new Date().toISOString(),
           stockReleaseReason: 'ALREADY_OWNED: produto já possuído; reserva liberada automaticamente.',
-          stockReleasedBy: 'DiscordKitBridge'
+          stockReleasedBy: 'DiscordKitBridge',
+          stockReleaseRemaining: release.remaining
         });
       } else {
         stockNote = 'A reserva semanal não foi liberada automaticamente (' + String(release.reason || 'motivo desconhecido') + '); a equipe precisa conferir o estoque.';
