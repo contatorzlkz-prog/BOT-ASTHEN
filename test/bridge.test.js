@@ -41,6 +41,18 @@ test('a API recusa chamadas sem a chave correta', async () => {
   assert.equal(response.status, 401);
 });
 
+test('GET /healthz confirma disponibilidade sem autenticação nem dados operacionais', async () => {
+  const response = await fetch(baseUrl + '/healthz');
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.deepEqual(payload, { status: 'ok' });
+  assert.equal(JSON.stringify(payload).includes(secret), false);
+
+  const status = getBridgeStatus();
+  assert.equal(status.lastPluginContactAt, null, 'health check não deve simular contato do plugin');
+  assert.equal(status.pluginOnline, false);
+});
+
 test('requisições sem autenticação não consomem a cota do plugin legítimo', async () => {
   for (let index = 0; index < 30; index += 1) await fetch(baseUrl + '/plugin/v1/pull');
   const response = await fetch(baseUrl + '/plugin/v1/pull', { headers: authHeaders() });
