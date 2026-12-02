@@ -1379,6 +1379,12 @@ async function submitStockReleaseInternal(interaction) {
     }
   }
 
+  const config = getGuildConfig(interaction.guildId);
+  const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
+  if (!logsChannel) {
+    return replyPrivate(interaction, 'Não posso liberar a reserva sem registrar a operação administrativa em #logs. Confira o canal e tente novamente.');
+  }
+
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let release;
   try {
@@ -1406,7 +1412,10 @@ async function submitStockReleaseInternal(interaction) {
     stockReleasedAt: releasedAt,
     stockReleaseReason: reason,
     stockReleasedBy: interaction.user.id,
-    stockReleaseAlreadyApplied: release.already_released === true
+    stockReleaseAlreadyApplied: release.already_released === true,
+    stockReleaseAuditPending: true,
+    stockReleaseAuditSent: false,
+    stockReleaseAuditError: null
   }) || ticket;
   appendTicketHistory(interaction.channelId, {
     type: 'stock_released',
@@ -1433,22 +1442,29 @@ async function submitStockReleaseInternal(interaction) {
   }
 
   try {
-    const config = getGuildConfig(interaction.guildId);
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (logsChannel) {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
-    }
+    await logsChannel.send({
+      embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
+      allowedMentions: { users: [], roles: [] }
+    });
+    updateTicket(interaction.channelId, {
+      stockReleaseAuditPending: false,
+      stockReleaseAuditSent: true,
+      stockReleaseAuditError: null
+    });
   } catch (error) {
-    console.error('[Asthen Stock] Reserva liberada, mas o log do estorno não foi publicado:', error);
+    updateTicket(interaction.channelId, {
+      stockReleaseAuditPending: true,
+      stockReleaseAuditSent: false,
+      stockReleaseAuditError: String(error.message || 'Falha ao publicar o log de cancelamento.')
+    });
+    console.error('[Asthen Stock] Reserva liberada, mas o log do estorno ficou pendente:', error);
   }
 
   await interaction.editReply(
     'Cancelamento registrado. A reserva semanal foi liberada no Supabase' +
     (release.already_released ? ' (a operação já havia sido aplicada)' : '') +
-    '. Restante nesta semana: ' + String(release.remaining ?? '—') + '.'
+    '. Restante nesta semana: ' + String(release.remaining ?? '—') +
+    (getTicket(interaction.channelId)?.stockReleaseAuditPending ? '. O log administrativo está pendente e será repetido pela reconciliação.' : '.')
   );
 }
 
