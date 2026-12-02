@@ -92,6 +92,12 @@ SECRET_PATTERNS = (
     re.compile(rb"\bsb_secret_[A-Za-z0-9_-]{20,}\b"),
 )
 
+# Exact non-authenticating fixture used by test/stock-release.test.js.
+# No other match is allowlisted.
+KNOWN_DUMMY_CREDENTIALS = {
+    b"sb_secret_stock_release_test_key",
+}
+
 
 def git(*args: str) -> bytes:
     result = subprocess.run(
@@ -207,7 +213,9 @@ def create_zip(
         for relative_path, mode, object_id in files:
             data = git("cat-file", "blob", object_id)
             for pattern in SECRET_PATTERNS:
-                if pattern.search(data):
+                for match in pattern.finditer(data):
+                    if match.group(0) in KNOWN_DUMMY_CREDENTIALS:
+                        continue
                     raise RuntimeError("Possível credencial detectada no arquivo " + relative_path + ".")
 
             archive_name = directory_name + "/" + relative_path
