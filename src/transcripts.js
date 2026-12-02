@@ -169,6 +169,7 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
   }
 
   const uploadedGroups = [];
+  let failedAttachmentUploadGroups = 0;
   const localItems = allAttachments.filter(entry => entry.item.localPath).map(entry => entry.item);
   for (const [index, group] of groupAttachments(localItems).entries()) {
     try {
@@ -182,6 +183,7 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
       for (const item of group) item.uploadUrl = link;
       uploadedGroups.push(link);
     } catch (error) {
+      failedAttachmentUploadGroups += 1;
       for (const item of group) item.reason = 'upload no Discord falhou';
       console.warn('[Asthen Transcript] Anexos mantidos no arquivo local, mas não enviados aos logs:', error.message);
     }
@@ -221,7 +223,9 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
   }
   let transcript = output.join('\n');
   let buffer = Buffer.from(transcript, 'utf8');
+  let transcriptTruncated = false;
   if (buffer.length > MAX_TRANSCRIPT_BYTES) {
+    transcriptTruncated = true;
     const tail = buffer.subarray(buffer.length - (MAX_TRANSCRIPT_BYTES - 1024)).toString('utf8');
     transcript = 'ASTHEN BOT · TRANSCRIÇÃO PARCIAL\nO arquivo excedeu o limite de exportação; somente as mensagens mais recentes foram mantidas.\n\n' + tail;
     buffer = Buffer.from(transcript, 'utf8');
@@ -242,12 +246,21 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
     allowedMentions: { parse: [] }
   });
 
+  const unarchivedAttachmentCount = allAttachments.filter(entry => !entry.item.localPath).length;
   return {
     exportedAt: new Date().toISOString(),
     logMessageId: posted.id,
     messageCount: messages.length,
     attachmentCount: allAttachments.length,
     archivedAttachmentCount: localItems.filter(item => item.uploadUrl).length,
-    truncated
+    localAttachmentCount: localItems.length,
+    unarchivedAttachmentCount,
+    failedAttachmentUploadGroups,
+    truncated,
+    transcriptTruncated,
+    complete: !truncated && !transcriptTruncated
+      && unarchivedAttachmentCount === 0
+      && failedAttachmentUploadGroups === 0,
+    localTranscriptPath: localTranscript
   };
 }
