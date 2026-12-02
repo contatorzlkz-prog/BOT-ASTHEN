@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Audit dependencies
@@ -27,5 +31,13 @@ jobs:
         run: npm run check:commands
       - name: Validate release metadata
         run: npm run check:release-metadata
+      - name: Validate release ZIP contents and reproducibility
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          python .github/scripts/build-release-zip.py \
+            --commit "$GITHUB_SHA" \
+            --version "$VERSION" \
+            --output "$RUNNER_TEMP/ASTHEN-BOT-validation.zip"
+
       - name: Run automated tests
         run: timeout 120s npm test
