@@ -524,10 +524,11 @@ async function retryPendingTicketNotifications(client) {
           : null;
         if (buyersChannel?.send) {
           const marker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
-          const recent = buyersChannel.messages?.fetch
-            ? await buyersChannel.messages.fetch({ limit: 100 }).catch(() => null)
-            : null;
-          const alreadyPublished = recent?.some(message =>
+          if (!buyersChannel.messages?.fetch) {
+            throw new Error('Ler histórico de mensagens é necessário para evitar anúncios duplicados em #compradores.');
+          }
+          const recent = await buyersChannel.messages.fetch({ limit: 100 });
+          const alreadyPublished = recent.some(message =>
             (message.embeds || []).some(embed => embed.footer?.text === marker)
           );
           if (!alreadyPublished) {
@@ -554,10 +555,11 @@ async function retryPendingTicketNotifications(client) {
           : null;
         if (logsChannel?.send) {
           const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
-          const recent = logsChannel.messages?.fetch
-            ? await logsChannel.messages.fetch({ limit: 100 }).catch(() => null)
-            : null;
-          const alreadyPublished = recent?.some(message =>
+          if (!logsChannel.messages?.fetch) {
+            throw new Error('Ler histórico de mensagens é necessário para verificar a auditoria de cancelamento.');
+          }
+          const recent = await logsChannel.messages.fetch({ limit: 100 });
+          const alreadyPublished = recent.some(message =>
             (message.embeds || []).some(embed => embed.footer?.text === marker)
           );
           if (!alreadyPublished) {
