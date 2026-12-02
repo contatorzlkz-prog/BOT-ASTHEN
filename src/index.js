@@ -457,6 +457,63 @@ async function handleBridgeDeliveryUpdate(client, event) {
 async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
+      // Complete an interrupted approval/rejection only after its mandatory
+      // #logs audit message is confirmed or found by its stable footer marker.
+      if (ticket.orderAuditPending === true
+          && ['approved', 'rejected'].includes(ticket.pendingOrderDecision)) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const logsChannel = guild && config?.logsChannelId
+          ? (guild.channels.cache.get(config.logsChannelId)
+            ?? await guild.channels.fetch(config.logsChannelId).catch(() => null))
+          : null;
+        if (logsChannel?.send && logsChannel.messages?.fetch) {
+          const decision = ticket.pendingOrderDecision;
+          const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
+          const recent = await logsChannel.messages.fetch({ limit: 100 });
+          const existingAudit = recent.find(message =>
+            (message.embeds || []).some(embed => embed.footer?.text === marker)
+          );
+          const auditMessage = existingAudit || await logsChannel.send({
+            embeds: [makeOrderLogEmbed({
+              ticket: { ...ticket, orderStatus: decision },
+              decision,
+              staffUser: ticket.pendingOrderDecisionBy
+                ? '<@' + ticket.pendingOrderDecisionBy + '>'
+                : 'ASTHEN BOT · recuperação após reinício'
+            })],
+            allowedMentions: { parse: [] }
+          });
+          const reviewedAt = ticket.pendingOrderDecisionAt || new Date().toISOString();
+          updateTicket(ticket.channelId, {
+            orderStatus: decision,
+            reviewedBy: ticket.pendingOrderDecisionBy || null,
+            reviewedAt,
+            pendingOrderDecision: null,
+            pendingOrderDecisionBy: null,
+            pendingOrderDecisionAt: null,
+            orderAuditPending: false,
+            orderAuditError: null,
+            orderAuditMessageId: auditMessage.id,
+            ...(decision === 'approved' ? {
+              buyerAnnouncementPending: true,
+              buyerAnnouncementSent: false,
+              buyerAnnouncementError: null
+            } : {})
+          });
+          appendTicketHistory(ticket.channelId, {
+            type: 'order_decision',
+            eventId: 'order-decision:' + ticket.channelId,
+            decision,
+            staffId: ticket.pendingOrderDecisionBy || null,
+            auditMessageId: auditMessage.id,
+            at: reviewedAt,
+            recoveredAfterRestart: true
+          });
+        }
+      }
+
       if (ticket.buyerAnnouncementPending === true && ticket.buyerAnnouncementSent !== true) {
         const guild = client.guilds.cache.get(ticket.guildId)
           ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
