@@ -58,7 +58,7 @@ import { registerPlayerForMember, validateMinecraftNick, validateRegistrationFor
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
-import { replaceOrderTicketMessage } from './order-messages.js';
+import { findMessageByEmbedFooter, replaceOrderTicketMessage } from './order-messages.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -181,17 +181,6 @@ async function fetchTextChannel(guild, channelId) {
   const channel = guild.channels.cache.get(channelId)
     ?? await guild.channels.fetch(channelId).catch(() => null);
   return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
-}
-
-async function findMessageByEmbedFooter(channel, marker) {
-  if (!marker) throw new Error('Marcador de auditoria ausente.');
-  if (!channel?.messages?.fetch) {
-    throw new Error('O bot precisa de Ler histórico de mensagens para verificar auditorias idempotentes.');
-  }
-  const recent = await channel.messages.fetch({ limit: 100 });
-  return recent.find(message =>
-    (message.embeds || []).some(embed => embed.footer?.text === marker)
-  ) || null;
 }
 
 async function refreshPublishedShopPanel(guild, guildId) {
