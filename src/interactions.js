@@ -1087,6 +1087,18 @@ export async function decideOrder(interaction, decision) {
       return;
     }
 
+    // Persist the immutable audit event before clearing the recoverable intent.
+    // If the next state write is interrupted, startup reconciliation is idempotent.
+    appendTicketHistory(interaction.channelId, {
+      type: 'order_decision',
+      eventId: 'order-decision:' + interaction.channelId,
+      decision,
+      staffId: interaction.user.id,
+      stockReservationId: reservation ? reservationId : (ticket.stockReservationId || null),
+      stockWeekStart: reservation ? reservation.week_start : (ticket.stockWeekStart || null),
+      auditMessageId: auditMessage.id,
+      at: reviewedAt
+    });
     updateTicket(interaction.channelId, {
       orderStatus: decision,
       reviewedBy: interaction.user.id,
@@ -1102,16 +1114,6 @@ export async function decideOrder(interaction, decision) {
         buyerAnnouncementSent: false,
         buyerAnnouncementError: null
       } : {})
-    });
-    appendTicketHistory(interaction.channelId, {
-      type: 'order_decision',
-      eventId: 'order-decision:' + interaction.channelId,
-      decision,
-      staffId: interaction.user.id,
-      stockReservationId: reservation ? reservationId : (ticket.stockReservationId || null),
-      stockWeekStart: reservation ? reservation.week_start : (ticket.stockWeekStart || null),
-      auditMessageId: auditMessage.id,
-      at: reviewedAt
     });
 
     if (decision === 'approved' && reservation) {
