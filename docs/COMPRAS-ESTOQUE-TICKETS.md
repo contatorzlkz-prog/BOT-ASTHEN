@@ -67,3 +67,7 @@ A Bridge usa request IDs persistidos no ticket. Quando o plugin fica indisponív
 ## Verificação local
 
 Execute `npm run verify` para validar sintaxe, definições dos comandos e toda a suíte de testes. A CI do GitHub executa essas mesmas etapas em cada atualização da PR.
+
+### Recuperação e deduplicação de auditoria
+
+Os marcadores de decisão, cancelamento, mochila já possuída e anúncio público são procurados com paginação do histórico do canal. Assim, uma mensagem antiga continua sendo reconhecida mesmo depois de mais de 100 mensagens novas. A reconciliação também revisa canais ainda existentes cujo ticket foi marcado como fechado por versões anteriores, para retirar permissões antigas de cargos comuns.
