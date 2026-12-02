@@ -96,6 +96,7 @@ SECRET_PATTERNS = (
 # No other match is allowlisted.
 KNOWN_DUMMY_CREDENTIALS = {
     b"sb_secret_stock_release_test_key",
+    b"sb_secret_test_key_for_isolated_tests",
 }
 
 
