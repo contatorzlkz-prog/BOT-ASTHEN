@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
@@ -838,9 +839,11 @@ process.on('unhandledRejection', error => {
   console.error('[Asthen] Erro não tratado:', error);
 });
 
-main().catch(error => {
-  console.error(`\n[Asthen] Inicialização interrompida: ${error.message}\n`);
-  releaseRuntimeLock?.();
-  releaseRuntimeLock = null;
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error(`\n[Asthen] Inicialização interrompida: ${error.message}\n`);
+    releaseRuntimeLock?.();
+    releaseRuntimeLock = null;
+    process.exitCode = 1;
+  });
+}
