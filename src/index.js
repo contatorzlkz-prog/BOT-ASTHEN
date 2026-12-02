@@ -6,7 +6,7 @@ import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, lis
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
 import { makeBuyerAnnouncement, makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
-import { replaceOrderTicketMessage } from './order-messages.js';
+import { findMessageByEmbedFooter, replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
@@ -275,14 +275,8 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
     stockNote
   ].join(' ');
 
-  if (!logsChannel.messages?.fetch) {
-    throw new Error('Ler histórico de mensagens é necessário para evitar auditoria ALREADY_OWNED duplicada.');
-  }
   const auditMarker = 'ASTHEN-TICKET:' + current.channelId + '|ACTION:already_owned';
-  const recent = await logsChannel.messages.fetch({ limit: 100 });
-  const existingAudit = recent.find(message =>
-    (message.embeds || []).some(embed => embed.footer?.text === auditMarker)
-  );
+  const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker);
   if (!existingAudit) {
     await logsChannel.send({
       content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
@@ -482,10 +476,7 @@ export async function retryPendingTicketNotifications(client) {
         if (logsChannel?.send && logsChannel.messages?.fetch) {
           const decision = ticket.pendingOrderDecision;
           const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
-          const recent = await logsChannel.messages.fetch({ limit: 100 });
-          const existingAudit = recent.find(message =>
-            (message.embeds || []).some(embed => embed.footer?.text === marker)
-          );
+          const existingAudit = await findMessageByEmbedFooter(logsChannel, marker);
           const auditMessage = existingAudit || await logsChannel.send({
             embeds: [makeOrderLogEmbed({
               ticket: { ...ticket, orderStatus: decision },
@@ -535,13 +526,7 @@ export async function retryPendingTicketNotifications(client) {
           : null;
         if (buyersChannel?.send) {
           const marker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
-          if (!buyersChannel.messages?.fetch) {
-            throw new Error('Ler histórico de mensagens é necessário para evitar anúncios duplicados em #compradores.');
-          }
-          const recent = await buyersChannel.messages.fetch({ limit: 100 });
-          const alreadyPublished = recent.some(message =>
-            (message.embeds || []).some(embed => embed.footer?.text === marker)
-          );
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(buyersChannel, marker));
           if (!alreadyPublished) {
             await buyersChannel.send({
               embeds: [makeBuyerAnnouncement(ticket)],
@@ -566,13 +551,7 @@ export async function retryPendingTicketNotifications(client) {
           : null;
         if (logsChannel?.send) {
           const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
-          if (!logsChannel.messages?.fetch) {
-            throw new Error('Ler histórico de mensagens é necessário para verificar a auditoria de cancelamento.');
-          }
-          const recent = await logsChannel.messages.fetch({ limit: 100 });
-          const alreadyPublished = recent.some(message =>
-            (message.embeds || []).some(embed => embed.footer?.text === marker)
-          );
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(logsChannel, marker));
           if (!alreadyPublished) {
             await logsChannel.send({
               embeds: [makeOrderLogEmbed({
