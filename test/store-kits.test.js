@@ -307,3 +307,30 @@ test('estado antigo de bloqueio manual não sobrepõe a disponibilidade do Minec
   assert.equal(refreshed.enabled, true);
   assert.equal(refreshed.forSale, true);
 });
+
+
+test('kits removidos do plugin deixam de aparecer na loja, mas ficam preservados no histórico', () => {
+  const guildId = testGuildId();
+  const original = syncPluginKits(guildId, [
+    { name: 'Kit_Ferro', enabled: true, items: 12, price: 10, price_cents: 1000, for_sale: true }
+  ]).kits[0];
+  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Kit_Ferro']);
+
+  const afterRemoval = syncPluginKits(guildId, []);
+  const historical = afterRemoval.kits.find(kit => kit.id === original.id);
+  assert.ok(historical);
+  assert.equal(historical.missingFromPlugin, true);
+  assert.equal(historical.enabled, false);
+  assert.deepEqual(getShopKits(guildId), []);
+});
+
+test('snapshot repetido do plugin com nomes duplicados não duplica kit no catálogo', () => {
+  const guildId = testGuildId();
+  const result = syncPluginKits(guildId, [
+    { name: 'Kit_Ferro', enabled: true, items: 12, price: 10, price_cents: 1000, for_sale: true },
+    { name: 'kit-ferro', enabled: true, items: 15, price: 12, price_cents: 1200, for_sale: true }
+  ]);
+  assert.equal(result.kits.length, 1);
+  assert.equal(getShopKits(guildId).length, 1);
+  assert.equal(getShopKits(guildId)[0].priceCents, 1200);
+});

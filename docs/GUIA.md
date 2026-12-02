@@ -162,7 +162,7 @@ Comandos de administrador no Discord:
 - `/backup status`: lista os backups disponíveis e mostra a integridade.
 - `/backup criar`: cria e verifica uma cópia manual.
 
-Para restaurar no Windows, feche o bot e execute `RESTAURAR.bat`. No Linux, execute `bash linux/restore-backup.sh` depois de parar o serviço, ou use `node src/maintenance-cli.js restore ID_DO_BACKUP`. A ferramenta exige que o processo esteja parado, verifica os hashes e cria primeiro uma cópia de segurança do estado atual. Não edite manualmente os arquivos dentro de uma pasta de backup.
+Para restaurar no Windows, feche o bot e execute `RESTAURAR.bat`. O script registra antes o estado da tarefa `ASTHEN BOT`: se ela estava habilitada, reabilita ao terminar; se estava desabilitada, continua desabilitada; se não existia, não a cria. O mesmo estado é preservado em sucesso, falha ou cancelamento. Se não conseguir consultar o estado original, interrompe a operação sem alterar o agendamento. No Linux, execute `bash linux/restore-backup.sh` depois de parar o serviço, ou use `node src/maintenance-cli.js restore ID_DO_BACKUP`. A ferramenta exige que o processo esteja parado, verifica os hashes e cria primeiro uma cópia de segurança do estado atual. Não edite manualmente os arquivos dentro de uma pasta de backup.
 
 ### Inicialização e recuperação automáticas
 

@@ -58,7 +58,7 @@ import { registerPlayerForMember, validateMinecraftNick, validateRegistrationFor
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
-import { replaceOrderTicketMessage } from './order-messages.js';
+import { findMessageByEmbedFooter, replaceOrderTicketMessage } from './order-messages.js';
 
 const closingTickets = new Set();
 const orderDecisionsInFlight = new Set();
@@ -89,13 +89,6 @@ function isAdministrator(interaction) {
 function canManage(interaction) {
   return isAdministrator(interaction)
     || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild);
-}
-
-function isStaff(interaction, config = getGuildConfig(interaction.guildId)) {
-  // Administrator bypasses channel overwrites. ManageGuild alone does not, so it
-  // is not sufficient to review a private ticket unless the member has the staff role.
-  return isAdministrator(interaction)
-    || Boolean(config.staffRoleId && interaction.member?.roles?.cache?.has?.(config.staffRoleId));
 }
 
 function isKitPurchasable(kit) {
@@ -618,17 +611,12 @@ function purchasableKits(config) {
   return config.kits.filter(isKitPurchasable);
 }
 
-async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, guildConfig) {
-  const staffMention = guildConfig.staffRoleId ? '<@&' + guildConfig.staffRoleId + '>' : '';
+async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform) {
   const message = await channel.send({
-    content: staffMention || undefined,
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [makeOrderControls()],
-    allowedMentions: {
-      users: [],
-      roles: guildConfig.staffRoleId ? [guildConfig.staffRoleId] : []
-    }
+    allowedMentions: { parse: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
   return message;
@@ -734,14 +722,14 @@ async function confirmPurchase(interaction, requestedRevision) {
       platform: draft.platform
     });
 
-    if (!result.alreadyOpen) {
+    const persistedTicket = getTicket(result.channel.id);
+    if (!persistedTicket?.orderMessageId) {
       await sendOrderTicketMessage(
         result.channel,
         interaction.user,
         currentKitWithStock,
         player.minecraft_nick,
-        draft.platform,
-        getGuildConfig(interaction.guildId)
+        draft.platform
       );
     }
 
@@ -771,14 +759,17 @@ async function showPixKey(interaction) {
   );
 }
 
-async function closeTicket(interaction) {
+export async function closeTicket(interaction) {
   const ticket = getTicket(interaction.channelId);
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) return replyPrivate(interaction, 'Somente a equipe autorizada pode fechar este canal.');
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem fechar tickets.');
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
+  if (ticket.orderAuditPending || ticket.stockReleaseAuditPending) {
+    return replyPrivate(interaction, 'Há um registro administrativo pendente em #logs. Conclua a auditoria antes de fechar este ticket.');
+  }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
     return replyPrivate(interaction, 'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou faça a reconciliação com a equipe.');
@@ -797,10 +788,14 @@ async function closeTicket(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
+      const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:closed_without_result';
+      const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
+      if (!existingAudit) {
+        await logsChannel.send({
+          embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
+          allowedMentions: { users: [], roles: [] }
+        });
+      }
       updateTicket(interaction.channelId, {
         orderStatus: 'closed_without_result',
         closedWithoutResultBy: interaction.user.id,
@@ -816,12 +811,46 @@ async function closeTicket(interaction) {
         logsChannel,
         closedBy: interaction.user
       });
+
+      if (transcript.complete !== true) {
+        const details = [
+          transcript.truncated ? 'limite de mensagens atingido' : null,
+          transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
+          transcript.unarchivedAttachmentCount ? transcript.unarchivedAttachmentCount + ' anexo(s) não baixado(s)' : null,
+          transcript.failedAttachmentUploadGroups ? transcript.failedAttachmentUploadGroups + ' lote(s) de anexos não enviado(s) a #logs' : null
+        ].filter(Boolean).join('; ') || 'exportação incompleta';
+        updateTicket(interaction.channelId, {
+          transcriptIncomplete: true,
+          transcriptLastAttemptAt: transcript.exportedAt,
+          transcriptLastAttemptMessageId: transcript.logMessageId,
+          transcriptLastAttemptMessageCount: transcript.messageCount,
+          transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
+          transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
+          transcriptIncompleteReason: details
+        });
+        appendTicketHistory(interaction.channelId, {
+          type: 'transcript_incomplete',
+          eventId: 'transcript-incomplete:' + interaction.channelId + ':' + transcript.exportedAt,
+          logMessageId: transcript.logMessageId,
+          localTranscriptPath: transcript.localTranscriptPath,
+          reason: details,
+          messageCount: transcript.messageCount,
+          attachmentCount: transcript.attachmentCount
+        });
+        return interaction.editReply(
+          'A transcrição foi preservada parcialmente em #logs e no arquivo local, mas está incompleta (' +
+          details + '). O canal foi mantido e NÃO será excluído. Corrija a exportação e tente fechar novamente.'
+        );
+      }
+
       updateTicket(interaction.channelId, {
         transcriptExportedAt: transcript.exportedAt,
         transcriptMessageId: transcript.logMessageId,
         transcriptExportedBy: interaction.user.id,
         transcriptMessageCount: transcript.messageCount,
-        transcriptAttachmentCount: transcript.attachmentCount
+        transcriptAttachmentCount: transcript.attachmentCount,
+        transcriptIncomplete: false,
+        transcriptIncompleteReason: null
       });
       appendTicketHistory(interaction.channelId, {
         type: 'transcript_exported',
@@ -853,40 +882,49 @@ async function closeTicket(interaction) {
 }
 
 
-async function decideOrder(interaction, decision) {
+export async function decideOrder(interaction, decision) {
   const ticket = getTicket(interaction.channelId);
-  if (!ticket || ticket.type !== 'shop') return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
-
-  const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) {
-    return replyPrivate(interaction, 'Somente a equipe pode confirmar ou recusar um pedido.');
+  if (!ticket || ticket.type !== 'shop') {
+    return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
-  if (ticket.status !== 'open') return replyPrivate(interaction, 'Este pedido já está fechado.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem aprovar ou rejeitar pedidos.');
+  }
+  if (ticket.status !== 'open') {
+    return replyPrivate(interaction, 'Este pedido já está fechado.');
+  }
   if (ticket.orderStatus !== 'pending') {
     return replyPrivate(interaction, 'Este pedido já foi analisado. Use o botão Fechar quando terminar o atendimento.');
   }
   if (orderDecisionsInFlight.has(interaction.channelId)) {
-    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro membro da equipe.');
+    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro administrador.');
+  }
+
+  const config = getGuildConfig(interaction.guildId);
+  const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
+  if (!logsChannel) {
+    return replyPrivate(interaction, 'Não posso concluir a decisão sem registrar a auditoria em #logs. Confira o canal e as permissões do bot.');
+  }
+
+  const pendingDecision = ticket.pendingOrderDecision || null;
+  if (pendingDecision && pendingDecision !== decision
+      && !(pendingDecision === 'approved' && decision === 'rejected')) {
+    return replyPrivate(interaction,
+      'Existe uma decisão de ' + (pendingDecision === 'approved' ? 'aprovação' : 'rejeição') +
+      ' aguardando registro obrigatório em #logs. Repita essa mesma decisão para concluir a auditoria.');
   }
 
   orderDecisionsInFlight.add(interaction.channelId);
   try {
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (!logsChannel) return replyPrivate(interaction, 'O canal privado de logs não está configurado. Configure #logs no Discord e reinicie o bot.');
-
-    let buyersChannel = null;
-    if (decision === 'approved') {
-      buyersChannel = await fetchTextChannel(interaction.guild, config.buyersChannelId);
-      if (!buyersChannel) return replyPrivate(interaction, 'O canal de compradores não está configurado. Confira se existe #compradores e reinicie o bot.');
-    }
-
     await interaction.deferUpdate();
-    let reservation = null;
-    const reservationId = 'ticket-' + ticket.channelId;
 
+    let reservation = null;
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
+    const reservationId = ticket.stockReservationId || ('ticket-' + ticket.channelId);
+
     if (decision === 'approved' && !permanentBackpackOrder) {
       try {
+        // Reusing the ticket ID makes retries after timeout/restart idempotent.
         reservation = await reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
           kitId: ticket.kitId,
@@ -895,7 +933,7 @@ async function decideOrder(interaction, decision) {
       } catch (error) {
         console.error('[Asthen Stock] Não foi possível reservar o estoque:', error);
         await interaction.followUp({
-          content: 'Pagamento não aprovado pelo bot: não consegui reservar uma das 10 unidades semanais no Supabase. Confira a conexão e execute supabase/SETUP.sql; depois tente novamente.',
+          content: 'A aprovação não foi concluída: o Supabase não confirmou a reserva semanal. O pedido continua pendente e nenhuma entrega foi enviada ao plugin.',
           flags: MessageFlags.Ephemeral
         });
         return;
@@ -903,12 +941,13 @@ async function decideOrder(interaction, decision) {
 
       if (!reservation.ok) {
         await interaction.followUp({
-          content: 'Limite semanal esgotado: as 10 unidades deste kit já foram reservadas nesta semana. Não confirme este pagamento como aprovado; a equipe precisa resolver o pedido com o comprador.',
+          content: 'A aprovação foi bloqueada pelo estoque: ' + String(reservation.reason || 'reserva indisponível') +
+            '. O pedido continua pendente e nenhuma entrega foi enviada ao plugin.',
           flags: MessageFlags.Ephemeral
         });
         try {
           await interaction.message.edit({
-            content: 'Aprovação bloqueada: limite semanal deste kit esgotado. O pedido continua pendente para a equipe resolver com o comprador.',
+            content: 'Aprovação bloqueada: não foi possível reservar uma unidade semanal. O pedido continua pendente.',
             components: [makeOrderControls()]
           });
         } catch (error) {
@@ -916,52 +955,191 @@ async function decideOrder(interaction, decision) {
         }
         return;
       }
+
+      // Save the reservation and audit intent before attempting the Discord log.
+      // If #logs is temporarily unavailable, the same approval can safely retry.
+      updateTicket(interaction.channelId, {
+        pendingOrderDecision: 'approved',
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: new Date().toISOString(),
+        orderAuditPending: true,
+        orderAuditError: null,
+        stockReservationId: reservationId,
+        stockWeekStart: reservation.week_start,
+        stockReservedAt: ticket.stockReservedAt || new Date().toISOString(),
+        stockReservedCount: reservation.reserved_count,
+        stockRemaining: reservation.remaining
+      });
+    } else if (decision === 'approved') {
+      updateTicket(interaction.channelId, {
+        pendingOrderDecision: 'approved',
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: new Date().toISOString(),
+        orderAuditPending: true,
+        orderAuditError: null
+      });
+    }
+
+    if (decision === 'rejected') {
+      // A previous approval attempt may have reserved stock but not completed
+      // its mandatory audit. Release that reservation before rejecting.
+      const latest = getTicket(interaction.channelId) || ticket;
+      if (latest.pendingOrderDecision === 'approved'
+          && latest.stockReservationId && !latest.stockReleasedAt) {
+        let release;
+        try {
+          release = await releaseWeeklyKitStock({
+            guildId: latest.guildId || interaction.guildId,
+            requestId: latest.stockReservationId
+          });
+        } catch (error) {
+          console.error('[Asthen Stock] Não foi possível liberar a reserva da aprovação pendente:', error);
+          await interaction.followUp({
+            content: 'Não rejeitei o pedido porque não consegui liberar com segurança a reserva que ficou pendente. Repita depois da recuperação do Supabase.',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+        if (!release.ok) {
+          await interaction.followUp({
+            content: 'Não rejeitei o pedido: o Supabase não confirmou a liberação da reserva (' +
+              String(release.reason || 'erro desconhecido') + ').',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+        const releasedAt = new Date().toISOString();
+        updateTicket(interaction.channelId, {
+          stockReleasedAt: releasedAt,
+          stockReleaseReason: 'Aprovação não concluída; reserva liberada antes da rejeição.',
+          stockReleasedBy: interaction.user.id,
+          stockReleaseAlreadyApplied: release.already_released === true,
+          stockReleaseRemaining: release.remaining,
+          pendingOrderDecision: 'rejected',
+          pendingOrderDecisionBy: interaction.user.id,
+          pendingOrderDecisionAt: new Date().toISOString(),
+          orderAuditPending: true,
+          orderAuditError: null
+        });
+        appendTicketHistory(interaction.channelId, {
+          type: 'stock_released',
+          eventId: 'stock-release-before-rejection:' + latest.stockReservationId,
+          reservationId: latest.stockReservationId,
+          staffId: interaction.user.id,
+          reason: 'Aprovação não concluída; reserva liberada antes da rejeição.',
+          alreadyReleased: release.already_released === true,
+          remaining: release.remaining
+        });
+      } else {
+        updateTicket(interaction.channelId, {
+          pendingOrderDecision: 'rejected',
+          pendingOrderDecisionBy: interaction.user.id,
+          pendingOrderDecisionAt: new Date().toISOString(),
+          orderAuditPending: true,
+          orderAuditError: null
+        });
+      }
     }
 
     const reviewedAt = new Date().toISOString();
-    updateTicket(interaction.channelId, {
+    const decisionTicket = {
+      ...(getTicket(interaction.channelId) || ticket),
       orderStatus: decision,
       reviewedBy: interaction.user.id,
-      reviewedAt,
-      ...(reservation ? {
-        stockReservationId: reservationId,
-        stockWeekStart: reservation.week_start,
-        stockReservedAt: reviewedAt,
-        stockReservedCount: reservation.reserved_count,
-        stockRemaining: reservation.remaining
-      } : {})
-    });
+      reviewedAt
+    };
+
+    let auditMessage;
+    try {
+      const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
+      auditMessage = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
+      if (!auditMessage) {
+        auditMessage = await logsChannel.send({
+          embeds: [makeOrderLogEmbed({ ticket: decisionTicket, decision, staffUser: interaction.user })],
+          allowedMentions: { users: [], roles: [] }
+        });
+      }
+    } catch (error) {
+      updateTicket(interaction.channelId, {
+        pendingOrderDecision: decision,
+        pendingOrderDecisionBy: interaction.user.id,
+        pendingOrderDecisionAt: reviewedAt,
+        orderAuditPending: true,
+        orderAuditError: String(error.message || 'Falha ao publicar em #logs'),
+        orderAuditLastAttemptAt: reviewedAt
+      });
+      console.error('[Asthen] A decisão não foi efetivada porque #logs falhou:', error);
+      await interaction.followUp({
+        content: 'Não concluí a ' + (decision === 'approved' ? 'aprovação' : 'rejeição') +
+          ': o registro obrigatório não foi publicado em #logs. O pedido permanece pendente e nenhuma entrega foi iniciada. Corrija #logs e repita o mesmo botão.',
+        flags: MessageFlags.Ephemeral
+      });
+      return;
+    }
+
+    // Persist the immutable audit event before clearing the recoverable intent.
+    // If the next state write is interrupted, startup reconciliation is idempotent.
     appendTicketHistory(interaction.channelId, {
       type: 'order_decision',
       eventId: 'order-decision:' + interaction.channelId,
       decision,
       staffId: interaction.user.id,
-      stockReservationId: reservation ? reservationId : null,
-      stockWeekStart: reservation ? reservation.week_start : null,
+      stockReservationId: reservation ? reservationId : (ticket.stockReservationId || null),
+      stockWeekStart: reservation ? reservation.week_start : (ticket.stockWeekStart || null),
+      auditMessageId: auditMessage.id,
       at: reviewedAt
     });
+    updateTicket(interaction.channelId, {
+      orderStatus: decision,
+      reviewedBy: interaction.user.id,
+      reviewedAt,
+      pendingOrderDecision: null,
+      pendingOrderDecisionBy: null,
+      pendingOrderDecisionAt: null,
+      orderAuditPending: false,
+      orderAuditError: null,
+      orderAuditMessageId: auditMessage.id,
+      ...(decision === 'approved' ? {
+        buyerAnnouncementPending: true,
+        buyerAnnouncementSent: false,
+        buyerAnnouncementError: null
+      } : {})
+    });
 
-    if (reservation) {
-      await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
+    if (decision === 'approved' && reservation) {
+      try {
+        await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
+      } catch (error) {
+        console.warn('[Asthen Stock] Pedido aprovado; atualização secundária do painel falhou:', error.message);
+      }
     }
 
-    try {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
-    } catch (error) {
-      console.error('[Asthen] Não foi possível registrar a decisão no canal de logs:', error);
-    }
-
+    // #compradores is publicity only. Its absence or a send failure must never
+    // roll back an audited approval or prevent the plugin delivery.
     if (decision === 'approved') {
       try {
-        await buyersChannel.send({
-          embeds: [makeBuyerAnnouncement(ticket)],
-          allowedMentions: { users: [ticket.userId], roles: [] }
+        const buyersChannel = await fetchTextChannel(interaction.guild, config.buyersChannelId);
+        if (!buyersChannel) throw new Error('Canal #compradores não configurado ou indisponível.');
+        const buyerMarker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
+        const existingAnnouncement = await findMessageByEmbedFooter(buyersChannel, buyerMarker);
+        if (!existingAnnouncement) {
+          await buyersChannel.send({
+            embeds: [makeBuyerAnnouncement(decisionTicket)],
+            allowedMentions: { users: [ticket.userId], roles: [] }
+          });
+        }
+        updateTicket(interaction.channelId, {
+          buyerAnnouncementPending: false,
+          buyerAnnouncementSent: true,
+          buyerAnnouncementError: null
         });
       } catch (error) {
-        console.error('[Asthen] Não foi possível publicar o anúncio de compra:', error);
+        updateTicket(interaction.channelId, {
+          buyerAnnouncementPending: true,
+          buyerAnnouncementSent: false,
+          buyerAnnouncementError: String(error.message || 'Falha na publicação secundária.')
+        });
+        console.warn('[Asthen] Aprovação e auditoria concluídas; anúncio opcional em #compradores ficou pendente:', error.message);
       }
     }
 
@@ -974,38 +1152,35 @@ async function decideOrder(interaction, decision) {
           components: [makeCloseRow()]
         });
       } catch (error) {
-        console.error('[Asthen] Não foi possível atualizar a mensagem do pedido:', error);
+        console.error('[Asthen] Rejeição registrada em #logs, mas não foi possível atualizar a mensagem:', error);
       }
+      return;
     }
 
-    if (decision === 'approved') {
+    try {
+      await interaction.message.edit({
+        content: 'Pagamento confirmado por ' + interaction.user.toString() +
+          '. A entrega está sendo processada pelo Plugin-ASTHEN.',
+        embeds: [],
+        attachments: [],
+        components: [makeApprovedOrderControls(), makeCloseRow()]
+      });
+    } catch (error) {
+      console.warn('[Asthen] Aprovação auditada, mas não foi possível atualizar os controles do pedido:', error.message);
       try {
-        await interaction.message.edit({
-          content: 'Pagamento confirmado por ' + interaction.user.toString() +
-            '. A entrega está sendo processada pelo Plugin-ASTHEN.',
-          embeds: [],
-          attachments: [],
-          components: [makeApprovedOrderControls(), makeCloseRow()]
+        await interaction.channel.send({
+          content: 'Pagamento aprovado e registrado em #logs. Use os controles abaixo para registrar um cancelamento/estorno, se necessário.',
+          components: [makeApprovedOrderControls(), makeCloseRow()],
+          allowedMentions: { users: [], roles: [] }
         });
-      } catch (error) {
-        console.warn('[Asthen] Pagamento aprovado, mas não foi possível atualizar os controles do pedido:', error.message);
-        try {
-          await interaction.channel.send({
-            content: 'Pagamento aprovado. Use os controles abaixo para registrar um cancelamento/estorno, se necessário.',
-            components: [makeApprovedOrderControls(), makeCloseRow()],
-            allowedMentions: { users: [], roles: [] }
-          });
-        } catch (fallbackError) {
-          console.error('[Asthen] Não foi possível publicar os controles alternativos do pedido:', fallbackError.message);
-        }
+      } catch (fallbackError) {
+        console.error('[Asthen] Não foi possível publicar os controles alternativos do pedido:', fallbackError.message);
       }
     }
 
-    if (decision === 'approved') {
-      const approvedTicket = getTicket(interaction.channelId);
-      void processApprovedDelivery(interaction.channel, approvedTicket, { interaction })
-        .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
-    }
+    const approvedTicket = getTicket(interaction.channelId);
+    void processApprovedDelivery(interaction.channel, approvedTicket, { interaction })
+      .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
   } finally {
     orderDecisionsInFlight.delete(interaction.channelId);
   }
@@ -1097,8 +1272,8 @@ async function requestStockRelease(interaction) {
   if (!ticket || ticket.type !== 'shop') {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Somente pedidos aprovados podem liberar uma reserva semanal.');
@@ -1166,7 +1341,7 @@ async function requestStockRelease(interaction) {
   return interaction.showModal(modal);
 }
 
-async function submitStockRelease(interaction) {
+export async function submitStockRelease(interaction) {
   const channelId = interaction.channelId;
   if (stockReleaseAttemptsInFlight.has(channelId)) {
     return replyPrivate(interaction, 'A liberação desta reserva já está sendo processada.');
@@ -1184,8 +1359,8 @@ async function submitStockReleaseInternal(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este pedido não está aprovado ou já foi encerrado.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A reserva semanal deste pedido já foi liberada.');
@@ -1225,6 +1400,12 @@ async function submitStockReleaseInternal(interaction) {
     }
   }
 
+  const config = getGuildConfig(interaction.guildId);
+  const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
+  if (!logsChannel) {
+    return replyPrivate(interaction, 'Não posso liberar a reserva sem registrar a operação administrativa em #logs. Confira o canal e tente novamente.');
+  }
+
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let release;
   try {
@@ -1252,7 +1433,11 @@ async function submitStockReleaseInternal(interaction) {
     stockReleasedAt: releasedAt,
     stockReleaseReason: reason,
     stockReleasedBy: interaction.user.id,
-    stockReleaseAlreadyApplied: release.already_released === true
+    stockReleaseAlreadyApplied: release.already_released === true,
+    stockReleaseRemaining: release.remaining,
+    stockReleaseAuditPending: true,
+    stockReleaseAuditSent: false,
+    stockReleaseAuditError: null
   }) || ticket;
   appendTicketHistory(interaction.channelId, {
     type: 'stock_released',
@@ -1279,22 +1464,33 @@ async function submitStockReleaseInternal(interaction) {
   }
 
   try {
-    const config = getGuildConfig(interaction.guildId);
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (logsChannel) {
+    const auditMarker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
+    const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, ticket.createdAt);
+    if (!existingAudit) {
       await logsChannel.send({
         embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
         allowedMentions: { users: [], roles: [] }
       });
     }
+    updateTicket(interaction.channelId, {
+      stockReleaseAuditPending: false,
+      stockReleaseAuditSent: true,
+      stockReleaseAuditError: null
+    });
   } catch (error) {
-    console.error('[Asthen Stock] Reserva liberada, mas o log do estorno não foi publicado:', error);
+    updateTicket(interaction.channelId, {
+      stockReleaseAuditPending: true,
+      stockReleaseAuditSent: false,
+      stockReleaseAuditError: String(error.message || 'Falha ao publicar o log de cancelamento.')
+    });
+    console.error('[Asthen Stock] Reserva liberada, mas o log do estorno ficou pendente:', error);
   }
 
   await interaction.editReply(
     'Cancelamento registrado. A reserva semanal foi liberada no Supabase' +
     (release.already_released ? ' (a operação já havia sido aplicada)' : '') +
-    '. Restante nesta semana: ' + String(release.remaining ?? '—') + '.'
+    '. Restante nesta semana: ' + String(release.remaining ?? '—') +
+    (getTicket(interaction.channelId)?.stockReleaseAuditPending ? '. O log administrativo está pendente e será repetido pela reconciliação.' : '.')
   );
 }
 
@@ -1563,8 +1759,8 @@ async function setLegacyTicketPlatform(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode atualizar este pedido.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
   }
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
   const platform = existingJob?.payload?.platform || 'bedrock';
@@ -1584,8 +1780,8 @@ async function retryApprovedDelivery(interaction, mode) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não possui um pedido pago aguardando entrega.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe pode solicitar outra tentativa de entrega.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem solicitar outra tentativa de entrega.');
   }
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
@@ -1656,16 +1852,10 @@ async function openSupportTicket(interaction, kind) {
   });
 
   if (!result.alreadyOpen) {
-    const config = getGuildConfig(interaction.guildId);
-    const staffMention = config.staffRoleId ? '<@&' + config.staffRoleId + '>' : '';
     await result.channel.send({
-      content: staffMention || undefined,
       embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
       components: [makeCloseRow()],
-      allowedMentions: {
-        users: [interaction.user.id],
-        roles: config.staffRoleId ? [config.staffRoleId] : []
-      }
+      allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
 

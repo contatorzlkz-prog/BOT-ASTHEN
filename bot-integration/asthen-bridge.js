@@ -560,6 +560,13 @@ function startBridge(opts) {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+
+      // Public liveness endpoint: deliberately exposes no plugin, queue, or player data.
+      // It also does not update lastPluginContactAt, which tracks authenticated plugin traffic.
+      if (req.method === 'GET' && url.pathname === '/healthz') {
+        return sendJson(res, 200, { status: 'ok' });
+      }
+
       const match = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '').trim());
       if (!match || !safeEqual(match[1].trim(), token)) {
         if (!checkRateLimit(req, res, url.pathname, 'unauthenticated')) return;

@@ -588,12 +588,25 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Edição', value: 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
-      ...((released || alreadyOwned) ? [{
-        name: alreadyOwned ? 'Resultado / ação necessária' : 'Motivo',
+      ...(ticket.stockReservationId ? [{
+        name: 'Reserva semanal',
+        value: [
+          'ID: ' + String(ticket.stockReservationId),
+          ticket.stockWeekStart ? 'Semana: ' + String(ticket.stockWeekStart) : null,
+          Number.isInteger(ticket.stockReservedCount) ? 'Reservado: ' + String(ticket.stockReservedCount) + '/10' : null,
+          Number.isInteger(ticket.stockRemaining) ? 'Restante: ' + String(ticket.stockRemaining) : null,
+          ticket.stockReleasedAt ? 'Liberado: ' + String(ticket.stockReleasedAt) : null,
+          Number.isInteger(ticket.stockReleaseRemaining) ? 'Restante após liberação: ' + String(ticket.stockReleaseRemaining) : null
+        ].filter(Boolean).join(' · ').slice(0, 1000),
+        inline: false
+      }] : []),
+      ...((released || alreadyOwned || (decision === 'rejected' && ticket.stockReleasedAt)) ? [{
+        name: alreadyOwned ? 'Resultado / ação necessária' : released ? 'Motivo' : 'Reserva de estoque',
         value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
         inline: false
       }] : [])
     )
+    .setFooter({ text: 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision })
     .setTimestamp();
 }
 
@@ -609,6 +622,7 @@ export function makeBuyerAnnouncement(ticket) {
       { name: 'Nick', value: String(ticket.minecraftNick || '—'), inline: true },
       { name: 'Edição', value: 'Bedrock', inline: true }
     )
+    .setFooter({ text: 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId })
     .setTimestamp();
   return embed;
 }

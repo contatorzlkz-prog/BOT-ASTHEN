@@ -1,16 +1,18 @@
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
-import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { makeBuyerAnnouncement, makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
-import { replaceOrderTicketMessage } from './order-messages.js';
+import { findMessageByEmbedFooter, replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
+import { reconcileGuildTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
 
@@ -256,7 +258,8 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
         updateTicket(current.channelId, {
           stockReleasedAt: new Date().toISOString(),
           stockReleaseReason: 'ALREADY_OWNED: produto já possuído; reserva liberada automaticamente.',
-          stockReleasedBy: 'DiscordKitBridge'
+          stockReleasedBy: 'DiscordKitBridge',
+          stockReleaseRemaining: release.remaining
         });
       } else {
         stockNote = 'A reserva semanal não foi liberada automaticamente (' + String(release.reason || 'motivo desconhecido') + '); a equipe precisa conferir o estoque.';
@@ -273,21 +276,24 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
     stockNote
   ].join(' ');
 
-  await logsChannel.send({
-    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
-      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
-    embeds: [makeOrderLogEmbed({
-      ticket: {
-        ...current,
-        orderStatus: 'cancelled',
-        purchaseCancellationReason: 'ALREADY_OWNED',
-        stockReleaseReason: cancellationNote
-      },
-      decision: 'already_owned',
-      staffUser: 'DiscordKitBridge'
-    })],
-    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
-  });
+  const auditMarker = 'ASTHEN-TICKET:' + current.channelId + '|ACTION:already_owned';
+  const existingAudit = await findMessageByEmbedFooter(logsChannel, auditMarker, current.createdAt);
+  if (!existingAudit) {
+    await logsChannel.send({
+      content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+      embeds: [makeOrderLogEmbed({
+        ticket: {
+          ...current,
+          orderStatus: 'cancelled',
+          purchaseCancellationReason: 'ALREADY_OWNED',
+          stockReleaseReason: cancellationNote
+        },
+        decision: 'already_owned',
+        staffUser: 'DiscordKitBridge'
+      })],
+      allowedMentions: { parse: [] }
+    });
+  }
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
     backpackAlreadyOwnedAdminNotificationPending: false,
@@ -454,9 +460,117 @@ async function handleBridgeDeliveryUpdate(client, event) {
   });
 }
 
-async function retryPendingTicketNotifications(client) {
+export async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
+      // Complete an interrupted approval/rejection only after its mandatory
+      // #logs audit message is confirmed or found by its stable footer marker.
+      if (ticket.orderAuditPending === true
+          && ['approved', 'rejected'].includes(ticket.pendingOrderDecision)) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const logsChannel = guild && config?.logsChannelId
+          ? (guild.channels.cache.get(config.logsChannelId)
+            ?? await guild.channels.fetch(config.logsChannelId).catch(() => null))
+          : null;
+        if (logsChannel?.send && logsChannel.messages?.fetch) {
+          const decision = ticket.pendingOrderDecision;
+          const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:' + decision;
+          const existingAudit = await findMessageByEmbedFooter(logsChannel, marker, ticket.createdAt);
+          const auditMessage = existingAudit || await logsChannel.send({
+            embeds: [makeOrderLogEmbed({
+              ticket: { ...ticket, orderStatus: decision },
+              decision,
+              staffUser: ticket.pendingOrderDecisionBy
+                ? '<@' + ticket.pendingOrderDecisionBy + '>'
+                : 'ASTHEN BOT · recuperação após reinício'
+            })],
+            allowedMentions: { parse: [] }
+          });
+          const reviewedAt = ticket.pendingOrderDecisionAt || new Date().toISOString();
+          updateTicket(ticket.channelId, {
+            orderStatus: decision,
+            reviewedBy: ticket.pendingOrderDecisionBy || null,
+            reviewedAt,
+            pendingOrderDecision: null,
+            pendingOrderDecisionBy: null,
+            pendingOrderDecisionAt: null,
+            orderAuditPending: false,
+            orderAuditError: null,
+            orderAuditMessageId: auditMessage.id,
+            ...(decision === 'approved' ? {
+              buyerAnnouncementPending: true,
+              buyerAnnouncementSent: false,
+              buyerAnnouncementError: null
+            } : {})
+          });
+          appendTicketHistory(ticket.channelId, {
+            type: 'order_decision',
+            eventId: 'order-decision:' + ticket.channelId,
+            decision,
+            staffId: ticket.pendingOrderDecisionBy || null,
+            auditMessageId: auditMessage.id,
+            at: reviewedAt,
+            recoveredAfterRestart: true
+          });
+        }
+      }
+
+      if (ticket.buyerAnnouncementPending === true && ticket.buyerAnnouncementSent !== true) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const buyersChannel = guild && config?.buyersChannelId
+          ? (guild.channels.cache.get(config.buyersChannelId)
+            ?? await guild.channels.fetch(config.buyersChannelId).catch(() => null))
+          : null;
+        if (buyersChannel?.send) {
+          const marker = 'ASTHEN-BUYER-ANNOUNCEMENT:' + ticket.channelId;
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(buyersChannel, marker, ticket.createdAt));
+          if (!alreadyPublished) {
+            await buyersChannel.send({
+              embeds: [makeBuyerAnnouncement(ticket)],
+              allowedMentions: { users: [ticket.userId], roles: [] }
+            });
+          }
+          updateTicket(ticket.channelId, {
+            buyerAnnouncementPending: false,
+            buyerAnnouncementSent: true,
+            buyerAnnouncementError: null
+          });
+        }
+      }
+
+      if (ticket.stockReleaseAuditPending === true) {
+        const guild = client.guilds.cache.get(ticket.guildId)
+          ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+        const config = guild ? getGuildConfig(ticket.guildId) : null;
+        const logsChannel = guild && config?.logsChannelId
+          ? (guild.channels.cache.get(config.logsChannelId)
+            ?? await guild.channels.fetch(config.logsChannelId).catch(() => null))
+          : null;
+        if (logsChannel?.send) {
+          const marker = 'ASTHEN-TICKET:' + ticket.channelId + '|ACTION:refunded';
+          const alreadyPublished = Boolean(await findMessageByEmbedFooter(logsChannel, marker, ticket.createdAt));
+          if (!alreadyPublished) {
+            await logsChannel.send({
+              embeds: [makeOrderLogEmbed({
+                ticket,
+                decision: 'refunded',
+                staffUser: ticket.stockReleasedBy ? '<@' + ticket.stockReleasedBy + '>' : 'ASTHEN BOT'
+              })],
+              allowedMentions: { parse: [] }
+            });
+          }
+          updateTicket(ticket.channelId, {
+            stockReleaseAuditPending: false,
+            stockReleaseAuditSent: true,
+            stockReleaseAuditError: null
+          });
+        }
+      }
+
       if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
         await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
       }
@@ -587,6 +701,15 @@ async function main() {
     await refreshConfiguredPanels(readyClient);
     for (const guild of readyClient.guilds.cache.values()) {
       try {
+        const ticketPermissions = await reconcileGuildTicketPermissions(guild);
+        if (ticketPermissions.failed) {
+          console.warn('[Asthen Tickets] ' + ticketPermissions.failed +
+            ' ticket(s) ainda precisam de correção de acesso em ' + guild.name + '.');
+        }
+      } catch (error) {
+        console.error('[Asthen Tickets] Não foi possível reconciliar os acessos aos tickets de ' + guild.name + ':', error.message);
+      }
+      try {
         await reconcileGuildMembers(guild);
       } catch (error) {
         console.error('[Asthen Registro] Não foi possível reconciliar os jogadores de ' + guild.name + ':', error.message);
@@ -706,9 +829,11 @@ process.on('unhandledRejection', error => {
   console.error('[Asthen] Erro não tratado:', error);
 });
 
-main().catch(error => {
-  console.error(`\n[Asthen] Inicialização interrompida: ${error.message}\n`);
-  releaseRuntimeLock?.();
-  releaseRuntimeLock = null;
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error(`\n[Asthen] Inicialização interrompida: ${error.message}\n`);
+    releaseRuntimeLock?.();
+    releaseRuntimeLock = null;
+    process.exitCode = 1;
+  });
+}

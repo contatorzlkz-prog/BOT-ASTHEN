@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - package.json
+      - package-lock.json
       - VERSION.txt
       - README.md
       - CHANGELOG.md
@@ -14,58 +15,121 @@ on:
       - test/**
       - bot-integration/**
       - linux/**
+      - windows/**
       - assets/**
+      - supabase/**
       - INSTALAR.bat
       - INICIAR.bat
-      - supabase/**
+      - RESTAURAR.bat
+      - INICIAR-TUNEL.bat
+      - INSTALAR-AUTOSTART.bat
+      - REMOVER-AUTOSTART.bat
+      - .github/scripts/**
+      - .github/workflows/ci.yml
       - .github/workflows/release-zip.yml
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - run: npm ci --no-audit --no-fund
-      - run: npm run check
-      - run: npm run check:commands
-      - run: timeout 120s npm test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: timeout 120s npm audit --audit-level=high
+
+      - name: Check JavaScript syntax
+        run: npm run check
+
+      - name: Validate Discord slash commands
+        run: npm run check:commands
+
+      - name: Validate release metadata
+        run: npm run check:release-metadata
+
+      - name: Validate release ZIP contents and reproducibility
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          python .github/scripts/build-release-zip.py \
+            --commit "$GITHUB_SHA" \
+            --version "$VERSION" \
+            --output "$RUNNER_TEMP/ASTHEN-BOT-validation.zip"
+
+      - name: Run automated tests
+        run: timeout 120s npm test
 
   build-release:
+    if: github.ref == 'refs/heads/main'
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build versioned ZIP
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build and verify deterministic ZIP
         id: package
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          DIRECTORY="ASTHEN-BOT-v${VERSION}"
           ARCHIVE="ASTHEN-BOT-v${VERSION}.zip"
-          mkdir -p "$DIRECTORY"
-          git archive "${GITHUB_SHA}" | tar -x -C "$DIRECTORY"
-          zip -qr "$ARCHIVE" "$DIRECTORY"
+
+          python .github/scripts/build-release-zip.py \
+            --commit "$GITHUB_SHA" \
+            --version "$VERSION" \
+            --output "$ARCHIVE"
+
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already published
+        id: release_tag
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          TAG="v${VERSION}"
+          if ! git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > "$RUNNER_TEMP/tag-refs.txt"; then
+            echo "::error::Não foi possível consultar as tags remotas. A publicação foi bloqueada."
+            exit 1
+          fi
+          if [[ -s "$RUNNER_TEMP/tag-refs.txt" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::A tag $TAG já existe. A release existente foi preservada; aumente a versão para publicar um novo ZIP."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish versioned GitHub Release
+        if: steps.release_tag.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.package.outputs.version }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
         run: |
-          TAG="v${{ steps.package.outputs.version }}"
-          ARCHIVE="${{ steps.package.outputs.archive }}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ARCHIVE" --clobber
-          else
-            gh release create "$TAG" "$ARCHIVE" \
-              --target "$GITHUB_SHA" \
-              --title "ASTHEN BOT ${{ steps.package.outputs.version }}" \
-              --generate-notes
-          fi
+          gh release create "v${VERSION}" "$ARCHIVE" \
+            --target "$GITHUB_SHA" \
+            --title "ASTHEN BOT ${VERSION}" \
+            --notes "ASTHEN BOT ${VERSION}. SHA-256 do pacote: ${SHA256}."

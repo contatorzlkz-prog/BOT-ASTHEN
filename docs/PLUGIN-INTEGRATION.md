@@ -118,12 +118,15 @@ Sem plugin conectado ou antes da primeira sincronização, o painel mostra um Ki
 
 **Long Polling:** o BOT-ASTHEN 2.15.0 aceita o parâmetro opcional `wait_ms` em GET /plugin/v1/pull. O plugin 1.2.0 não envia esse parâmetro e continua no polling tradicional. O plugin 1.3.0 deve enviar `wait_ms=20000`, aceitar HTTP 204 como resposta normal e usar timeout HTTP de pelo menos 30 segundos (configuração recomendada: 35 segundos).
 
-Todas as rotas usam:
+As rotas do protocolo do plugin exigem:
 
 ~~~http
 Authorization: Bearer <DKB_SECRET>
 ~~~
 
+O endpoint local de disponibilidade `GET /healthz` é a única exceção: ele é público, responde somente `{"status":"ok"}` e não retorna tokens, estado da fila, kits, tickets ou dados de jogadores. A consulta não atualiza o horário de último contato autenticado do plugin e serve apenas para confirmar que o processo HTTP está respondendo; ela não prova que o plugin Minecraft está conectado.
+
+- GET /healthz: verifica disponibilidade mínima da API sem autenticação.
 - GET /plugin/v1/pull?limit=5: busca pedidos. Sem pedidos, responde HTTP 204.
 - O BOT-ASTHEN 2.15.0 também aceita GET /plugin/v1/pull?limit=5&wait_ms=20000: mantém a conexão aberta por até 20 segundos, acordando-a imediatamente quando um pedido chega. O bot aceita no máximo 25.000 ms e retorna 204 quando o prazo termina sem pedidos. O plugin 1.2.0 continua compatível, mas só a versão 1.3.0 com suporte a Long Polling enviará wait_ms.
 - POST /plugin/v1/result: recebe resultado final de entrega.
