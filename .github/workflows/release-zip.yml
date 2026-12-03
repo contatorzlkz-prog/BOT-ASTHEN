@@ -57,17 +57,17 @@ jobs:
           ARCHIVE="ASTHEN-BOT-v${VERSION}.zip"
           mkdir -p "$DIRECTORY"
           git archive "${GITHUB_SHA}" | tar \
-            --exclude='.env' --exclude='*/.env' --exclude='.env.local' --exclude='*/.env.local' \
+            --exclude='.env*' --exclude='*/.env*' \
             --exclude='data' --exclude='data/*' --exclude='*/data/*' \
             --exclude='backups' --exclude='backups/*' --exclude='*/backups/*' \
             --exclude='*.bak' --exclude='*.tmp' \
             -x -C "$DIRECTORY"
-          if find "$DIRECTORY" -type f | grep -E '(^|/)(\.env|\.env\.local)$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
+          if find "$DIRECTORY" -type f | grep -E '(^|/)\.env[^/]*$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
             echo "Pacote contem dados locais, arquivos .env ou backups."
             exit 1
           fi
           zip -qr "$ARCHIVE" "$DIRECTORY"
-          if unzip -Z1 "$ARCHIVE" | grep -E '(^|/)(\.env|\.env\.local)$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
+          if unzip -Z1 "$ARCHIVE" | grep -E '(^|/)\.env[^/]*$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
             echo "O ZIP contem arquivos privados."
             exit 1
           fi
