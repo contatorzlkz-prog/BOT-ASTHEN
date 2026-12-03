@@ -1,7 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.10.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.11.
 
 
 # Changelog
+
+## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
+
+- Restaura o roxo da identidade visual em todos os embeds (`#753389`).
+- Reconhece cliques de loja e catálogo antes das consultas remotas de estoque ao Supabase, evitando expiração da interação do Discord.
+- Registra avisos quando uma interação, uma etapa de inicialização ou uma gravação síncrona de `state.json` demora acima dos limites definidos.
+- Corrige a versão do package-lock para acompanhar package.json.
 
 ## 2.25.10 — 02/12/2026 · Identidade visual do Asthinho
 

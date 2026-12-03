@@ -534,6 +534,17 @@ function scheduleWeeklyShopRefresh(client) {
   };
 }
 
+async function measureSlowTask(label, task, thresholdMs = 1500) {
+  const startedAt = Date.now();
+  try {
+    return await task();
+  } finally {
+    const elapsedMs = Date.now() - startedAt;
+    if (elapsedMs >= thresholdMs) {
+      console.warn('[Asthen Performance] Etapa ' + label + ' levou ' + elapsedMs + ' ms.');
+    }
+  }
+}
 async function main() {
   assertRuntime();
   releaseRuntimeLock = acquireRuntimeLock();
@@ -580,10 +591,10 @@ async function main() {
   client.once(Events.ClientReady, async readyClient => {
     console.log('[ASTHEN] Online · ' + readyClient.user.tag + ' · ' +
       readyClient.guilds.cache.size + ' servidor(es).');
-    await refreshConfiguredPanels(readyClient);
+    await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
     for (const guild of readyClient.guilds.cache.values()) {
       try {
-        const migration = await migrateLegacyTicketPermissions(guild);
+        const migration = await measureSlowTask('migração de permissões de tickets em ' + guild.id, () => migrateLegacyTicketPermissions(guild));
         if (migration.removed) {
           console.info('[Asthen Permissões] Removida autorização legada em ' + migration.removed + ' ticket(s) de ' + guild.name + '.');
         }
@@ -594,15 +605,15 @@ async function main() {
         console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
       }
       try {
-        await reconcileGuildMembers(guild);
+        await measureSlowTask('reconciliação de membros em ' + guild.id, () => reconcileGuildMembers(guild));
       } catch (error) {
         console.error('[Asthen Registro] Não foi possível reconciliar os jogadores de ' + guild.name + ':', error.message);
       }
     }
     stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
     stopMaintenance = startMaintenance(readyClient);
-    await retryPendingTicketNotifications(readyClient);
-    if (bridgeServer) await recoverApprovedDeliveries(readyClient);
+    await measureSlowTask('recuperação de notificações pendentes', () => retryPendingTicketNotifications(readyClient));
+    if (bridgeServer) await measureSlowTask('recuperação de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
   });
 
   client.on(Events.GuildMemberAdd, async member => {
@@ -622,6 +633,12 @@ async function main() {
   });
 
   client.on(Events.InteractionCreate, async interaction => {
+    const startedAt = Date.now();
+    const interactionKind = interaction.isChatInputCommand()
+      ? '/' + interaction.commandName
+      : interaction.isButton() ? 'button'
+        : interaction.isStringSelectMenu() ? 'select'
+          : interaction.isModalSubmit() ? 'modal' : 'other';
     try {
       await handleInteraction(interaction);
     } catch (error) {
@@ -637,6 +654,12 @@ async function main() {
         }
       } catch (replyError) {
         console.error('[Asthen] Falha ao responder à interação:', replyError);
+      }
+    } finally {
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs >= 1200) {
+        console.warn('[Asthen Performance] Interação ' + interactionKind +
+          ' levou ' + elapsedMs + ' ms para concluir.');
       }
     }
   });

@@ -236,6 +236,7 @@ export function loadStore() {
 }
 
 export function saveStore({ syncRemote = true } = {}) {
+  const startedAt = Date.now();
   ensureSecureDataDir();
   const temporaryFile = dataFile + '.tmp';
   const contents = JSON.stringify(state, null, 2) + '\n';
@@ -253,12 +254,16 @@ export function saveStore({ syncRemote = true } = {}) {
       const snapshot = JSON.parse(contents);
       scheduleSupabaseSync(snapshot);
     }
+    const elapsedMs = Date.now() - startedAt;
+    if (elapsedMs >= 50) {
+      console.warn('[Asthen Performance] Gravação de state.json levou ' + elapsedMs +
+        ' ms (' + contents.length + ' caracteres; ' + Object.keys(state.tickets).length + ' tickets).');
+    }
   } catch (error) {
     try { fs.rmSync(temporaryFile, { force: true }); } catch {}
     throw new Error('Falha ao salvar data/state.json: ' + error.message);
   }
 }
-
 export async function initializeStoreSync() {
   const result = await initializeSupabaseSync({
     getSnapshot: () => JSON.parse(JSON.stringify(state)),
