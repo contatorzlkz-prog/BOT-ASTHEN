@@ -395,23 +395,30 @@ async function openCatalog(interaction) {
     return replyPrivate(interaction, 'Antes de usar a loja, conclua seu registro Minecraft em #registro.');
   }
 
+  // Acknowledge the Discord interaction before channel lookups or the Supabase stock request.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
   const catalogKits = getShopKits(interaction.guildId);
-  if (!catalogKits.length) return replyPrivate(interaction, 'A loja ainda não recebeu kits do servidor.');
+  if (!catalogKits.length) {
+    return interaction.editReply({ content: 'A loja ainda não recebeu kits do servidor.' });
+  }
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
   if (existing) {
     const channel = await fetchTextChannel(interaction.guild, existing.channelId);
-    if (channel) return interaction.reply({
-      content: 'Você já tem um pedido em andamento. Continue a conversa no canal existente.',
-      components: [makeChannelLinkRow(channel)],
-      flags: MessageFlags.Ephemeral
-    });
+    if (channel) {
+      return interaction.editReply({
+        content: 'Você já tem um pedido em andamento. Continue a conversa no canal existente.',
+        components: [makeChannelLinkRow(channel)],
+        embeds: []
+      });
+    }
   }
 
   let stockedKits;
   try {
     stockedKits = await withCurrentStock(interaction.guildId, catalogKits);
   } catch (error) {
-    return replyPrivate(interaction, weeklyStockErrorMessage(error));
+    return interaction.editReply({ content: weeklyStockErrorMessage(error) });
   }
 
   const existingDraft = getPurchaseDraft(interaction.guildId, interaction.user.id);
@@ -424,23 +431,21 @@ async function openCatalog(interaction) {
       existingDraft.stage = 'review';
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
-      return interaction.reply({
+      return interaction.editReply({
         content: 'Identificação Minecraft: **' + player.minecraft_nick + '**\nConfira os dados do pedido.',
         embeds: [makePurchaseReviewEmbed(existingDraft)],
-        components: [makePurchaseReviewControls(existingDraft)],
-        flags: MessageFlags.Ephemeral
+        components: [makePurchaseReviewControls(existingDraft)]
       });
     }
     deletePurchaseDraft(interaction.guildId, interaction.user.id);
   }
 
-  return interaction.reply({
+  return interaction.editReply({
     content: catalogPromptText(stockedKits),
     components: makeCatalogComponents(stockedKits, 0),
-    flags: MessageFlags.Ephemeral
+    embeds: []
   });
 }
-
 async function continuePurchase(interaction) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft) return replyPrivate(interaction, 'Não encontrei uma compra em preparação. Abra a loja novamente.');
@@ -476,24 +481,38 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
     return replyPrivate(interaction, 'Este kit está indisponível para compra. Ele continua no catálogo para consulta.');
   }
 
+  // Components must be acknowledged before the weekly stock request reaches Supabase.
+  if (updateExistingMessage) await interaction.deferUpdate();
+  else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
   let stockedKit = kit;
   if (!isPermanentBackpackProduct(kit)) {
     let stockSnapshot;
     try {
       stockSnapshot = await getWeeklyKitStock(interaction.guildId);
     } catch (error) {
-      return replyPrivate(interaction, weeklyStockErrorMessage(error));
+      return interaction.editReply({ content: weeklyStockErrorMessage(error), embeds: [], components: [] });
     }
     stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
     if (stockedKit.weeklyRemaining <= 0) {
-      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).');
+      return interaction.editReply({
+        content: 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).',
+        embeds: [],
+        components: []
+      });
     }
   }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
   if (existing) {
     const channel = await fetchTextChannel(interaction.guild, existing.channelId);
-    if (channel) return replyPrivate(interaction, 'Você já tem um pedido aberto.', [makeChannelLinkRow(channel)]);
+    if (channel) {
+      return interaction.editReply({
+        content: 'Você já tem um pedido aberto.',
+        components: [makeChannelLinkRow(channel)],
+        embeds: []
+      });
+    }
   }
 
   const draft = {
@@ -515,20 +534,19 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   };
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
-  const payload = {
+  return interaction.editReply({
     content: 'Identificação Minecraft: **' + player.minecraft_nick + '**\n' + CONFIG.shop.previewPrompt,
     embeds: [makeKitPreviewEmbed(draft.kit)],
     components: [makeKitPreviewControls(draft)]
-  };
-  return updateExistingMessage
-    ? interaction.update(payload)
-    : interaction.reply({ ...payload, flags: MessageFlags.Ephemeral });
+  });
 }
-
 async function handleCatalogPage(interaction, requestedPage) {
   if (!Number.isInteger(requestedPage) || requestedPage < 0) {
     return replyPrivate(interaction, 'Página de catálogo inválida. Abra a loja novamente.');
   }
+
+  // Acknowledge the component before waiting for the remote stock snapshot.
+  await interaction.deferUpdate();
 
   const catalogKits = getShopKits(interaction.guildId);
   let stockedKits;
@@ -543,7 +561,7 @@ async function handleCatalogPage(interaction, requestedPage) {
     return replyPrivate(interaction, 'Esta página não existe mais. Abra o catálogo novamente.');
   }
 
-  return interaction.update({
+  return interaction.editReply({
     content: catalogPromptText(stockedKits),
     embeds: [],
     components: makeCatalogComponents(stockedKits, requestedPage)
