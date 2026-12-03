@@ -560,6 +560,10 @@ function startBridge(opts) {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/health') {
+        if (!checkRateLimit(req, res, url.pathname, 'unauthenticated')) return;
+        return sendJson(res, 200, { status: 'ok' });
+      }
       const match = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || '').trim());
       if (!match || !safeEqual(match[1].trim(), token)) {
         if (!checkRateLimit(req, res, url.pathname, 'unauthenticated')) return;
