@@ -176,8 +176,8 @@ test('mochila permanente mostra Permanente no lugar de unidades semanais em toda
 });
 
 
-test('todos os embeds usam o roxo oficial do cargo Asthinho', () => {
-  const expected = 0x753389;
+test('todos os embeds usam a cor escura do banner do perfil Asthinho', () => {
+  const expected = 0x10090C;
   const kit = {
     id: 'kit-purple', name: 'Kit_Purple', displayName: 'Kit Purple',
     description: 'Descrição', price: 'R$ 10,00', priceCents: 1000,
@@ -206,6 +206,6 @@ test('todos os embeds usam o roxo oficial do cargo Asthinho', () => {
     makeOrderLogEmbed({ ticket, decision: 'rejected', staffUser: 'Administrador' })
   ];
   for (const embed of embeds) assert.equal(embed.toJSON().color, expected);
-  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#753389');
-  assert.equal(CONFIG.brand.color, '#753389');
+  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#10090C');
+  assert.equal(CONFIG.brand.color, '#10090C');
 });

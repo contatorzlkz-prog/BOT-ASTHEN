@@ -5,7 +5,7 @@
 
 ## 2.25.10 — 02/12/2026 · Identidade visual do Asthinho
 
-- Padroniza a cor de todos os embeds do bot com o roxo do cargo Asthinho (`#753389`).
+- Padroniza a cor de todos os embeds do bot com o roxo do cargo Asthinho (`#10090C`).
 - Unifica painéis, atendimento, catálogo, compras, entregas e logs administrativos.
 - Mantém estados e textos dos embeds; altera somente a cor visual.
 - Adiciona teste de regressão para impedir cores fora da identidade visual.
