@@ -70,7 +70,7 @@ O token do Tailscale, o token de outro provedor de túnel e DKB_SECRET são cred
 
 1. Instale o Tailscale no PC que executa o BOT-ASTHEN: https://tailscale.com/download/windows
 2. Entre na sua conta Tailscale e conclua a configuração do tailnet.
-3. Confirme que o BOT-ASTHEN está ativo e que o console mostra a API em http://127.0.0.1:8787.
+3. Inicie o BOT-ASTHEN. A rota local http://127.0.0.1:8787/health deve responder HTTP 200 com {"status":"ok"}.
 4. Abra o PowerShell como Administrador.
 
 ### Padronizar o nome da máquina
@@ -150,11 +150,12 @@ O Long Polling envia `wait_ms=20000`; o BOT-ASTHEN aceita esperas de até 25 seg
 
 1. Deixe o bot e o Tailscale ativos.
 2. Execute tailscale funnel status e copie a URL exibida.
-3. Abra a raiz do endereço no navegador. A API exige Authorization: Bearer; por isso um HTTP 401 na raiz pode ser esperado e confirma que a requisição chegou à API.
-4. Confirme que o segredo no bot e no plugin é idêntico.
-5. Inicie ou recarregue o Paper e confira os logs do plugin.
+3. Abra https://SEU-ENDERECO/health no navegador. A resposta esperada é HTTP 200 com {"status":"ok"}. Essa rota confirma apenas que a API está ativa e não exige segredo.
+4. As rotas /plugin/v1 continuam exigindo o cabeçalho Authorization: Bearer com o DKB_SECRET configurado.
+5. Confirme que o segredo no bot e no plugin é idêntico.
+6. Inicie ou recarregue o Paper e confira os logs do plugin.
 
-O navegador não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
+O health check não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
 
 ### O que fica disponível 24 horas?
 
