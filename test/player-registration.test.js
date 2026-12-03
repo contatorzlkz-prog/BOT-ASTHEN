@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration } from '../src/store.js';
+import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount } from '../src/store.js';
 import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
@@ -195,4 +195,33 @@ test('sincronização do apelido respeita a hierarquia de cargos do Discord', as
     setNickname: async () => {}
   };
   await assert.rejects(syncMinecraftNickname(member, 'Player_MC'), /acima dos cargos do jogador/);
+});
+
+
+test('registros sem guild_id são preservados e não bloqueiam o nick em servidores desconhecidos', () => {
+  const legacyId = '100000000000000071';
+  const guildA = '200000000000000071';
+  const guildB = '200000000000000072';
+  const legacy = savePlayerRegistration(legacyId, 'Legacy_Nick');
+  assert.equal(legacy.guild_id, undefined);
+  const countBefore = getUnresolvedLegacyPlayerRegistrationCount();
+  assert.ok(countBefore >= 1);
+  assert.equal(findPlayerRegistrationByNick('legacy_nick', guildA), null);
+  assert.equal(findPlayerRegistrationByNick('legacy_nick', guildB), null);
+
+  const scoped = savePlayerRegistration('100000000000000072', 'Legacy_Nick', guildA);
+  assert.equal(scoped.guild_id, guildA);
+  assert.equal(findPlayerRegistrationByNick('Legacy_Nick', guildA).discord_id, scoped.discord_id);
+  assert.equal(findPlayerRegistrationByNick('Legacy_Nick', guildB), null);
+  assert.equal(getUnresolvedLegacyPlayerRegistrationCount(), countBefore);
+  assert.equal(getPlayerRegistration(legacyId).minecraft_nick, 'Legacy_Nick');
+});
+
+test('registros com guild_id só reservam nick dentro do mesmo servidor', () => {
+  const guildA = '200000000000000081';
+  const guildB = '200000000000000082';
+  savePlayerRegistration('100000000000000081', 'Multi_Server', guildA);
+  assert.equal(findPlayerRegistrationByNick('multi_server', guildB), null);
+  assert.doesNotThrow(() => savePlayerRegistration('100000000000000082', 'Multi_Server', guildB));
+  assert.throws(() => savePlayerRegistration('100000000000000083', 'multi_server', guildA), /já está vinculado/i);
 });
