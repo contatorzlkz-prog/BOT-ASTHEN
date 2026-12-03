@@ -22,7 +22,7 @@ if errorlevel 1 (
   goto finish
 )
 
-for /f "delims=" %%S in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$task = Get-ScheduledTask -TaskName 'ASTHEN BOT' -ErrorAction SilentlyContinue; if ($null -eq $task) { 'NOT_FOUND' } elseif ($task.Settings.Enabled) { 'ENABLED' } else { 'DISABLED' }" 2^>nul') do set "TASK_STATE=%%S"
+for /f "usebackq delims=" %%S in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$task = Get-ScheduledTask -TaskName 'ASTHEN BOT' -ErrorAction SilentlyContinue; if ($null -eq $task) { 'NOT_FOUND' } elseif ($task.Settings.Enabled) { 'ENABLED' } else { 'DISABLED' }" 2^>nul`) do set "TASK_STATE=%%S"
 
 if "%TASK_STATE%"=="UNKNOWN" (
   echo Nao foi possivel identificar com seguranca o estado da tarefa ASTHEN BOT.
