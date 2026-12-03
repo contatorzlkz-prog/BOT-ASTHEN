@@ -58,12 +58,12 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement } from './order-channels.js';
+import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard } from './order-channels.js';
 import { RegistrationConfirmationRegistry } from './registration-pending.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
 const closingTickets = new Set();
-const orderDecisionsInFlight = new Set();
+const orderDecisionGuard = createOrderDecisionGuard();
 const deliveryAttemptsInFlight = new Set();
 const stockReleaseAttemptsInFlight = new Set();
 const pendingRegistrations = new RegistrationConfirmationRegistry({ ttlMs: 5 * 60 * 1000 });
@@ -842,11 +842,11 @@ async function decideOrder(interaction, decision) {
   if (ticket.orderStatus !== 'pending') {
     return replyPrivate(interaction, 'Este pedido já foi analisado. Use o botão Fechar quando terminar o atendimento.');
   }
-  if (orderDecisionsInFlight.has(interaction.channelId)) {
-    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro membro da equipe.');
+  const releaseDecisionLock = orderDecisionGuard.acquire(interaction.channelId);
+  if (!releaseDecisionLock) {
+    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro administrador.');
   }
 
-  orderDecisionsInFlight.add(interaction.channelId);
   try {
     const logsChannel = await getRequiredOrderLogChannel(
       interaction.guild, config.logsChannelId, fetchTextChannel, console
@@ -897,6 +897,31 @@ async function decideOrder(interaction, decision) {
       }
     }
 
+    const logWritten = await publishRequiredOrderLog(logsChannel, {
+      embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
+      allowedMentions: { users: [], roles: [] }
+    }, console);
+    if (!logWritten) {
+      if (reservation) {
+        try {
+          const released = await releaseWeeklyKitStock({
+            guildId: ticket.guildId || interaction.guildId,
+            requestId: reservationId
+          });
+          if (!released.ok) {
+            console.error('[Asthen Stock] A gravação em #logs falhou e o Supabase não confirmou a liberação da reserva:', released.reason);
+          }
+        } catch (releaseError) {
+          console.error('[Asthen Stock] A gravação em #logs falhou e houve erro ao liberar a reserva:', releaseError);
+        }
+      }
+      await interaction.followUp({
+        content: 'Não consegui registrar a decisão em #logs. O pedido continua pendente e não será aprovado ou recusado. Corrija o canal e tente novamente.',
+        flags: MessageFlags.Ephemeral
+      });
+      return;
+    }
+
     const reviewedAt = new Date().toISOString();
     updateTicket(interaction.channelId, {
       orderStatus: decision,
@@ -922,15 +947,6 @@ async function decideOrder(interaction, decision) {
 
     if (reservation) {
       await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
-    }
-
-    try {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
-    } catch (error) {
-      console.error('[Asthen] Não foi possível registrar a decisão no canal de logs:', error);
     }
 
     if (decision === 'approved') {
@@ -979,7 +995,7 @@ async function decideOrder(interaction, decision) {
         .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
     }
   } finally {
-    orderDecisionsInFlight.delete(interaction.channelId);
+    releaseDecisionLock();
   }
 }
 
