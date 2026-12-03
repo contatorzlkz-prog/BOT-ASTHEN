@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const functionBlock = (source, start, end) => {
+  const from = source.indexOf(start);
+  const to = source.indexOf(end, from);
+  assert.notEqual(from, -1, 'função ausente: ' + start);
+  assert.notEqual(to, -1, 'fim da função ausente: ' + end);
+  return source.slice(from, to);
+};
+
+test('loja reconhece a interação antes de consultar estoque remoto', () => {
+  const source = read('src/interactions.js');
+  const open = functionBlock(source, 'async function openCatalog(interaction)', 'async function continuePurchase');
+  assert.ok(open.indexOf('deferReply') >= 0);
+  assert.ok(open.indexOf('deferReply') < open.indexOf('withCurrentStock'));
+  assert.ok(open.includes('interaction.editReply'));
+
+  const select = functionBlock(source, 'async function beginPurchaseWithKit(', 'async function handleCatalogPage');
+  assert.ok(select.indexOf('deferReply') >= 0);
+  assert.ok(select.indexOf('deferUpdate') >= 0);
+  assert.ok(select.indexOf('deferReply') < select.indexOf('getWeeklyKitStock'));
+  assert.ok(select.indexOf('deferUpdate') < select.indexOf('getWeeklyKitStock'));
+  assert.ok(select.includes('interaction.editReply'));
+});
+
+test('paginação do catálogo reconhece o clique antes de consultar o Supabase', () => {
+  const source = read('src/interactions.js');
+  const page = functionBlock(source, 'async function handleCatalogPage(', 'async function handleCatalogSelection');
+  assert.ok(page.indexOf('deferUpdate') >= 0);
+  assert.ok(page.indexOf('deferUpdate') < page.indexOf('withCurrentStock'));
+  assert.ok(page.includes('interaction.editReply'));
+});
+
+test('bot registra interações, etapas de inicialização e gravações lentas', () => {
+  const index = read('src/index.js');
+  const store = read('src/store.js');
+  assert.match(index, /Asthen Performance.*Interação/);
+  assert.match(index, /elapsedMs >= 1200/);
+  assert.match(index, /measureSlowTask/);
+  assert.match(store, /Asthen Performance.*Gravação de state\.json/);
+  assert.match(store, /elapsedMs >= 50/);
+});
