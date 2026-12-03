@@ -1,4 +1,4 @@
-# Guia operacional do ASTHEN BOT 2.25.9
+# Guia operacional do ASTHEN BOT 2.25.10
 
 Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md); a publicação da API por HTTPS está em [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
 

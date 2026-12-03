@@ -1,4 +1,4 @@
-# Registro Minecraft — ASTHEN BOT 2.25.9
+# Registro Minecraft — ASTHEN BOT 2.25.10
 
 Este documento descreve o fluxo implementado no bot. O registro é iniciado pelo painel; não existe comando slash de configuração ou redefinição em massa.
 

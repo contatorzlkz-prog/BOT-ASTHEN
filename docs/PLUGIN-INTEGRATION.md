@@ -1,6 +1,6 @@
-# Integração — BOT-ASTHEN 2.25.9 + DiscordKitBridge 1.6.0
+# Integração — BOT-ASTHEN 2.25.10 + DiscordKitBridge 1.6.0
 
-Este é o procedimento atual conferido com o código do BOT-ASTHEN 2.25.9 e com o código/configuração do DiscordKitBridge 1.6.0. Os procedimentos de versões antigas ficam separados no fim do documento.
+Este é o procedimento atual conferido com o código do BOT-ASTHEN 2.25.10 e com o código/configuração do DiscordKitBridge 1.6.0. Os procedimentos de versões antigas ficam separados no fim do documento.
 
 ## 1. Arquitetura atual
 
@@ -129,7 +129,7 @@ A reserva semanal ocorre quando um administrador aprova a compra no Discord, nã
 
 ## 8. Procedimentos legados — não usar em instalações atuais
 
-Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.9 + DiscordKitBridge 1.6.0.
+Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.10 + DiscordKitBridge 1.6.0.
 
 ### Plugin 1.2.0: polling tradicional
 
@@ -143,11 +143,11 @@ As instruções antigas de copiar `asthen-bridge.js` para o plugin ou para uma i
 
 ### Comandos de versões antigas do bot
 
-Referências a `/kit listar`, `/kit editar`, `/configurar` e `/outros` descrevem versões anteriores e não são comandos do BOT-ASTHEN 2.25.9. Use [GUIA.md](GUIA.md) para os comandos atuais.
+Referências a `/kit listar`, `/kit editar`, `/configurar` e `/outros` descrevem versões anteriores e não são comandos do BOT-ASTHEN 2.25.10. Use [GUIA.md](GUIA.md) para os comandos atuais.
 
 ## 9. Checklist da instalação atual
 
-- [ ] O BOT-ASTHEN está na versão 2.25.9 e usa Node.js 22+.
+- [ ] O BOT-ASTHEN está na versão 2.25.10 e usa Node.js 22+.
 - [ ] O DiscordKitBridge instalado é 1.6.0, com Paper/Java compatíveis.
 - [ ] O bot e o plugin usam o mesmo `DKB_SECRET`.
 - [ ] A URL HTTPS aponta para a API do bot na porta 8787.
