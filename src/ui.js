@@ -464,7 +464,7 @@ export function makeDeliveryEmbed(result) {
   const pending = status === 'KIT_PENDING';
   const offlinePending = pending && result.pendingReason === 'offline';
   return new EmbedBuilder()
-    .setColor(delivered ? 0x3BA55D : pending ? 0xD4A72C : 0xD45B5B)
+    .setColor(brandColor())
     .setTitle(
       delivered ? 'Kit entregue no Minecraft'
         : offlinePending ? 'Kit reservado até o jogador entrar'
@@ -574,7 +574,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
   const released = decision === 'refunded';
   const alreadyOwned = decision === 'already_owned';
   return new EmbedBuilder()
-    .setColor(closed ? 0xD49B42 : approved ? 0x3BA55D : released || alreadyOwned ? 0xD45B5B : 0xD45B5B)
+    .setColor(brandColor())
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
         : alreadyOwned ? 'Mochila já possuída · compra cancelada'

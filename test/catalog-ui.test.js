@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCatalogMenu, makeCatalogPaginationRow, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeKitPreviewEmbed, makePurchaseReviewEmbed, makeShopPanel, makeSupportTicketEmbed } from '../src/ui.js';
+import { makeBuyerAnnouncement, makeCatalogMenu, makeCatalogPaginationRow, makeDeliveryEmbed, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeKitPreviewEmbed, makeOrderEmbed, makeOrderLogEmbed, makePurchaseReviewEmbed, makeRegistrationPanel, makeShopPanel, makeSupportPanel, makeSupportTicketEmbed } from '../src/ui.js';
 import { CONFIG } from '../src/config.js';
 
 function makeKits(count) {
@@ -173,4 +173,39 @@ test('mochila permanente mostra Permanente no lugar de unidades semanais em toda
     minecraftNick: 'Player_MC'
   }).toJSON().fields;
   assert.ok(reviewFields.some(field => field.name === 'Unidades' && field.value === 'Permanente'));
+});
+
+
+test('todos os embeds usam o roxo oficial do cargo Asthinho', () => {
+  const expected = 0x753389;
+  const kit = {
+    id: 'kit-purple', name: 'Kit_Purple', displayName: 'Kit Purple',
+    description: 'Descrição', price: 'R$ 10,00', priceCents: 1000,
+    enabled: true, pluginEnabled: true, pluginForSale: true, forSale: true,
+    weeklyRemaining: 5, weeklyLimit: 10
+  };
+  const draft = { kit, minecraftNick: 'Player_MC' };
+  const ticket = {
+    userId: '123456789012345678', kitName: 'Kit Purple',
+    kitDisplayName: 'Kit Purple', kitPrice: 'R$ 10,00',
+    minecraftNick: 'Player_MC', channelId: '234567890123456789'
+  };
+  const user = { id: ticket.userId, username: 'Player' };
+  const embeds = [
+    makeRegistrationPanel().embeds[0], makeSupportPanel().embeds[0],
+    makeShopPanel().embeds[0], makeKitPreviewEmbed(kit),
+    makeSupportTicketEmbed('outros', user), makePurchaseReviewEmbed(draft),
+    makeOrderEmbed({ userId: user.id, kit, minecraftNick: draft.minecraftNick, platform: 'bedrock' }),
+    makeBuyerAnnouncement(ticket),
+    makeDeliveryEmbed({ status: 'KIT_DELIVERED', message: 'Entregue', player: 'Player_MC', kit: 'Kit Purple' }),
+    makeDeliveryEmbed({ status: 'KIT_PENDING', message: 'Pendente', player: 'Player_MC', kit: 'Kit Purple' }),
+    makeDeliveryEmbed({ status: 'FAILED', message: 'Falhou', player: 'Player_MC', kit: 'Kit Purple' }),
+    makeOrderLogEmbed({ ticket, decision: 'approved', staffUser: 'Administrador' }),
+    makeOrderLogEmbed({ ticket, decision: 'refunded', staffUser: 'Administrador' }),
+    makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: 'Administrador' }),
+    makeOrderLogEmbed({ ticket, decision: 'rejected', staffUser: 'Administrador' })
+  ];
+  for (const embed of embeds) assert.equal(embed.toJSON().color, expected);
+  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#753389');
+  assert.equal(CONFIG.brand.color, '#753389');
 });

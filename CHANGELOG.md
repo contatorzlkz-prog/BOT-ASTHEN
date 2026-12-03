@@ -1,7 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.9.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.10.
 
 
 # Changelog
+
+## 2.25.10 — 02/12/2026 · Identidade visual do Asthinho
+
+- Padroniza a cor de todos os embeds do bot com o roxo do cargo Asthinho (`#753389`).
+- Unifica painéis, atendimento, catálogo, compras, entregas e logs administrativos.
+- Mantém estados e textos dos embeds; altera somente a cor visual.
+- Adiciona teste de regressão para impedir cores fora da identidade visual.
 
 ## 2.25.9 — 02/12/2026 · Segurança e confiabilidade
 
