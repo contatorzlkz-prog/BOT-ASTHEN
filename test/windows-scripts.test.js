@@ -44,3 +44,10 @@ test('documentação do túnel usa o health check e não o teste antigo por HTTP
   assert.match(docs, /HTTP 200/);
   assert.doesNotMatch(docs, /HTTP 401 na raiz/);
 });
+
+test('workflow exclui arquivos .env com sufixos, além de dados e backups', () => {
+  const workflow = read('.github/workflows/release-zip.yml');
+  assert.ok(workflow.includes("--exclude='.env*'"));
+  assert.ok(workflow.includes("--exclude='*/.env*'"));
+  assert.match(workflow, /\\\.env\[\^\/\]\*\$/);
+});
