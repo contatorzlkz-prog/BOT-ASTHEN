@@ -17,6 +17,11 @@ on:
       - assets/**
       - INSTALAR.bat
       - INICIAR.bat
+      - RESTAURAR.bat
+      - INICIAR-TUNEL.bat
+      - INSTALAR-AUTOSTART.bat
+      - REMOVER-AUTOSTART.bat
+      - windows/**
       - supabase/**
       - .github/workflows/release-zip.yml
 
@@ -31,7 +36,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-fund
+      - run: npm audit --audit-level=high
       - run: npm run check
       - run: npm run check:commands
       - run: timeout 120s npm test
@@ -50,8 +56,21 @@ jobs:
           DIRECTORY="ASTHEN-BOT-v${VERSION}"
           ARCHIVE="ASTHEN-BOT-v${VERSION}.zip"
           mkdir -p "$DIRECTORY"
-          git archive "${GITHUB_SHA}" | tar -x -C "$DIRECTORY"
+          git archive "${GITHUB_SHA}" | tar \
+            --exclude='.env' --exclude='*/.env' --exclude='.env.local' --exclude='*/.env.local' \
+            --exclude='data' --exclude='data/*' --exclude='*/data/*' \
+            --exclude='backups' --exclude='backups/*' --exclude='*/backups/*' \
+            --exclude='*.bak' --exclude='*.tmp' \
+            -x -C "$DIRECTORY"
+          if find "$DIRECTORY" -type f | grep -E '(^|/)(\.env|\.env\.local)$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
+            echo "Pacote contem dados locais, arquivos .env ou backups."
+            exit 1
+          fi
           zip -qr "$ARCHIVE" "$DIRECTORY"
+          if unzip -Z1 "$ARCHIVE" | grep -E '(^|/)(\.env|\.env\.local)$|(^|/)data/|(^|/)backups/|\.bak$|\.tmp$' >/dev/null; then
+            echo "O ZIP contem arquivos privados."
+            exit 1
+          fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "archive=${ARCHIVE}" >> "$GITHUB_OUTPUT"
 
