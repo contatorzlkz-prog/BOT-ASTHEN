@@ -58,7 +58,7 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard } from './order-channels.js';
+import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
 import { RegistrationConfirmationRegistry } from './registration-pending.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
@@ -861,7 +861,9 @@ async function decideOrder(interaction, decision) {
 
     await interaction.deferUpdate();
     let reservation = null;
-    const reservationId = 'ticket-' + ticket.channelId;
+    // Cada tentativa usa um ID próprio. Se #logs falhar e a reserva for liberada,
+    // a próxima tentativa não reutiliza uma reserva já marcada como liberada no Supabase.
+    const reservationId = createStockReservationId(ticket.channelId);
 
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
