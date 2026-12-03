@@ -206,6 +206,6 @@ test('todos os embeds usam a cor escura do banner do perfil Asthinho', () => {
     makeOrderLogEmbed({ ticket, decision: 'rejected', staffUser: 'Administrador' })
   ];
   for (const embed of embeds) assert.equal(embed.toJSON().color, expected);
-  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#10090C');
+  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#10090c');
   assert.equal(CONFIG.brand.color, '#10090C');
 });
