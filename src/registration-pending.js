@@ -21,7 +21,8 @@ export class RegistrationConfirmationRegistry {
   cleanupExpired() {
     const now = this.now();
     for (const [token, pending] of this.byToken) {
-      if (pending.expiresAt <= now) this.delete(token);
+      // Depois da confirmação, o TTL deixa de invalidar o processamento em curso.
+      if (pending.expiresAt <= now && !pending.processing) this.delete(token);
     }
   }
 
@@ -41,14 +42,15 @@ export class RegistrationConfirmationRegistry {
     if (oldPending?.processing) {
       throw new Error('Seu registro já está sendo processado. Aguarde a conclusão antes de iniciar outro.');
     }
-    if (oldToken) this.delete(oldToken);
 
     const claimKey = nickKey(guild, nick);
     const claimToken = this.byNick.get(claimKey);
     const claim = claimToken ? this.byToken.get(claimToken) : null;
     if (claim && claim.userId !== user) {
+      // Só invalida a confirmação anterior depois de validar a nova reivindicação.
       throw new Error('Este nick Minecraft já está sendo confirmado por outra conta neste servidor.');
     }
+    if (oldToken) this.delete(oldToken);
 
     const pending = {
       token: id,
