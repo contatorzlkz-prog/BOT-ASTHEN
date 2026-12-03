@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 export async function getRequiredOrderLogChannel(guild, channelId, fetchTextChannel, logger = console) {
   try {
     return await fetchTextChannel(guild, channelId);
@@ -65,4 +67,11 @@ export function createOrderDecisionGuard() {
       return active.has(String(key || ''));
     }
   };
+}
+
+export function createStockReservationId(ticketChannelId, attemptId = randomUUID()) {
+  const ticketId = String(ticketChannelId || '').trim();
+  const attempt = String(attemptId || '').trim();
+  if (!ticketId || !attempt) throw new TypeError('Ticket e identificador da tentativa são obrigatórios.');
+  return 'ticket-' + ticketId + '-' + attempt;
 }
