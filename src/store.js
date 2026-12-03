@@ -297,9 +297,18 @@ export function findPlayerRegistrationByNick(minecraftNick, guildId = null) {
   const guild = guildId ? String(guildId) : null;
   const record = Object.values(state.players).find(item => {
     if (String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
-    return !guild || !item?.guild_id || String(item.guild_id) === guild;
+    const recordGuild = String(item?.guild_id || '').trim();
+    // Registros sem guild_id são legados não resolvidos: preservados, mas não
+    // podem bloquear um nick num servidor cuja origem não é conhecida.
+    return guild ? recordGuild === guild : !recordGuild;
   });
   return record ? { ...record } : null;
+}
+
+export function getUnresolvedLegacyPlayerRegistrationCount() {
+  return Object.values(state.players).filter(item =>
+    !String(item?.guild_id || '').trim()
+  ).length;
 }
 
 export function savePlayerRegistration(discordId, minecraftNick, guildId = null) {
@@ -313,11 +322,12 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   const guild = guildId ? String(guildId) : null;
   const key = guild ? guild + ':' + id : id;
   const normalized = nick.toLocaleLowerCase('en-US');
-  const conflict = Object.values(state.players).find(item =>
-    item?.discord_id !== id
-    && (!guild || !item?.guild_id || String(item.guild_id) === guild)
-    && String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
-  );
+  const conflict = Object.values(state.players).find(item => {
+    if (item?.discord_id === id
+        || String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
+    const recordGuild = String(item?.guild_id || '').trim();
+    return guild ? recordGuild === guild : !recordGuild;
+  });
   if (conflict) throw new Error('Este nick Minecraft já está vinculado a outra conta Discord neste servidor.');
   const previous = getPlayerRegistration(id, guild);
   const now = new Date().toISOString();
