@@ -70,3 +70,31 @@ test('token não pode ser confirmado por outro usuário ou servidor', () => {
   assert.equal(registry.begin('token-a', '200000000000000099', base.userId).status, 'forbidden');
   assert.equal(registry.begin('token-a', base.guildId, base.userId).status, 'started');
 });
+
+test('confirmação ativa não é removida pelo TTL enquanto está em processamento', () => {
+  let now = 1000;
+  const registry = new RegistrationConfirmationRegistry({ ttlMs: 100, now: () => now });
+  registry.create({ ...base, token: 'token-a' });
+  assert.equal(registry.begin('token-a', base.guildId, base.userId).status, 'started');
+  now = 5000;
+  assert.equal(registry.get('token-a').processing, true);
+  assert.equal(registry.size, 1);
+});
+
+test('tentativa inválida de trocar para nick ocupado preserva a confirmação anterior', () => {
+  const registry = new RegistrationConfirmationRegistry();
+  registry.create({ ...base, token: 'token-a' });
+  registry.create({
+    ...base,
+    token: 'token-b',
+    userId: '100000000000000002',
+    minecraftNick: 'Taken_Nick'
+  });
+  assert.throws(() => registry.create({
+    ...base,
+    token: 'token-c',
+    minecraftNick: 'Taken_Nick'
+  }), /outra conta/);
+  assert.equal(registry.get('token-a').minecraftNick, 'Player_One');
+  assert.equal(registry.get('token-a').userId, base.userId);
+});
