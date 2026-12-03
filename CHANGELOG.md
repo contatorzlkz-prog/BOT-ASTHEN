@@ -1,7 +1,16 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.8.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.9.
 
 
 # Changelog
+
+## 2.25.9 — 02/12/2026 · Segurança e confiabilidade
+
+- Restringe operações administrativas à permissão nativa `Administrator`; elimina autorização por cargo Staff.
+- Isola cadastros por servidor e protege confirmações de registro concorrentes.
+- Mantém `#logs` obrigatório; torna anúncios em `#compradores` opcionais sem bloquear aprovações válidas.
+- Adiciona verificação HTTP de saúde e reforça os scripts de túnel e restauração do Windows.
+- Reforça a CI e o pacote ZIP com auditoria de dependências e exclusão de arquivos privados.
+- Atualiza a documentação e amplia os testes automatizados de regressão.
 
 ## 2.25.8 — 02/12/2026 · Apelido Minecraft e mochila permanente na loja
 
