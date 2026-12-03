@@ -3,7 +3,7 @@
 
 # Changelog
 
-## 2.25.11 — 03/12/2026 · Tema roxo e resposta mais rápida
+## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
 
 - Restaura o roxo da identidade visual em todos os embeds (`#753389`).
 - Reconhece cliques de loja e catálogo antes das consultas remotas de estoque ao Supabase, evitando expiração da interação do Discord.
