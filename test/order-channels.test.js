@@ -5,7 +5,8 @@ import {
   getOptionalBuyerAnnouncementChannel,
   publishBuyerAnnouncement,
   publishRequiredOrderLog,
-  createOrderDecisionGuard
+  createOrderDecisionGuard,
+  createStockReservationId
 } from '../src/order-channels.js';
 
 const makeLogger = () => ({
@@ -90,4 +91,12 @@ test('lock impede aprovações simultâneas do mesmo ticket e libera após concl
   release();
   assert.equal(guard.has('ticket-123'), false);
   assert.equal(typeof guard.acquire('ticket-123'), 'function');
+});
+
+test('nova tentativa de aprovação usa um request_id de estoque distinto após uma liberação anterior', () => {
+  const first = createStockReservationId('ticket-channel');
+  const second = createStockReservationId('ticket-channel');
+  assert.notEqual(first, second);
+  assert.match(first, /^ticket-ticket-channel-[0-9a-f-]{36}$/);
+  assert.match(second, /^ticket-ticket-channel-[0-9a-f-]{36}$/);
 });
