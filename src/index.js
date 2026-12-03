@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
-import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
+import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
 import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -551,6 +551,11 @@ async function main() {
 
   loadStore();
   await initializeStoreSync();
+  const unresolvedLegacyRegistrations = getUnresolvedLegacyPlayerRegistrationCount();
+  if (unresolvedLegacyRegistrations > 0) {
+    console.warn('[Asthen Registro] ' + unresolvedLegacyRegistrations +
+      ' registro(s) antigo(s) sem guild_id foram preservados e não serão usados para bloquear nicks em outros servidores. A origem não foi inferida automaticamente.');
+  }
   const bridgeSecret = ensureBridgeSecret();
   if (bridgeSecret.generated) {
     console.log('[Asthen Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
