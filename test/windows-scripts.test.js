@@ -35,3 +35,12 @@ test('workflow de release monitora scripts de Windows e audita dependências', (
   assert.match(workflow, /npm audit --audit-level=high/);
   assert.match(workflow, /Pacote contem dados locais/);
 });
+
+
+test('documentação do túnel usa o health check e não o teste antigo por HTTP 401 na raiz', () => {
+  const docs = read('docs/TUNNEL-SETUP.md');
+  assert.match(docs, /127\.0\.0\.1:8787\/health/);
+  assert.match(docs, /\/health no navegador/);
+  assert.match(docs, /HTTP 200/);
+  assert.doesNotMatch(docs, /HTTP 401 na raiz/);
+});
