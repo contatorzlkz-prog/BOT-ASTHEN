@@ -32,11 +32,11 @@ Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padr
 | `#atendimento` | Painel de abertura de suporte. |
 | `#kits` | Painel de entrada da loja Bedrock. |
 | `#logs` | Logs, transcrições e decisões administrativas. |
-| `#compradores` | Anúncios de compras confirmadas. |
+| `#compradores` | Opcional: anúncios públicos de compras confirmadas. |
 | `#comandos-adm` | Canal obrigatório para usar `/videos publicar`. |
 | `#vídeos-novos` | Destino das publicações de vídeo. |
 
-Os cinco primeiros são os canais operacionais da loja/registro. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
+#registro, #atendimento, #kits e #logs são os canais operacionais. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
 
 Crie também o cargo **Membro**. Configure manualmente as permissões globais:
 - Em `#registro`, permita a visualização para `@everyone` e negue **Ver canal** para `Membro`.
@@ -88,7 +88,7 @@ O cliente abre um ticket de suporte em `#atendimento` ou inicia uma compra a par
 
 Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
 
-Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin.
+Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação exige #logs, reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin. #compradores é opcional: se não existir ou falhar, o bot registra o aviso e conclui a aprovação sem publicar anúncio.
 
 A chave Pix e a imagem QR são dados fixos nesta distribuição. Antes de usar o projeto em outra loja, confira os dois no código e substitua ambos de modo consistente.
 
