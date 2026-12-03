@@ -295,13 +295,14 @@ export function findPlayerRegistrationByNick(minecraftNick, guildId = null) {
   const normalized = String(minecraftNick || '').trim().toLocaleLowerCase('en-US');
   if (!normalized) return null;
   const guild = guildId ? String(guildId) : null;
-  const record = Object.values(state.players).find(item => {
-    if (String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
-    const recordGuild = String(item?.guild_id || '').trim();
-    // Registros sem guild_id são legados não resolvidos: preservados, mas não
-    // podem bloquear um nick num servidor cuja origem não é conhecida.
-    return guild ? recordGuild === guild : !recordGuild;
-  });
+  const matches = Object.values(state.players).filter(item =>
+    String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
+  );
+  // Consulta sem guild_id preserva compatibilidade somente quando o nick é
+  // inequívoco. Se existir em mais de um servidor, não escolhe um registro.
+  const record = guild
+    ? matches.find(item => String(item?.guild_id || '').trim() === guild)
+    : matches.length === 1 ? matches[0] : null;
   return record ? { ...record } : null;
 }
 
