@@ -1,18 +1,18 @@
 export const CONFIG = {
   brand: {
-    color: '#10090C'
+    color: '#753389'
   },
   support: {
     colors: {
-      compras: '#10090C',
-      servidor: '#10090C',
-      bugs: '#10090C',
-      denuncias: '#10090C',
-      outros: '#10090C',
-      bug: '#10090C',
-      hack: '#10090C',
-      duvida: '#10090C',
-      geral: '#10090C'
+      compras: '#753389',
+      servidor: '#753389',
+      bugs: '#753389',
+      denuncias: '#753389',
+      outros: '#753389',
+      bug: '#753389',
+      hack: '#753389',
+      duvida: '#753389',
+      geral: '#753389'
     },
     descriptions: {
       compras: 'Use este atendimento para dúvidas sobre compras, kits e pagamentos. Informe o produto ou pedido que deseja consultar. Não envie comprovantes em canais públicos.',
@@ -38,7 +38,7 @@ export const CONFIG = {
   }
 };
 
-export function hexToInt(hex, fallback = 0x10090C) {
+export function hexToInt(hex, fallback = 0x753389) {
   const clean = String(hex ?? '').trim().replace(/^#/, '');
   return /^[0-9a-fA-F]{6}$/.test(clean) ? Number.parseInt(clean, 16) : fallback;
 }
