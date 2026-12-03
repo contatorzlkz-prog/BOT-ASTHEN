@@ -116,7 +116,7 @@ O parâmetro --bg grava a configuração do Funnel em segundo plano. Fechar a ja
 
 No arquivo plugins/DiscordKitBridge/config.yml, use a URL real copiada do comando.
 
-### Configuração atual — BOT-ASTHEN 2.25.10 + DiscordKitBridge 1.6.0
+### Configuração atual — BOT-ASTHEN 2.25.11 + DiscordKitBridge 1.6.0
 
 No arquivo `plugins/DiscordKitBridge/config.yml`, use a URL HTTPS base copiada do túnel. A configuração recomendada do plugin atual é:
 
