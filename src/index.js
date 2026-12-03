@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
-import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
+import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
 import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -11,6 +11,7 @@ import { discoverStandardChannels, messageHasPanel } from './channel-discovery.j
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
+import { migrateLegacyTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
 
@@ -169,15 +170,6 @@ async function discoverGuildChannels(guild) {
 
   if (Object.keys(changes).length) {
     updateGuildConfig(guild.id, changes);
-    const names = Object.entries(found)
-      .filter(([key, id]) => changes[key] === id)
-      .map(([key]) => ({
-        supportPanelChannelId: 'atendimento',
-        shopPanelChannelId: 'kits',
-        logsChannelId: 'logs',
-        buyersChannelId: 'compradores',
-        registrationChannelId: 'registro'
-      }[key]));
   }
 
 
@@ -230,7 +222,7 @@ async function findTicketChannel(client, ticket) {
   }
 }
 
-async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
+async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
   const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
   if (current.backpackAlreadyOwnedAdminNotificationSent === true) return;
   const guild = client.guilds.cache.get(current.guildId)
@@ -274,8 +266,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
   ].join(' ');
 
   await logsChannel.send({
-    content: (config.staffRoleId ? '<@&' + config.staffRoleId + '> ' : '') +
-      'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
+    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
         ...current,
@@ -286,7 +277,7 @@ async function notifyBackpackAlreadyOwnedStaff(client, ticket, requestId) {
       decision: 'already_owned',
       staffUser: 'DiscordKitBridge'
     })],
-    allowedMentions: { users: [], roles: config.staffRoleId ? [config.staffRoleId] : [] }
+    allowedMentions: { users: [], roles: [] }
   });
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
@@ -336,7 +327,7 @@ async function handleBridgeResult(client, event) {
 
   if (alreadyOwnedBackpack) {
     try {
-      await notifyBackpackAlreadyOwnedStaff(client, {
+      await notifyBackpackAlreadyOwnedAdmin(client, {
         ...ticket,
         orderStatus: 'cancelled',
         purchaseCancellationReason: 'ALREADY_OWNED',
@@ -458,7 +449,7 @@ async function retryPendingTicketNotifications(client) {
   for (const ticket of listTickets()) {
     try {
       if (ticket.backpackAlreadyOwnedAdminNotificationPending === true) {
-        await notifyBackpackAlreadyOwnedStaff(client, ticket, ticket.deliveryRequestId);
+        await notifyBackpackAlreadyOwnedAdmin(client, ticket, ticket.deliveryRequestId);
       }
       if (ticket.deliveryResultNotificationPending === true) {
         await retryPendingDeliveryNotification(client, ticket.channelId);
@@ -560,6 +551,11 @@ async function main() {
 
   loadStore();
   await initializeStoreSync();
+  const unresolvedLegacyRegistrations = getUnresolvedLegacyPlayerRegistrationCount();
+  if (unresolvedLegacyRegistrations > 0) {
+    console.warn('[Asthen Registro] ' + unresolvedLegacyRegistrations +
+      ' registro(s) antigo(s) sem guild_id foram preservados e não serão usados para bloquear nicks em outros servidores. A origem não foi inferida automaticamente.');
+  }
   const bridgeSecret = ensureBridgeSecret();
   if (bridgeSecret.generated) {
     console.log('[Asthen Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
@@ -586,6 +582,17 @@ async function main() {
       readyClient.guilds.cache.size + ' servidor(es).');
     await refreshConfiguredPanels(readyClient);
     for (const guild of readyClient.guilds.cache.values()) {
+      try {
+        const migration = await migrateLegacyTicketPermissions(guild);
+        if (migration.removed) {
+          console.info('[Asthen Permissões] Removida autorização legada em ' + migration.removed + ' ticket(s) de ' + guild.name + '.');
+        }
+        if (migration.errors.length) {
+          console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
+        }
+      } catch (error) {
+        console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
+      }
       try {
         await reconcileGuildMembers(guild);
       } catch (error) {

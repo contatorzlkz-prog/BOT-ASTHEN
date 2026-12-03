@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, clearPlayerRegistrationsForGuild } from '../src/store.js';
+import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount } from '../src/store.js';
 import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
@@ -53,38 +53,27 @@ test('alterar nick preserva created_at e atualiza o dado canônico', () => {
   assert.ok(Date.parse(updated.updated_at) >= Date.parse(first.updated_at));
 });
 
-test('reset limpa os cadastros do servidor e entradas antigas sem guild_id, preservando outros servidores', () => {
-  const guildA = '200000000000000011';
-  const guildB = '200000000000000012';
-  const playerA = '100000000000000011';
-  const playerB = '100000000000000012';
-  const legacyPlayer = '100000000000000013';
-
-  savePlayerRegistration(playerA, 'Guild_A', guildA);
-  savePlayerRegistration(playerB, 'Guild_B', guildB);
-  savePlayerRegistration(legacyPlayer, 'Legacy_Player');
-
-  assert.equal(clearPlayerRegistrationsForGuild(guildA, [playerA, legacyPlayer]), 2);
-  assert.equal(getPlayerRegistration(playerA), null);
-  assert.equal(getPlayerRegistration(legacyPlayer), null);
-  assert.equal(getPlayerRegistration(playerB, guildB).minecraft_nick, 'Guild_B');
-  assert.equal(findPlayerRegistrationByNick('guild_a'), null);
-  assert.equal(findPlayerRegistrationByNick('guild_b', guildB).discord_id, playerB);
-});
-
-test('somente equipe e gerência autorizadas bypassam o registro; cargos de plataforma não', () => {
+test('somente gerência e Administrator bypassam o registro; Staff e cargos de plataforma não', () => {
   const guild = { id: '200000000000000099' };
-  const makeMember = roleName => ({
-    guild,
-    permissions: { has: () => false },
-    roles: {
-      cache: new Map(roleName ? [['role-id', { id: 'role-id', name: roleName }]] : [])
-    }
-  });
-  const config = { staffRoleId: null, registrationBypassRoleIds: [] };
+  const makeMember = roleName => {
+    const roleId = roleName === 'Staff'
+      ? 'legacy-staff-role'
+      : 'role-' + String(roleName || 'none').toLowerCase().replace(/[^a-z0-9]/g, '-');
+    return {
+      guild,
+      permissions: { has: () => false },
+      roles: {
+        cache: new Map(roleName ? [[roleId, { id: roleId, name: roleName }]] : [])
+      }
+    };
+  };
+  const config = {
+    staffRoleId: 'legacy-staff-role',
+    registrationBypassRoleIds: ['legacy-staff-role']
+  };
 
   assert.equal(memberCanBypassRegistration(makeMember('Ger. Host'), config), true);
-  assert.equal(memberCanBypassRegistration(makeMember('Staff'), config), true);
+  assert.equal(memberCanBypassRegistration(makeMember('Staff'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('PC'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('Mobile'), config), false);
   assert.equal(memberCanBypassRegistration(makeMember('Console'), config), false);
@@ -206,4 +195,33 @@ test('sincronização do apelido respeita a hierarquia de cargos do Discord', as
     setNickname: async () => {}
   };
   await assert.rejects(syncMinecraftNickname(member, 'Player_MC'), /acima dos cargos do jogador/);
+});
+
+
+test('registros sem guild_id são preservados e não bloqueiam o nick em servidores desconhecidos', () => {
+  const legacyId = '100000000000000071';
+  const guildA = '200000000000000071';
+  const guildB = '200000000000000072';
+  const legacy = savePlayerRegistration(legacyId, 'Legacy_Nick');
+  assert.equal(legacy.guild_id, undefined);
+  const countBefore = getUnresolvedLegacyPlayerRegistrationCount();
+  assert.ok(countBefore >= 1);
+  assert.equal(findPlayerRegistrationByNick('legacy_nick', guildA), null);
+  assert.equal(findPlayerRegistrationByNick('legacy_nick', guildB), null);
+
+  const scoped = savePlayerRegistration('100000000000000072', 'Legacy_Nick', guildA);
+  assert.equal(scoped.guild_id, guildA);
+  assert.equal(findPlayerRegistrationByNick('Legacy_Nick', guildA).discord_id, scoped.discord_id);
+  assert.equal(findPlayerRegistrationByNick('Legacy_Nick', guildB), null);
+  assert.equal(getUnresolvedLegacyPlayerRegistrationCount(), countBefore);
+  assert.equal(getPlayerRegistration(legacyId).minecraft_nick, 'Legacy_Nick');
+});
+
+test('registros com guild_id só reservam nick dentro do mesmo servidor', () => {
+  const guildA = '200000000000000081';
+  const guildB = '200000000000000082';
+  savePlayerRegistration('100000000000000081', 'Multi_Server', guildA);
+  assert.equal(findPlayerRegistrationByNick('multi_server', guildB), null);
+  assert.doesNotThrow(() => savePlayerRegistration('100000000000000082', 'Multi_Server', guildB));
+  assert.throws(() => savePlayerRegistration('100000000000000083', 'multi_server', guildA), /já está vinculado/i);
 });

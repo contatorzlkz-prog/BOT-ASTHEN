@@ -91,7 +91,7 @@ function defaultGuildConfig() {
     shopCategoryId: null,
     logsChannelId: null,
     buyersChannelId: null,
-    staffRoleId: null,
+    pendingTicketRoleCleanupId: null,
     registrationChannelId: null,
     registrationPanelMessageId: null,
     registrationPanelVersion: null,
@@ -105,6 +105,13 @@ function ensureGuildConfig(guildId) {
   if (!state.guilds[guildId]) state.guilds[guildId] = defaultGuildConfig();
   const config = state.guilds[guildId];
   const defaults = defaultGuildConfig();
+  let migratedLegacyPermissions = false;
+  const legacyStaffRoleId = String(config.staffRoleId || '').trim();
+  if (legacyStaffRoleId) {
+    config.pendingTicketRoleCleanupId ||= legacyStaffRoleId;
+    delete config.staffRoleId;
+    migratedLegacyPermissions = true;
+  }
 
   for (const [key, value] of Object.entries(defaults)) {
     if (!(key in config)) config[key] = value;
@@ -113,6 +120,17 @@ function ensureGuildConfig(guildId) {
   if (!Array.isArray(config.kits)) config.kits = [];
   if (!Array.isArray(config.registrationBypassRoleIds)) config.registrationBypassRoleIds = [];
   config.registrationBypassRoleIds = [...new Set(config.registrationBypassRoleIds.map(String).filter(Boolean))];
+  const legacyRoleIds = new Set([
+    legacyStaffRoleId,
+    String(config.pendingTicketRoleCleanupId || '').trim()
+  ].filter(Boolean));
+  if (legacyRoleIds.size) {
+    const filteredBypassIds = config.registrationBypassRoleIds.filter(id => !legacyRoleIds.has(id));
+    if (filteredBypassIds.length !== config.registrationBypassRoleIds.length) {
+      config.registrationBypassRoleIds = filteredBypassIds;
+      migratedLegacyPermissions = true;
+    }
+  }
   delete config.hiddenPluginKits;
   delete config.pluginSyncReceived;
 
@@ -146,6 +164,7 @@ function ensureGuildConfig(guildId) {
     enabled: kit.enabled !== false
   }));
 
+  if (migratedLegacyPermissions) saveStore({ syncRemote: false });
   return config;
 }
 
@@ -276,11 +295,21 @@ export function findPlayerRegistrationByNick(minecraftNick, guildId = null) {
   const normalized = String(minecraftNick || '').trim().toLocaleLowerCase('en-US');
   if (!normalized) return null;
   const guild = guildId ? String(guildId) : null;
-  const record = Object.values(state.players).find(item => {
-    if (String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
-    return !guild || !item?.guild_id || String(item.guild_id) === guild;
-  });
+  const matches = Object.values(state.players).filter(item =>
+    String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
+  );
+  // Consulta sem guild_id preserva compatibilidade somente quando o nick é
+  // inequívoco. Se existir em mais de um servidor, não escolhe um registro.
+  const record = guild
+    ? matches.find(item => String(item?.guild_id || '').trim() === guild)
+    : matches.length === 1 ? matches[0] : null;
   return record ? { ...record } : null;
+}
+
+export function getUnresolvedLegacyPlayerRegistrationCount() {
+  return Object.values(state.players).filter(item =>
+    !String(item?.guild_id || '').trim()
+  ).length;
 }
 
 export function savePlayerRegistration(discordId, minecraftNick, guildId = null) {
@@ -294,11 +323,12 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   const guild = guildId ? String(guildId) : null;
   const key = guild ? guild + ':' + id : id;
   const normalized = nick.toLocaleLowerCase('en-US');
-  const conflict = Object.values(state.players).find(item =>
-    item?.discord_id !== id
-    && (!guild || !item?.guild_id || String(item.guild_id) === guild)
-    && String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') === normalized
-  );
+  const conflict = Object.values(state.players).find(item => {
+    if (item?.discord_id === id
+        || String(item?.minecraft_nick || '').trim().toLocaleLowerCase('en-US') !== normalized) return false;
+    const recordGuild = String(item?.guild_id || '').trim();
+    return guild ? recordGuild === guild : !recordGuild;
+  });
   if (conflict) throw new Error('Este nick Minecraft já está vinculado a outra conta Discord neste servidor.');
   const previous = getPlayerRegistration(id, guild);
   const now = new Date().toISOString();
@@ -319,25 +349,6 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   return { ...record };
 }
 
-export function clearPlayerRegistrationsForGuild(guildId, memberIds = []) {
-  const targetGuildId = String(guildId || '').trim();
-  if (!/^\d{17,20}$/.test(targetGuildId)) {
-    throw new Error('ID do servidor inválido para limpar os registros Minecraft.');
-  }
-  const guildMemberIds = new Set([...memberIds].map(id => String(id)));
-
-  const idsToRemove = Object.entries(state.players)
-    .filter(([key, record]) => String(record?.guild_id || '') === targetGuildId
-      || (!record?.guild_id && guildMemberIds.has(String(record?.discord_id || key))))
-    .map(([key]) => key);
-  for (const key of idsToRemove) {
-    markDeleted('players', key);
-    delete state.players[key];
-  }
-  if (idsToRemove.length) saveStore();
-  return idsToRemove.length;
-}
-
 export function getGuildConfig(guildId) {
   return ensureGuildConfig(guildId);
 }
@@ -355,9 +366,33 @@ export function getShopKits(guildId) {
 
 export function updateGuildConfig(guildId, changes) {
   const config = ensureGuildConfig(guildId);
-  Object.assign(config, changes, { updatedAt: new Date().toISOString() });
+  const safeChanges = { ...(changes || {}) };
+  if (Object.prototype.hasOwnProperty.call(safeChanges, 'staffRoleId')) {
+    const legacyRoleId = String(safeChanges.staffRoleId || '').trim();
+    delete safeChanges.staffRoleId;
+    if (legacyRoleId) {
+      config.pendingTicketRoleCleanupId = legacyRoleId;
+      config.registrationBypassRoleIds = (config.registrationBypassRoleIds || [])
+        .map(String)
+        .filter(roleId => roleId !== legacyRoleId);
+    }
+  }
+  Object.assign(config, safeChanges, { updatedAt: new Date().toISOString() });
   saveStore();
   return config;
+}
+
+export function getPendingTicketRoleCleanupId(guildId) {
+  const roleId = String(ensureGuildConfig(guildId).pendingTicketRoleCleanupId || '').trim();
+  return roleId || null;
+}
+
+export function completeTicketRoleCleanup(guildId, roleId) {
+  const config = ensureGuildConfig(guildId);
+  if (String(config.pendingTicketRoleCleanupId || '') !== String(roleId || '')) return false;
+  config.pendingTicketRoleCleanupId = null;
+  saveStore();
+  return true;
 }
 
 /**

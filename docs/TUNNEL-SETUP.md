@@ -70,7 +70,7 @@ O token do Tailscale, o token de outro provedor de túnel e DKB_SECRET são cred
 
 1. Instale o Tailscale no PC que executa o BOT-ASTHEN: https://tailscale.com/download/windows
 2. Entre na sua conta Tailscale e conclua a configuração do tailnet.
-3. Confirme que o BOT-ASTHEN está ativo e que o console mostra a API em http://127.0.0.1:8787.
+3. Inicie o BOT-ASTHEN. A rota local http://127.0.0.1:8787/health deve responder HTTP 200 com {"status":"ok"}.
 4. Abra o PowerShell como Administrador.
 
 ### Padronizar o nome da máquina
@@ -116,7 +116,9 @@ O parâmetro --bg grava a configuração do Funnel em segundo plano. Fechar a ja
 
 No arquivo plugins/DiscordKitBridge/config.yml, use a URL real copiada do comando.
 
-Para o Plugin-ASTHEN 1.2.0 (polling tradicional):
+### Configuração atual — BOT-ASTHEN 2.25.9 + DiscordKitBridge 1.6.0
+
+No arquivo `plugins/DiscordKitBridge/config.yml`, use a URL HTTPS base copiada do túnel. A configuração recomendada do plugin atual é:
 
 ~~~yaml
 bridge:
@@ -127,41 +129,33 @@ bridge:
     url: "https://asthen-bot.NOME-DO-TAILNET.ts.net"
     interval-seconds: 3
     max-per-poll: 5
-    http-timeout: 10
-~~~
-
-Não acrescente /plugin/v1 à URL. Copie DKB_SECRET localmente do .env do bot para bridge.secret. Nunca coloque o segredo no GitHub ou em mensagens públicas.
-
-O Plugin-ASTHEN 1.2.0 ainda não envia wait_ms. Portanto, ele continuará usando polling tradicional até receber a atualização 1.3.0.
-
-Depois que o Plugin-ASTHEN 1.3.0 implementar Long Polling para o BOT-ASTHEN 2.15.0, a configuração recomendada será:
-
-~~~yaml
-bridge:
-  enabled: true
-  mode: "poll"
-  secret: "MESMO_DKB_SECRET_DO_BOT"
-  poll:
-    url: "https://asthen-bot.NOME-DO-TAILNET.ts.net"
-    interval-seconds: 3
-    max-per-poll: 5
+    connect-timeout: 10
     http-timeout: 35
     long-poll:
       enabled: true
       wait-seconds: 20
 ~~~
 
-A seção long-poll só funciona depois que a versão 1.3.0 estiver instalada. Não espere economia de consultas enquanto o plugin 1.2.0 continuar instalado.
+Não acrescente `/plugin/v1` à URL. Copie `DKB_SECRET` localmente do `.env` do bot para `bridge.secret`, ou configure a variável de ambiente correspondente no processo do plugin. Nunca coloque o segredo no GitHub ou em mensagens públicas.
+
+O Long Polling envia `wait_ms=20000`; o BOT-ASTHEN aceita esperas de até 25 segundos. `http-timeout` deve ser maior que a espera; use 35 segundos. `connect-timeout: 10` limita o tempo para estabelecer a conexão. O modo `poll` mantém as conexões de saída do Paper e não exige abrir uma porta de entrada no servidor Minecraft.
+
+### Procedimentos legados
+
+- **Plugin-ASTHEN 1.2.0:** fazia polling tradicional a cada `interval-seconds` e não enviava `wait_ms`. Continua sendo uma compatibilidade histórica, mas não é a configuração recomendada para o DiscordKitBridge 1.6.0.
+- **Plugin-ASTHEN 1.3.0:** introduziu Long Polling e a atualização posterior de eventos. A referência a BOT-ASTHEN 2.15.0 encontrada em documentos antigos descreve a versão suportada naquela época, não a versão atual.
+- Não adicione opções de Long Polling a instalações antigas esperando que passem a suportá-las; atualize o plugin de forma controlada e preserve o mesmo segredo.
 
 ### Testar a rota
 
 1. Deixe o bot e o Tailscale ativos.
 2. Execute tailscale funnel status e copie a URL exibida.
-3. Abra a raiz do endereço no navegador. A API exige Authorization: Bearer; por isso um HTTP 401 na raiz pode ser esperado e confirma que a requisição chegou à API.
-4. Confirme que o segredo no bot e no plugin é idêntico.
-5. Inicie ou recarregue o Paper e confira os logs do plugin.
+3. Abra https://SEU-ENDERECO/health no navegador. A resposta esperada é HTTP 200 com {"status":"ok"}. Essa rota confirma apenas que a API está ativa e não exige segredo.
+4. As rotas /plugin/v1 continuam exigindo o cabeçalho Authorization: Bearer com o DKB_SECRET configurado.
+5. Confirme que o segredo no bot e no plugin é idêntico.
+6. Inicie ou recarregue o Paper e confira os logs do plugin.
 
-O navegador não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
+O health check não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
 
 ### O que fica disponível 24 horas?
 

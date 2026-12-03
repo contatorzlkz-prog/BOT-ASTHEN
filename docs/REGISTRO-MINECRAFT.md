@@ -1,42 +1,57 @@
-# Registro Minecraft — ASTHEN BOT 2.25.8
+# Registro Minecraft — ASTHEN BOT 2.25.9
 
-## Modelo de acesso
+Este documento descreve o fluxo implementado no bot. O registro é iniciado pelo painel; não existe comando slash de configuração ou redefinição em massa.
 
-- `@everyone`: vê somente `#📝・registro`.
-- `Membro`: recebe acesso aos canais comuns depois de concluir o cadastro.
-- `PC`, `Mobile`, `Console`: cargos cosméticos do Onboarding; não liberam canais.
-- `Staff` e gerência: recebem acesso somente às áreas de trabalho que correspondem à função.
-- Tickets: o dono só tem acesso enquanto estiver registrado.
+## Preparação manual no Discord
 
-O nick Minecraft é a identidade principal da conta. Após o registro, o bot sincroniza esse nick com o apelido do Discord. Para funcionar, o bot precisa de **Gerenciar apelidos** e seu cargo mais alto deve ficar acima dos cargos do jogador, inclusive PC, Mobile ou Console.
+Antes de iniciar:
 
-## Configuração
+1. Crie o canal de texto `#registro`. O nome pode conter emoji e separadores, desde que o texto normalizado continue sendo `registro`.
+2. Crie o cargo **Membro**. O bot procura um cargo chamado `Membro` ou `Membros` quando ainda não há um ID salvo na configuração.
+3. Configure as permissões do canal manualmente:
+   - `@everyone`: permitir **Ver canal** e permitir que o jogador use o painel.
+   - `Membro`: negar **Ver canal** em `#registro`, para que o canal desapareça depois do cadastro.
+4. Ative **Server Members Intent** em Discord Developer Portal → Application → Bot → Privileged Gateway Intents.
+5. Conceda ao bot as permissões necessárias, incluindo **Ver canais**, **Enviar mensagens**, **Ler histórico de mensagens**, **Gerenciar cargos** e **Gerenciar apelidos**. O cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores cujo apelido será sincronizado.
+6. Crie `#logs` e restrinja-o manualmente aos administradores e ao bot; o bot publica nele o resumo dos registros e eventuais pendências.
 
-1. Em `/configurar`, selecione o canal `📝・registro` e o cargo `Membro`. Se o canal não existir, o bot pode criá-lo em `👋 Entrada`.
-2. Ative **Server Members Intent** em Developer Portal → Bot → Privileged Gateway Intents.
-3. Dê ao bot **Gerenciar cargos**, **Gerenciar apelidos**, **Gerenciar canais**, **Ver canais**, **Enviar mensagens** e **Ler histórico de mensagens**.
-4. Posicione o cargo do bot acima de `Membro`, `Mobile`, `PC`, `Console` e dos demais cargos dos jogadores para permitir a atribuição de cargo e a sincronização dos apelidos.
-5. Execute `/outros seguranca analisar` para conferir a prévia.
-6. Execute `/outros seguranca aplicar membro:@Membro confirmar:true` para aplicar a política e exigir que todos façam novo registro.
+O ASTHEN detecta o canal e o cargo existentes. Ele não cria o canal, não cria o cargo e não altera as permissões globais dos canais. Se o canal ou o cargo não for localizado, confira os nomes e reinicie o bot.
 
-## Fluxo
+## Fluxo real
 
-1. O membro entra e pode ter `PC`, `Mobile` ou `Console` selecionado no Onboarding.
-2. Nenhum desses cargos libera canais; ele continua vendo apenas `#📝・registro`.
-3. Envia o nick Minecraft no formulário.
-4. O bot salva o vínculo, concede `Membro`, define o apelido do Discord com o nick Minecraft, libera os canais e oculta `#📝・registro`.
-5. A loja e os tickets usam o nick salvo automaticamente.
+1. O jogador abre `#registro` e clica em **Registrar Minecraft**.
+2. O formulário solicita o nick Minecraft.
+3. Ao enviar, o bot valida o formato e verifica se o nick já está vinculado a outra conta no servidor.
+4. O bot apresenta uma prévia privada com o nick informado. O jogador precisa clicar em **Confirmar e liberar acesso**; também pode cancelar.
+5. A confirmação só pode ser usada pelo mesmo usuário e servidor. Ela expira; se isso acontecer, o jogador deve iniciar o registro novamente.
+6. Depois da confirmação final, o bot aguarda **3 segundos**, salva o vínculo e tenta sincronizar a identidade do membro:
+   - atribui o cargo `Membro`;
+   - define o apelido do Discord com o nick Minecraft;
+   - atualiza as permissões individuais do proprietário nos tickets ASTHEN existentes.
+7. O bot envia um registro consolidado para `#logs`.
 
-O log de cada cadastro é enviado como um único embed consolidado. Se faltar permissão ou a hierarquia impedir a troca do apelido, o registro permanece salvo e a pendência aparece no log para a equipe corrigir.
+O bot não edita a permissão global de `#registro`. O desaparecimento do canal para o jogador ocorre porque o administrador configurou previamente a negação de **Ver canal** para o cargo `Membro`.
 
-## Reinício geral
+## Persistência e Supabase
 
-O reinício é parte de `/outros seguranca aplicar` e exige confirmação. O bot faz a verificação da hierarquia antes de aplicar a política; remove `Membro` de todos que consegue gerenciar e limpa os vínculos Minecraft daquele servidor. O proprietário do servidor é uma exceção porque o Discord não permite que o bot remova cargos dele. Outros cargos não são apagados.
+O cadastro é guardado localmente e sincronizado no snapshot da tabela `public.asthen_bot_state`, dentro de `payload.players`. Cada registro contém `discord_id`, `minecraft_nick`, `created_at`, `updated_at` e `guild_id` quando conhecido.
 
-## Supabase
+Não é necessária uma tabela separada de jogadores nem uma migração SQL específica para o registro. A conexão do Supabase é configurada pelo `.env`; consulte [GUIA.md](GUIA.md#7-supabase).
 
-Não execute migração nem crie outra tabela. Os jogadores ficam em `payload.players` na tabela `asthen_bot_state`, com `discord_id`, `minecraft_nick`, `created_at`, `updated_at` e `guild_id` quando conhecido. A chave secreta existente continua sendo usada apenas no backend.
+## Permissões e tickets
 
-## Validação
+Não existe cargo Staff no sistema do bot. A permissão administrativa é exclusivamente a permissão **Administrator** do Discord; cargos, nomes de cargos ou um `staffRoleId` antigo não concedem autorização para aprovar compras, fechar tickets, editar a loja ou administrar entregas.
 
-A validação preserva os caracteres aceitos pelo fluxo Bedrock legado: letras, números, sublinhado, ponto e espaço interno, até 32 caracteres.
+Cada ticket ASTHEN é privado. O canal concede acesso ao proprietário e ao bot; administradores podem acessá-lo pelo bypass nativo de `Administrator` do Discord. Um usuário comum não recebe acesso aos tickets de outras pessoas. As permissões gerais do servidor e dos canais continuam sendo configuradas manualmente.
+
+## Sincronização parcial
+
+O registro é salvo antes de o bot aplicar o cargo e o apelido. Se faltar **Gerenciar cargos**, **Gerenciar apelidos**, hierarquia ou acesso a `#logs`, o vínculo pode estar salvo mesmo que parte da sincronização fique pendente. O bot informa os erros na resposta e/ou no log; corrija a permissão ou a hierarquia no Discord e permita que a reconciliação do bot tente novamente.
+
+## Validação do nick
+
+O nick precisa ter de 1 a 32 caracteres e aceita letras, números, sublinhado, ponto e espaço interno. Espaços no início ou no fim são recusados. Um nick já vinculado a outra conta do mesmo servidor não pode ser reutilizado.
+
+## Procedimentos antigos
+
+As instruções de `/configurar`, `/outros seguranca analisar`, `/outros seguranca aplicar` e de reinício geral dos registros pertencem a versões antigas. Esses comandos não existem no bot atual. Não os execute nem tente reconstruir o fluxo antigo: configure canais e permissões manualmente no Discord e use o painel atual.

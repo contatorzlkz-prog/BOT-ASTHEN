@@ -1,252 +1,164 @@
-<div align="center">
-
 # ASTHEN BOT
 
 **Discord e Minecraft trabalhando juntos.**
 
-Atendimento privado, loja de kits Bedrock e entrega integrada ao Plugin-ASTHEN.
+Atendimento privado, catálogo de kits Bedrock e entrega integrada ao **DiscordKitBridge** no servidor Paper.
 
 <p>
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/archive/refs/heads/main.zip">
-    <img src="https://img.shields.io/badge/BAIXAR-C%C3%93DIGO--FONTE-30343B?style=flat-square&labelColor=17191D" alt="Baixar código-fonte">
-  </a>
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases">
-    <img src="https://img.shields.io/badge/VERS%C3%95ES-RELEASES-30343B?style=flat-square&labelColor=17191D" alt="Versões">
-  </a>
-  <a href="docs/GUIA.md">
-    <img src="https://img.shields.io/badge/ABRIR-GUIA-30343B?style=flat-square&labelColor=17191D" alt="Guia">
-  </a>
-</p>
-
-<p>
-  <img src="https://img.shields.io/badge/ASTHEN-2.25.8-555B63?style=flat-square" alt="Versão 2.25.8">
+  <img src="https://img.shields.io/badge/ASTHEN-2.25.9-555B63?style=flat-square" alt="ASTHEN BOT 2.25.9">
   <img src="https://img.shields.io/badge/Node.js-22%2B-555B63?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
   <img src="https://img.shields.io/badge/discord.js-14.27.0-555B63?style=flat-square&logo=discord&logoColor=white" alt="discord.js 14.27.0">
-  <img src="https://img.shields.io/badge/npm-lockfile-ativo-555B63?style=flat-square&logo=npm&logoColor=white" alt="Lockfile npm">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/contatorzlkz-prog/BOT-ASTHEN/ci.yml?branch=main&style=flat-square&label=CI" alt="Status da CI">
   </a>
 </p>
 
-</div>
+<p>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/archive/refs/heads/main.zip">Baixar código-fonte</a> ·
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases">Versões publicadas</a> ·
+  <a href="docs/GUIA.md">Guia de operação</a>
+</p>
 
 ---
 
-## Navegação
-
-[Visão geral](#visao-geral) · [Início rápido](#inicio-rapido) · [Discord](#configuracao-do-discord) · [Minecraft e loja](#minecraft-e-loja) · [Desenvolvimento](#desenvolvimento) · [Segurança](#seguranca-e-atualizacao) · [Documentação](#documentacao)
-
-<a id="visao-geral"></a>
-
 ## Visão geral
 
-O ASTHEN BOT conecta a operação da loja ao Discord. Os clientes abrem tickets e consultam o catálogo; a equipe revisa os pagamentos; o Plugin-ASTHEN continua responsável pelos kits reais e pela entrega dentro do Minecraft.
+O ASTHEN BOT conecta a loja do Discord ao servidor Minecraft. Os clientes consultam o catálogo e abrem atendimentos privados; administradores conferem pagamentos e gerenciam as etapas administrativas; o **Plugin-ASTHEN / DiscordKitBridge** mantém os kits reais e executa as entregas.
 
-| Área | Recursos |
+| Área | Funcionamento |
 |---|---|
-| **Atendimento** | Tickets privados para suporte e compras. |
-| **Loja** | Catálogo sincronizado com os kits recebidos do Minecraft. |
-| **Pagamentos** | Dados Pix e aprovação manual pela equipe. |
-| **Estoque** | Reservas semanais no Supabase, com liberação idempotente em cancelamentos e estornos confirmados. |
-| **Entregas** | Integração com o Plugin-ASTHEN, fila persistente e recuperação de solicitações. |
+| Atendimento | Tickets privados por cliente, com acesso do proprietário e do bot. |
+| Loja | Catálogo Bedrock sincronizado a partir dos kits do plugin. |
+| Pagamentos | Conferência manual do comprovante por um administrador. |
+| Estoque | Reserva semanal no Supabase no momento da aprovação. |
+| Entregas | Fila persistente e comunicação autenticada com DiscordKitBridge. |
 
-### Como as partes se conectam
+O plugin é a fonte oficial dos itens, identificadores, preços e disponibilidade dos kits. O Discord permite ajustar apenas a apresentação comercial de um kit sincronizado.
 
-```text
-       CLIENTE
-          |
-          v
-   DISCORD / ASTHEN BOT
-    tickets e catálogo
-          |
-          v
-   REVISÃO DO PAGAMENTO
-        pela equipe
-          |
-          v
-       SUPABASE
-   reserva de estoque
-          |
-          v
-     BRIDGE HTTPS
-          |
-          v
-     PLUGIN-ASTHEN
-          |
-          v
-     SERVIDOR PAPER
-   entrega dentro do jogo
-```
+## Requisitos e instalação
 
-> **Importante:** o Plugin-ASTHEN é a fonte oficial dos kits, itens, preços e disponibilidade. O Discord controla apenas a apresentação comercial do catálogo.
-
-<a id="inicio-rapido"></a>
-
-## Início rápido
-
-**Requisito:** Node.js 22 ou superior.
+- Node.js **22 ou superior**.
+- Dependências registradas em `package-lock.json` (discord.js 14.27.0).
 
 ### Windows
 
 1. Baixe e extraia o código-fonte.
 2. Execute `INSTALAR.bat`.
-3. Informe o token do bot e o Application ID quando solicitado.
+3. Informe o token do bot e o Application ID.
 4. Inicie com `INICIAR.bat`.
 
 ### Linux
 
-Na pasta do projeto, execute:
+Na pasta do projeto:
 
 ```bash
 bash linux/setup-linux.sh
 bash linux/start-linux.sh
 ```
 
-Para a operação completa da loja, configure também o Supabase e conecte o Plugin-ASTHEN. Os passos estão no [guia de operação](docs/GUIA.md).
+Para a operação completa da loja, configure os canais do Discord, o Supabase e o DiscordKitBridge.
 
-<a id="configuracao-do-discord"></a>
+## Configuração manual do Discord
 
-## Configuração do Discord
+Os canais-base e as permissões gerais são responsabilidade do administrador do servidor. **Crie os canais e configure as permissões no Discord antes de iniciar a operação.** O bot localiza os canais pelos nomes normalizados, mas não cria canais-base, cargos ou regras globais de permissão.
 
-Crie os canais abaixo. O bot também consegue reconhecer os nomes padrão automaticamente.
+| Canal | Obrigatório | Uso |
+|---|---:|---|
+| `#registro` | Sim | Painel para vincular o nick Minecraft. |
+| `#atendimento` | Sim | Painel para abrir tickets de suporte. |
+| `#kits` | Sim | Painel estático para abrir o catálogo Bedrock. |
+| `#logs` | Sim | Logs e transcrições; restrinja manualmente a Administradores e ao bot. |
+| `#compradores` | Opcional | Avisos públicos de compras confirmadas. |
+| `#comandos-adm` | Para vídeos | Canal onde administradores usam `/videos publicar`. |
+| `#vídeos-novos` | Para vídeos | Destino das publicações do TikTok. |
 
-| Canal | Finalidade |
+Crie também o cargo **Membro**. Configure manualmente `#registro` para que `@everyone` possa visualizar o painel e o cargo `Membro` não possa visualizar esse canal. Assim, depois que o bot atribuir `Membro`, o canal deixa de aparecer para aquele jogador. O bot não aplica essa regra global por conta própria.
+
+O bot pode publicar ou localizar mensagens de painel dentro dos canais existentes. Isso não significa que ele crie os canais-base. Quando um cliente abre um atendimento ou pedido, o bot cria o **canal privado daquele ticket**, com acesso para o proprietário e o bot. Administradores conseguem visualizá-lo pela permissão nativa `Administrator` do Discord. Nenhum cargo Staff é usado ou necessário.
+
+## Comandos atuais do Discord
+
+Existem **quatro comandos de topo** e cinco subcomandos. Todos exigem a permissão **Administrator** no servidor; a mesma autorização é verificada quando o comando ou a interação é processado.
+
+| Comando | Função |
 |---|---|
-| `#atendimento` | Painel de suporte e abertura de tickets. |
-| `#kits` | Painel da loja e catálogo Minecraft. |
-| `#logs` | Registros administrativos; acesso restrito a administradores e ao bot. |
-| `#compradores` | Avisos de compras confirmadas. |
+| `/kit configurar` | Abre a interface para editar nome exibido, descrição e imagem dos kits recebidos do plugin. |
+| `/videos publicar link:<URL> frame:<anexo opcional>` | Publica um link do TikTok em `#vídeos-novos`; deve ser usado em `#comandos-adm`. |
+| `/backup status` | Lista backups e verifica a integridade. |
+| `/backup criar` | Cria um backup manual. |
+| `/minecraft status` | Mostra o estado da Bridge, plugin, fila, kits e Supabase. |
 
-O bot reconhece automaticamente os canais que usam os nomes padrão da tabela. Não há comando de barra para reconfigurar canais ou cargos; essas definições e permissões ficam sob controle da administração do servidor no Discord.
+Não existem `/configurar`, `/outros`, comandos de Staff ou comandos para alterar permissões globais. Ações administrativas em botões, menus e modais — como aprovar/rejeitar compras, fechar tickets, liberar estoque, recuperar entregas e editar a loja — também exigem `Administrator`.
 
-### Comandos do Discord
+## Registro Minecraft
 
-O bot mantém somente dois comandos principais, agrupados por finalidade:
+O jogador abre o painel em `#registro`, informa o nick Minecraft, revisa os dados e confirma em **Confirmar e liberar acesso**. Depois de três segundos, o bot salva o vínculo, tenta atribuir `Membro` e sincroniza o apelido do Discord com o nick Minecraft. A loja usa o nick salvo.
 
-| Comando | Uso |
-|---|---|
-| `/kit configurar` | Abre o painel visual para editar nome, descrição e imagem dos kits sincronizados. |
-| `/videos publicar` | Publica um vídeo no canal `#vídeos-novos`. |
-| `/backup status` e `/backup criar` | Consulta a integridade ou cria um backup manual. |
-| `/minecraft status` | Verifica API, plugin, fila, kits e Supabase. |
+O registro é armazenado em `payload.players` na tabela `public.asthen_bot_state` do Supabase e também no estado local. O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**; o cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores que terão o apelido sincronizado.
 
-### Registro Minecraft e permissões
+Consulte [Registro Minecraft](docs/REGISTRO-MINECRAFT.md) para o passo a passo e os limites do fluxo.
 
-O bot reconhece o canal padrão `#📝・registro` e o cargo `Membro`. Se o canal ainda não existir, o fluxo de registro pode criá-lo em `👋 Entrada`. As permissões e cargos do servidor devem ser mantidos diretamente nas configurações do Discord.
+## Loja e integração Minecraft
 
-Os comandos de segurança e redefinição em massa foram removidos da lista do bot. O fluxo normal de cadastro continua funcionando; ajustes de permissões e cargos devem ser feitos manualmente no Discord.
+- A loja opera em **Bedrock**. O cliente não escolhe Java/Bedrock no fluxo atual de compra.
+- Os kits vêm do DiscordKitBridge; crie e configure os kits no Minecraft.
+- Não existe Kit Demonstração. Antes da primeira sincronização, o catálogo informa que ainda não há kits disponíveis.
+- `/kit configurar` altera somente a apresentação do produto no Discord. Não altera os itens, preço oficial ou estado de venda do plugin.
 
-- `@everyone` só consegue ver o canal de registro.
-- `Membro` permite ver e conversar nos canais comuns.
-- `PC`, `Mobile` e `Console` são cosméticos do Onboarding e não liberam canais.
-- `Staff` e cargos de gerência recebem acesso conforme a finalidade do canal.
-- Tickets existentes só ficam acessíveis ao dono depois de concluir o cadastro; os canais de equipe e logs continuam restritos.
-- Membros comuns podem ler, conversar, reagir e usar figurinhas. Não podem criar tópicos, enquetes, anexar arquivos, mencionar todos ou usar comandos de aplicativo.
-- Após o registro, o bot sincroniza o apelido do Discord com o nick Minecraft. Ele precisa de `Gerenciar apelidos` e estar acima dos cargos do jogador na hierarquia.
-- `#vídeos-novos` é somente leitura para membros. Apenas o ASTHEN BOT publica.
+O bot executa a Bridge localmente em `127.0.0.1:8787`. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
 
-Não há comando no bot para redefinir cadastros ou reaplicar permissões em massa.
+Consulte [Integração BOT-ASTHEN ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md) e [Configuração de túneis HTTPS](docs/TUNNEL-SETUP.md).
 
-<a id="minecraft-e-loja"></a>
+## Supabase
 
-## Minecraft e loja
+Em uma instalação nova, abra **Supabase → SQL Editor → New query** e execute [supabase/SETUP.sql](supabase/SETUP.sql). O arquivo cria ou atualiza as estruturas de estado e estoque semanal de que o bot precisa. Não execute scripts de versões antigas por cima sem consultar o guia atual.
 
-### Catálogo e kits
+Configuração local no `.env`:
 
-O Plugin-ASTHEN é responsável por criar os kits reais, definir seus itens, preços e disponibilidade. Depois da sincronização, eles aparecem no catálogo do Discord.
+```env
+SUPABASE_URL=https://SEU-PROJETO.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE
+SUPABASE_TABLE=asthen_bot_state
+```
 
-Comandos disponíveis no Discord:
+Nunca publique o `.env`, tokens, credenciais Supabase, `DKB_SECRET` ou arquivos de dados.
 
-| Comando | Ação |
-|---|---|
-| `/kit configurar` | Abre o painel visual de configuração dos kits. |
-
-O Discord não cria kits nem altera seus itens, preços ou disponibilidade oficial.
-
-### Supabase
-
-O Supabase mantém o estado compartilhado da operação e controla as reservas semanais de estoque.
-
-1. Abra **Supabase → SQL Editor → New query**.
-2. Execute o arquivo completo [`supabase/SETUP.sql`](supabase/SETUP.sql).
-3. Configure as credenciais no arquivo local `.env`.
-
-As credenciais devem permanecer no ambiente privado da instalação. Não as coloque neste README nem em commits.
-
-### Conexão com o servidor Minecraft
-
-A API do bot escuta localmente em `127.0.0.1:8787`. O Plugin-ASTHEN consulta essa API por uma URL HTTPS publicada por um túnel.
-
-O segredo `DKB_SECRET` do bot deve ser igual ao valor de `bridge.secret` no plugin. Preserve o mesmo segredo ao atualizar o bot.
-
-Consulte:
-- [Integração BOT-ASTHEN ↔ Plugin-ASTHEN](docs/PLUGIN-INTEGRATION.md)
-- [Configuração dos túneis HTTPS](docs/TUNNEL-SETUP.md)
-
-<a id="desenvolvimento"></a>
-
-## Desenvolvimento
-
-O repositório inclui `package-lock.json`, que registra as versões diretas e transitivas das dependências.
+## Desenvolvimento e verificações
 
 ```bash
 npm ci
+npm run check
+npm run check:commands
+npm test
+```
+
+Atalho equivalente:
+
+```bash
 npm run verify
 ```
 
-Para iniciar o bot manualmente:
+A suíte automatizada verifica sintaxe, estrutura dos comandos e testes Node. Ela não substitui um teste de entrega num servidor Paper real.
 
-```bash
-npm start
-```
+## Dados que devem ser preservados
 
-O comando `npm run verify` executa as verificações de sintaxe, valida os comandos do Discord e roda os testes automatizados. A CI repete essas verificações nas atualizações da branch principal e em pull requests.
-
-### Estrutura do projeto
-
-| Caminho | Conteúdo |
-|---|---|
-| `src/` | Código principal do bot, comandos, tickets e armazenamento. |
-| `bot-integration/` | Bridge HTTP entre o bot e o Plugin-ASTHEN. |
-| `supabase/` | SQL de configuração do banco. |
-| `docs/` | Guias de operação, integração e túneis. |
-| `linux/` | Scripts de instalação e inicialização no Linux. |
-| `test/` | Testes automatizados. |
-
-<a id="seguranca-e-atualizacao"></a>
-
-## Segurança e atualização
-
-Antes de atualizar, faça uma cópia de segurança de:
+Antes de atualizar, faça cópia de:
 
 - `.env` — token Discord, `DKB_SECRET` e credenciais Supabase.
-- `data/` — estado local, configurações e fila persistente de entregas.
+- `data/` — estado local, configurações, fila persistente e arquivos de recuperação.
+- `backups/` — cópias de segurança locais, se existirem.
 
-Substitua os arquivos do programa, mas preserve esses dados. Nunca publique tokens, segredos, credenciais ou backups que contenham informações de clientes.
-
-No Linux/macOS, o bot restringe as permissões de `data/` e dos arquivos de estado. No Windows, limite o acesso à pasta pelas permissões NTFS da conta que executa o bot.
-
-> [!CAUTION]
-> **Dados Pix da instalação original:** esta distribuição pública ainda contém a chave Pix e o QR Code da loja original no código/arquivo de imagem. Antes de usar uma cópia em outra loja, confira e substitua **os dois**. Não presuma que esses dados pertencem à sua instalação.
-
-<a id="documentacao"></a>
+Substitua os arquivos do programa sem sobrescrever esses dados. Para detalhes de restauração e manutenção, consulte o [Guia de operação](docs/GUIA.md).
 
 ## Documentação
 
-| Documento | Conteúdo |
-|---|---|
-| [Guia de operação](docs/GUIA.md) | Instalação, configuração do Discord, loja, Supabase e backups. |
-| [Integração do plugin](docs/PLUGIN-INTEGRATION.md) | Contrato HTTP, autenticação, sincronização e entregas. |
-| [Túneis HTTPS](docs/TUNNEL-SETUP.md) | Publicação segura da API local para o servidor Minecraft. |
-| [Histórico de versões](https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases) | Versões e arquivos publicados. |
-| [GitHub Actions](https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions) | Execução das verificações automatizadas. |
+- [Guia operacional](docs/GUIA.md)
+- [Registro Minecraft](docs/REGISTRO-MINECRAFT.md)
+- [Integração do plugin](docs/PLUGIN-INTEGRATION.md)
+- [Túneis HTTPS](docs/TUNNEL-SETUP.md)
+- [Histórico de versões](CHANGELOG.md)
+- [GitHub Actions](https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions)
 
 ---
 
-<div align="center">
-
-**ASTHEN BOT · 2.25.8**
-
-<sub>Atendimento, loja e entregas em uma única integração.</sub>
-
-</div>
+**ASTHEN BOT · 2.25.9**

@@ -1,7 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { appendTicketHistory, findOpenTicket, getGuildConfig, saveTicket, updateTicket } from './store.js';
+import { appendTicketHistory, findOpenTicket, getGuildConfig, getPendingTicketRoleCleanupId, completeTicketRoleCleanup, saveTicket, updateTicket } from './store.js';
 import { CONFIG } from './config.js';
 import { runWithKeyedLock } from './keyed-lock.js';
+import { ticketOwnerId } from './permissions.js';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -59,7 +60,6 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     throw new Error('A categoria do painel não existe mais. Confira a categoria do canal #kits ou #atendimento.');
   }
 
-  const staffRole = config.staffRoleId ? guild.roles.cache.get(config.staffRoleId) : null;
   const botMember = guild.members.me;
   const permissions = [
     {
@@ -78,18 +78,6 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     }
   ];
 
-  if (staffRole) {
-    permissions.push({
-      id: staffRole.id,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-        PermissionFlagsBits.AttachFiles,
-        PermissionFlagsBits.EmbedLinks
-      ]
-    });
-  }
 
   if (botMember) {
     permissions.push({
@@ -138,6 +126,45 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
   };
   saveTicket(ticket);
   return { channel, alreadyOpen: false, ticket };
+}
+
+/**
+ * Remove a autorização explícita do antigo cargo Staff somente em tickets criados
+ * pelo ASTHEN. Sobrescritas de membros, o dono, o bot e canais comuns são preservados.
+ */
+export async function migrateLegacyTicketPermissions(guild) {
+  if (!guild?.id) return { pending: false, scanned: 0, removed: 0, errors: [] };
+  const roleId = getPendingTicketRoleCleanupId(guild.id);
+  if (!roleId) return { pending: false, scanned: 0, removed: 0, errors: [] };
+  try {
+    await guild.channels.fetch();
+  } catch (error) {
+    return { pending: true, roleId, scanned: 0, removed: 0, errors: [String(error.message || error)] };
+  }
+  const tickets = [...guild.channels.cache.values()].filter(channel =>
+    String(channel.topic || '').startsWith('ASTHEN|type:') && ticketOwnerId(channel)
+  );
+  let removed = 0;
+  const errors = [];
+  for (const channel of tickets) {
+    const overwrite = channel.permissionOverwrites?.cache?.get(roleId);
+    if (!overwrite || overwrite.type !== 0) continue;
+    if (typeof channel.permissionOverwrites?.delete !== 'function') {
+      errors.push('#' + String(channel.name || channel.id) + ': gerenciador de permissões indisponível');
+      continue;
+    }
+    try {
+      await channel.permissionOverwrites.delete(
+        roleId,
+        'ASTHEN: remoção da autorização legada de Staff em ticket privado'
+      );
+      removed += 1;
+    } catch (error) {
+      errors.push('#' + String(channel.name || channel.id) + ': ' + String(error.message || error));
+    }
+  }
+  if (!errors.length) completeTicketRoleCleanup(guild.id, roleId);
+  return { pending: errors.length > 0, roleId, scanned: tickets.length, removed, errors };
 }
 
 export async function archiveAndDeleteTicket({ channel, closedById }) {

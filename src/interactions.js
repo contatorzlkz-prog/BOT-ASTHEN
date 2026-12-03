@@ -4,7 +4,6 @@ import {
   ButtonStyle,
   ModalBuilder,
   MessageFlags,
-  PermissionsBitField,
   TextInputBuilder,
   TextInputStyle
 } from 'discord.js';
@@ -59,13 +58,15 @@ import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
+import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
+import { RegistrationConfirmationRegistry } from './registration-pending.js';
+import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
 const closingTickets = new Set();
-const orderDecisionsInFlight = new Set();
+const orderDecisionGuard = createOrderDecisionGuard();
 const deliveryAttemptsInFlight = new Set();
 const stockReleaseAttemptsInFlight = new Set();
-const pendingRegistrations = new Map();
-const PENDING_REGISTRATION_TTL_MS = 5 * 60 * 1000;
+const pendingRegistrations = new RegistrationConfirmationRegistry({ ttlMs: 5 * 60 * 1000 });
 
 function getInteractionPlayerRegistration(interaction) {
   const guildId = interaction.guildId || interaction.guild?.id;
@@ -83,19 +84,7 @@ function normalizeImageUrl(value) {
 }
 
 function isAdministrator(interaction) {
-  return Boolean(interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator));
-}
-
-function canManage(interaction) {
-  return isAdministrator(interaction)
-    || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild);
-}
-
-function isStaff(interaction, config = getGuildConfig(interaction.guildId)) {
-  // Administrator bypasses channel overwrites. ManageGuild alone does not, so it
-  // is not sufficient to review a private ticket unless the member has the staff role.
-  return isAdministrator(interaction)
-    || Boolean(config.staffRoleId && interaction.member?.roles?.cache?.has?.(config.staffRoleId));
+  return hasAdministratorPermission(interaction);
 }
 
 function isKitPurchasable(kit) {
@@ -152,9 +141,6 @@ async function withCurrentStock(guildId, kits) {
     : withWeeklyStock([kit], snapshot)[0]);
 }
 
-export async function getShopKitsWithCurrentStock(guildId) {
-  return withCurrentStock(guildId, getShopKits(guildId));
-}
 
 function catalogPromptText(kits) {
   if (!kits.length) {
@@ -614,21 +600,13 @@ async function switchPurchaseKit(interaction, requestedRevision) {
   }
 }
 
-function purchasableKits(config) {
-  return config.kits.filter(isKitPurchasable);
-}
 
-async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, guildConfig) {
-  const staffMention = guildConfig.staffRoleId ? '<@&' + guildConfig.staffRoleId + '>' : '';
+async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform) {
   const message = await channel.send({
-    content: staffMention || undefined,
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [makeOrderControls()],
-    allowedMentions: {
-      users: [],
-      roles: guildConfig.staffRoleId ? [guildConfig.staffRoleId] : []
-    }
+    allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
   return message;
@@ -740,8 +718,7 @@ async function confirmPurchase(interaction, requestedRevision) {
         interaction.user,
         currentKitWithStock,
         player.minecraft_nick,
-        draft.platform,
-        getGuildConfig(interaction.guildId)
+        draft.platform
       );
     }
 
@@ -776,7 +753,7 @@ async function closeTicket(interaction) {
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) return replyPrivate(interaction, 'Somente a equipe autorizada pode fechar este canal.');
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem fechar este ticket.');
   if (ticket.status !== 'open' || closingTickets.has(interaction.channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
@@ -858,31 +835,35 @@ async function decideOrder(interaction, decision) {
   if (!ticket || ticket.type !== 'shop') return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
 
   const config = getGuildConfig(interaction.guildId);
-  if (!isStaff(interaction, config)) {
-    return replyPrivate(interaction, 'Somente a equipe pode confirmar ou recusar um pedido.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem confirmar ou recusar um pedido.');
   }
   if (ticket.status !== 'open') return replyPrivate(interaction, 'Este pedido já está fechado.');
   if (ticket.orderStatus !== 'pending') {
     return replyPrivate(interaction, 'Este pedido já foi analisado. Use o botão Fechar quando terminar o atendimento.');
   }
-  if (orderDecisionsInFlight.has(interaction.channelId)) {
-    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro membro da equipe.');
+  const releaseDecisionLock = orderDecisionGuard.acquire(interaction.channelId);
+  if (!releaseDecisionLock) {
+    return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro administrador.');
   }
 
-  orderDecisionsInFlight.add(interaction.channelId);
   try {
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (!logsChannel) return replyPrivate(interaction, 'O canal privado de logs não está configurado. Configure #logs no Discord e reinicie o bot.');
+    const logsChannel = await getRequiredOrderLogChannel(
+      interaction.guild, config.logsChannelId, fetchTextChannel, console
+    );
+    if (!logsChannel) return replyPrivate(interaction, 'O canal privado de logs não está configurado ou está indisponível. A aprovação foi interrompida para preservar a auditoria.');
 
-    let buyersChannel = null;
-    if (decision === 'approved') {
-      buyersChannel = await fetchTextChannel(interaction.guild, config.buyersChannelId);
-      if (!buyersChannel) return replyPrivate(interaction, 'O canal de compradores não está configurado. Confira se existe #compradores e reinicie o bot.');
-    }
+    const buyersChannel = decision === 'approved'
+      ? await getOptionalBuyerAnnouncementChannel(
+        interaction.guild, config.buyersChannelId, fetchTextChannel, console
+      )
+      : null;
 
     await interaction.deferUpdate();
     let reservation = null;
-    const reservationId = 'ticket-' + ticket.channelId;
+    // Cada tentativa usa um ID próprio. Se #logs falhar e a reserva for liberada,
+    // a próxima tentativa não reutiliza uma reserva já marcada como liberada no Supabase.
+    const reservationId = createStockReservationId(ticket.channelId);
 
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
@@ -918,6 +899,31 @@ async function decideOrder(interaction, decision) {
       }
     }
 
+    const logWritten = await publishRequiredOrderLog(logsChannel, {
+      embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
+      allowedMentions: { users: [], roles: [] }
+    }, console);
+    if (!logWritten) {
+      if (reservation) {
+        try {
+          const released = await releaseWeeklyKitStock({
+            guildId: ticket.guildId || interaction.guildId,
+            requestId: reservationId
+          });
+          if (!released.ok) {
+            console.error('[Asthen Stock] A gravação em #logs falhou e o Supabase não confirmou a liberação da reserva:', released.reason);
+          }
+        } catch (releaseError) {
+          console.error('[Asthen Stock] A gravação em #logs falhou e houve erro ao liberar a reserva:', releaseError);
+        }
+      }
+      await interaction.followUp({
+        content: 'Não consegui registrar a decisão em #logs. O pedido continua pendente e não será aprovado ou recusado. Corrija o canal e tente novamente.',
+        flags: MessageFlags.Ephemeral
+      });
+      return;
+    }
+
     const reviewedAt = new Date().toISOString();
     updateTicket(interaction.channelId, {
       orderStatus: decision,
@@ -945,24 +951,8 @@ async function decideOrder(interaction, decision) {
       await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
     }
 
-    try {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
-    } catch (error) {
-      console.error('[Asthen] Não foi possível registrar a decisão no canal de logs:', error);
-    }
-
     if (decision === 'approved') {
-      try {
-        await buyersChannel.send({
-          embeds: [makeBuyerAnnouncement(ticket)],
-          allowedMentions: { users: [ticket.userId], roles: [] }
-        });
-      } catch (error) {
-        console.error('[Asthen] Não foi possível publicar o anúncio de compra:', error);
-      }
+      await publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console);
     }
 
     if (decision === 'rejected') {
@@ -1007,7 +997,7 @@ async function decideOrder(interaction, decision) {
         .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
     }
   } finally {
-    orderDecisionsInFlight.delete(interaction.channelId);
+    releaseDecisionLock();
   }
 }
 
@@ -1037,8 +1027,8 @@ async function handleBackupCommand(interaction) {
 }
 
 async function handleBridgeCommand(interaction) {
-  if (!canManage(interaction)) {
-    return replyPrivate(interaction, 'Somente administradores ou quem tem Gerenciar servidor pode usar este comando.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores com a permissão Administrator podem usar este comando.');
   }
   const action = interaction.options.getSubcommand();
   if (action !== 'status') {
@@ -1097,8 +1087,8 @@ async function requestStockRelease(interaction) {
   if (!ticket || ticket.type !== 'shop') {
     return replyPrivate(interaction, 'Este canal não contém um pedido válido.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Somente pedidos aprovados podem liberar uma reserva semanal.');
@@ -1184,8 +1174,8 @@ async function submitStockReleaseInternal(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este pedido não está aprovado ou já foi encerrado.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode registrar o cancelamento/estorno.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem registrar o cancelamento/estorno.');
   }
   if (ticket.stockReleasedAt) {
     return replyPrivate(interaction, 'A reserva semanal deste pedido já foi liberada.');
@@ -1298,7 +1288,7 @@ async function submitStockReleaseInternal(interaction) {
   );
 }
 
-async function notifyStaffPrivately(interaction, content) {
+async function notifyAdminPrivately(interaction, content) {
   if (!interaction) return;
   try {
     if (interaction.deferred || interaction.replied) {
@@ -1451,7 +1441,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       console.error('[Asthen] Não foi possível publicar o aviso de falha de conexão:', notificationError.message);
     }
     try {
-      await notifyStaffPrivately(
+      await notifyAdminPrivately(
         interaction,
         (timedOut ? 'A entrega excedeu o tempo limite nas duas tentativas automáticas.' : 'Não foi possível alcançar a Bridge do Minecraft.') +
         ' O pedido foi preservado com o mesmo identificador. Detalhe técnico: ' +
@@ -1532,7 +1522,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     });
     console.error('[Asthen] A entrega foi processada, mas o embed do resultado não pôde ser publicado:', notificationError.message);
     try {
-      await notifyStaffPrivately(interaction, 'A entrega respondeu com status ' + status +
+      await notifyAdminPrivately(interaction, 'A entrega respondeu com status ' + status +
         ', mas a mensagem de resultado não foi publicada no ticket. Request ID: ' + requestId);
     } catch (staffError) {
       console.error('[Asthen] Não foi possível notificar a equipe sobre a falha de mensagem:', staffError.message);
@@ -1540,13 +1530,13 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
   }
 
   if (alreadyOwnedBackpack) {
-    await notifyStaffPrivately(
+    await notifyAdminPrivately(
       interaction,
       'DiscordKitBridge respondeu ALREADY_OWNED. O jogador já possui uma mochila permanente; o pedido foi cancelado no bot e nenhuma nova concessão foi feita. O Pix precisa ser conferido e reembolsado manualmente pela equipe, pois o bot não está conectado a um provedor de estorno.'
     );
   } else if (!success) {
     try {
-      await notifyStaffPrivately(
+      await notifyAdminPrivately(
         interaction,
         'A entrega não foi concluída. Status: ' + status + '. ' +
         String(result.message || 'Confira a configuração do plugin.') +
@@ -1563,8 +1553,8 @@ async function setLegacyTicketPlatform(interaction) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe autorizada pode atualizar este pedido.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
   }
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
   const platform = existingJob?.payload?.platform || 'bedrock';
@@ -1584,8 +1574,8 @@ async function retryApprovedDelivery(interaction, mode) {
   if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
     return replyPrivate(interaction, 'Este canal não possui um pedido pago aguardando entrega.');
   }
-  if (!isStaff(interaction, getGuildConfig(interaction.guildId))) {
-    return replyPrivate(interaction, 'Somente a equipe pode solicitar outra tentativa de entrega.');
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem solicitar outra tentativa de entrega.');
   }
   if (deliveryAttemptsInFlight.has(ticket.channelId)) {
     return replyPrivate(interaction, 'Já existe uma tentativa de entrega em andamento para este pedido.');
@@ -1656,16 +1646,10 @@ async function openSupportTicket(interaction, kind) {
   });
 
   if (!result.alreadyOpen) {
-    const config = getGuildConfig(interaction.guildId);
-    const staffMention = config.staffRoleId ? '<@&' + config.staffRoleId + '>' : '';
     await result.channel.send({
-      content: staffMention || undefined,
       embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
       components: [makeCloseRow()],
-      allowedMentions: {
-        users: [interaction.user.id],
-        roles: config.staffRoleId ? [config.staffRoleId] : []
-      }
+      allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
 
@@ -1686,20 +1670,14 @@ async function handleRegistrationSubmit(interaction) {
     const member = await interaction.guild.members.fetch(interaction.user.id);
     validateRegistrationForMember(member, minecraftNick);
 
-    const now = Date.now();
-    for (const [token, pending] of pendingRegistrations) {
-      if (pending.expiresAt <= now) pendingRegistrations.delete(token);
-    }
     const token = randomUUID();
-    pendingRegistrations.set(token, {
+    const previous = getInteractionPlayerRegistration(interaction);
+    pendingRegistrations.create({
+      token,
       guildId: interaction.guildId,
       userId: interaction.user.id,
-      minecraftNick,
-      expiresAt: now + PENDING_REGISTRATION_TTL_MS,
-      processing: false
+      minecraftNick
     });
-
-    const previous = getInteractionPlayerRegistration(interaction);
     return interaction.reply({
       content:
         '**Confira seu registro Minecraft**\n' +
@@ -1725,48 +1703,45 @@ async function handleRegistrationSubmit(interaction) {
 
 async function handleRegistrationConfirmation(interaction, token) {
   const pending = pendingRegistrations.get(token);
-  if (!pending || pending.expiresAt <= Date.now()) {
-    pendingRegistrations.delete(token);
+  if (!pending) {
+    return interaction.update({
+      content: 'Esta confirmação expirou ou foi substituída por uma solicitação mais recente. Clique em Registrar Minecraft para iniciar novamente.',
+      embeds: [],
+      components: []
+    });
+  }
+  const started = pendingRegistrations.begin(token, interaction.guildId, interaction.user.id);
+  if (started.status === 'forbidden') {
+    return replyPrivate(interaction, 'Esta confirmação pertence a outro usuário.');
+  }
+  if (started.status === 'processing') {
+    return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a confirmação.');
+  }
+  if (started.status !== 'started') {
     return interaction.update({
       content: 'Esta confirmação expirou. Clique em Registrar Minecraft para iniciar novamente.',
       embeds: [],
       components: []
     });
   }
-  if (pending.userId !== interaction.user.id || pending.guildId !== interaction.guildId) {
-    return replyPrivate(interaction, 'Esta confirmação pertence a outro usuário.');
-  }
-  if (pending.processing) {
-    return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a confirmação.');
-  }
+  const activePending = started.pending;
 
-  pending.processing = true;
   try {
     const member = await interaction.guild.members.fetch(interaction.user.id);
-    validateRegistrationForMember(member, pending.minecraftNick);
-  } catch (error) {
-    pendingRegistrations.delete(token);
-    return interaction.update({
-      content: 'Não foi possível confirmar esse registro: ' + (error.message || 'Confira o nick e tente novamente.'),
+    validateRegistrationForMember(member, activePending.minecraftNick);
+
+    await interaction.update({
+      content:
+        '**Confirmação final recebida.**\n\n' +
+        'Aguarde **3 segundos**. O ASTHEN vai liberar o cargo Membro; assim que ele for aplicado, este canal ficará automaticamente oculto para você. **O canal não será excluído do servidor.**',
       embeds: [],
       components: []
     });
-  }
 
-  await interaction.update({
-    content:
-      '**Confirmação final recebida.**\n\n' +
-      'Aguarde **3 segundos**. O ASTHEN vai liberar o cargo Membro; assim que ele for aplicado, este canal ficará automaticamente oculto para você. **O canal não será excluído do servidor.**',
-    embeds: [],
-    components: []
-  });
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
-  await new Promise(resolve => setTimeout(resolve, 3000));
-
-  try {
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    const result = await registerPlayerForMember(member, pending.minecraftNick, 'autoatendimento');
-    pendingRegistrations.delete(token);
+    const memberAfterDelay = await interaction.guild.members.fetch(interaction.user.id);
+    const result = await registerPlayerForMember(memberAfterDelay, activePending.minecraftNick, 'autoatendimento');
 
     if (result.sync.errors.length) {
       return interaction.editReply({
@@ -1792,13 +1767,19 @@ async function handleRegistrationConfirmation(interaction, token) {
       components: []
     });
   } catch (error) {
-    pendingRegistrations.delete(token);
     console.error('[Asthen Registro] Falha ao concluir confirmação:', error);
-    return interaction.editReply({
-      content: 'Não foi possível concluir a liberação do cargo. A equipe precisa verificar o registro; tente novamente mais tarde.',
+    const payload = {
+      content: 'Não foi possível concluir esse registro: ' + (error.message || 'Confira o nick e tente novamente.'),
       embeds: [],
       components: []
-    });
+    };
+    if (interaction.deferred || interaction.replied) {
+      return interaction.editReply(payload).catch(() => null);
+    }
+    return interaction.update(payload).catch(() => null);
+  } finally {
+    // Mesmo com falha na API do Discord, a confirmação não fica travada.
+    pendingRegistrations.delete(token);
   }
 }
 
@@ -1807,7 +1788,10 @@ async function handleRegistrationCancellation(interaction, token) {
   if (!pending || pending.userId !== interaction.user.id || pending.guildId !== interaction.guildId) {
     return replyPrivate(interaction, 'Esta confirmação expirou ou não pertence a você.');
   }
-  pendingRegistrations.delete(token);
+  if (pending.processing) {
+    return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a conclusão.');
+  }
+  pendingRegistrations.cancel(token, interaction.guildId, interaction.user.id);
   return interaction.update({
     content: 'Registro cancelado. Nenhuma alteração foi feita. Clique em Registrar Minecraft para tentar novamente.',
     embeds: [],
@@ -1850,6 +1834,9 @@ async function handleCommand(interaction) {
 }
 
 export async function handleInteraction(interaction) {
+  if (requiresAdministrator(interaction) && !isInteractionAuthorized(interaction)) {
+    return replyPrivate(interaction, 'Esta ação exige a permissão Administrator do Discord no servidor.');
+  }
   if (interaction.isChatInputCommand()) return handleCommand(interaction);
 
   if (interaction.isButton()) {

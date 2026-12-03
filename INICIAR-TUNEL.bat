@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 title ASTHEN BOT - Tunel HTTPS
 cd /d "%~dp0"
 
@@ -8,14 +8,37 @@ echo ==========================================
 echo   ASTHEN BOT - TUNEL HTTPS PARA TESTES
 echo ==========================================
 echo.
-echo Antes de continuar, inicie o ASTHEN BOT.
-echo No console do bot, confirme:
-echo [Asthen Bridge] API ativa em http://127.0.0.1:8787
+
+where node >nul 2>nul
+if errorlevel 1 (
+  echo Node.js nao foi encontrado. Instale Node.js 22 ou superior.
+  pause
+  exit /b 1
+)
+
+echo Verificando a API local do ASTHEN em http://127.0.0.1:8787/health...
+for /L %%I in (1,1,10) do (
+  node -e "fetch('http://127.0.0.1:8787/health',{signal:AbortSignal.timeout(2000)}).then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))" >nul 2>nul
+  if not errorlevel 1 goto api_ready
+  timeout /t 1 /nobreak >nul
+)
+
 echo.
-echo Este programa cria um endereco HTTPS temporario
-echo para seu amigo acessar a API do bot pela internet.
-echo Mantenha esta janela aberta durante os testes.
-echo.
+echo A API local nao respondeu ao health check apos 10 tentativas.
+echo Inicie o ASTHEN BOT e confirme que a API esta ativa na porta 8787.
+echo Nenhum tunel foi iniciado.
+pause
+exit /b 1
+
+:api_ready
+tasklist /FI "IMAGENAME eq cloudflared.exe" /NH 2>nul | find /I "cloudflared.exe" >nul
+if not errorlevel 1 (
+  echo.
+  echo Ja existe um processo cloudflared.exe em execucao.
+  echo Encerre o tunel anterior antes de iniciar outro para evitar processos duplicados.
+  pause
+  exit /b 1
+)
 
 set "CLOUDFLARED="
 if exist "%~dp0cloudflared.exe" set "CLOUDFLARED=%~dp0cloudflared.exe"
@@ -40,12 +63,15 @@ if not defined CLOUDFLARED (
   exit /b 1
 )
 
-echo Iniciando o tunel. Copie o endereco https://...trycloudflare.com
-echo que aparecera abaixo e envie ao amigo em conversa privada.
+echo.
+echo API local confirmada. Iniciando Cloudflare Quick Tunnel.
+echo Copie o endereco https://...trycloudflare.com que aparecera abaixo.
+echo Mantenha o processo do bot e esta janela ativos durante os testes.
 echo.
 "%CLOUDFLARED%" tunnel --url http://127.0.0.1:8787
+set "TUNNEL_EXIT=%ERRORLEVEL%"
 
 echo.
-echo O tunel foi encerrado. O endereco temporario parou de funcionar.
+echo O processo do tunel foi encerrado. O endereco temporario parou de funcionar.
 pause
-endlocal
+endlocal & exit /b %TUNNEL_EXIT%

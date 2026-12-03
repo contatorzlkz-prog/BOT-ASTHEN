@@ -1,29 +1,30 @@
-# Prompt de manutenção do Plugin-ASTHEN
+# Arquivo de prompts históricos do Plugin-ASTHEN
 
-Este diretório contém um prompt de desenvolvimento para a atualização do plugin Minecraft.
+> **Material de desenvolvimento arquivado.** Os prompts deste diretório registram propostas para as versões 1.3.0 e 1.3.1 do plugin, escritas quando o BOT-ASTHEN estava nas versões 2.15.0/2.16.0. Não são manuais operacionais atuais e não devem ser aplicados literalmente a instalações recentes.
 
-[**Plugin-ASTHEN 1.3.0 — correções e integração**](PLUGIN-ASTHEN-1.3.0-CORRECOES.md)
+## Referência atual
 
-O documento foi escrito com base no Plugin-ASTHEN 1.2.0 e no contrato do BOT-ASTHEN 2.15.0. Ele descreve uma atualização pretendida; não é código executado pelo bot e não substitui a documentação atual.
+- **BOT-ASTHEN:** 2.25.8, Node.js 22+, discord.js 14.27.0.
+- **DiscordKitBridge:** 1.6.0 (referência conferida no pom.xml e nos recursos do repositório).
+- **Integração atual:** [docs/PLUGIN-INTEGRATION.md](../docs/PLUGIN-INTEGRATION.md).
+- **Operação atual do bot:** [docs/GUIA.md](../docs/GUIA.md).
 
-## Estado de referência
+Consulte os documentos atuais antes de alterar qualquer projeto. Em especial, não use comandos antigos do bot, não copie uma Bridge antiga e não trate requisitos históricos do prompt como funcionalidades presentes.
 
-- **BOT-ASTHEN:** 2.16.0, Node.js 22+, discord.js 14.
-- **Plugin-ASTHEN:** o documento parte da versão 1.2.0 e descreve a evolução para 1.3.0. Confirme a versão instalada antes de aplicar qualquer instrução.
+## Arquivos deste diretório
 
-Consulte primeiro o contrato atual em [docs/PLUGIN-INTEGRATION.md](../docs/PLUGIN-INTEGRATION.md).
+- [Plugin-ASTHEN 1.3.0 — correções e integração](PLUGIN-ASTHEN-1.3.0-CORRECOES.md)
+- [Plugin-ASTHEN 1.3.1 — persistência e Bridge](PLUGIN-ASTHEN-1.3.1-PERSISTENCE-AND-BRIDGE.md)
 
-## Regras de manutenção
+## Regras para reaproveitamento histórico
 
-1. Leia os dois repositórios e confirme as versões antes de alterar código.
-2. Trabalhe em branch e Pull Request; preserve a branch principal.
-3. Nunca copie ou publique `.env`, tokens, `DKB_SECRET`, chaves Pix, credenciais Supabase ou tokens de túnel.
-4. Preserve pedidos, reservas, históricos e filas persistentes.
+1. Confirme as versões e leia os dois repositórios antes de reutilizar qualquer trecho.
+2. Use branch e Pull Request; preserve a branch principal.
+3. Nunca compartilhe tokens, `DKB_SECRET`, chaves Pix, credenciais Supabase ou dados privados.
+4. Não copie a Bridge antiga para dentro do BOT-ASTHEN. A implementação oficial está em `bot-integration/asthen-bridge.js`.
 5. Não declare testes Paper, Geyser/Floodgate ou Discord real sem executar esses ambientes.
-6. Preserve compatibilidade com polling tradicional durante migrações.
-7. Corrija a causa dos erros e registre claramente o que não foi testado.
 
 ## Repositórios
 
 - [BOT-ASTHEN](https://github.com/contatorzlkz-prog/BOT-ASTHEN)
-- [Plugin-ASTHEN](https://github.com/ElbsxS1/Plugin-ASTHEN)
+- [DiscordKitBridge](https://github.com/ElbsxS1/DiscordKitBridge)

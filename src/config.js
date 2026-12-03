@@ -28,21 +28,10 @@ export const CONFIG = {
   },
   shop: {
     maxKits: 25,
-    closeDelaySeconds: 3,
     panelDescription: 'Abra o catálogo para consultar os kits disponíveis. Os detalhes, preços e estoque são carregados no momento da consulta.',
     catalogPrompt: 'Escolha um kit para consultar os detalhes. A compra só começa depois que você confirmar a prévia.',
     previewPrompt: 'Confira o kit selecionado. Sua identificação Minecraft cadastrada será usada automaticamente.',
     reviewDescription: 'Confira o kit, o preço e o jogador identificado. Confirme para abrir o ticket privado de pagamento.'
-  },
-  order: {
-    title: 'Pedido de compra',
-    description: 'Seu pedido foi criado e está aguardando a conferência da equipe. Faça o pagamento usando os dados abaixo e envie o comprovante neste canal. A equipe confirmará ou recusará o pedido após verificar o comprovante.',
-    receiptInstructions: 'Envie a foto ou o arquivo do comprovante nesta conversa e aguarde a conferência da equipe.'
-  },
-  pix: {
-    title: 'Pagamento via Pix',
-    missingTitle: 'Pagamento ainda não configurado',
-    missingDescription: 'A loja ainda não cadastrou uma chave Pix. Não faça pagamentos até que a equipe publique os dados oficiais.'
   },
   tickets: {
     closeDelaySeconds: 3

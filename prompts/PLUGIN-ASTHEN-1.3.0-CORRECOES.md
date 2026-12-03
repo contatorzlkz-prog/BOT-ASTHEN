@@ -1,3 +1,6 @@
+> **ARQUIVO HISTÓRICO — não aplicar como instrução operacional atual.** Este prompt foi escrito para planejar a atualização do Plugin-ASTHEN 1.3.0 com referência a versões antigas do BOT-ASTHEN. O bot atual é 2.25.8 e a versão atual verificada do DiscordKitBridge é 1.6.0. Consulte [a integração atual](../docs/PLUGIN-INTEGRATION.md) antes de reaproveitar qualquer requisito.
+
+
 # PROMPT — Correções completas do Plugin-ASTHEN 1.3.0
 
 **Repositório:** https://github.com/ElbsxS1/Plugin-ASTHEN  

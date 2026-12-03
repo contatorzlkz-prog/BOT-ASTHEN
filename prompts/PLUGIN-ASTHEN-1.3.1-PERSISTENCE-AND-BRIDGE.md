@@ -1,3 +1,6 @@
+> **ARQUIVO HISTÓRICO — não aplicar como instrução operacional atual.** Este prompt registra o plano de desenvolvimento do Plugin-ASTHEN 1.3.1 e considera uma versão antiga do BOT-ASTHEN. O bot atual é 2.25.8 e a versão atual verificada do DiscordKitBridge é 1.6.0. Consulte [a integração atual](../docs/PLUGIN-INTEGRATION.md) antes de reaproveitar qualquer requisito.
+
+
 # PROMPT — Plugin-ASTHEN 1.3.1: persistência antes da entrega e Bridge única
 
 Você vai atualizar **somente o repositório Plugin-ASTHEN** para uma versão corretiva 1.3.1. Leia o projeto inteiro antes de alterar qualquer coisa. Não reescreva o plugin, não remova recursos existentes e não mude o contrato de entrega sem necessidade.

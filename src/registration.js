@@ -3,11 +3,12 @@ import {
   findPlayerRegistrationByNick,
   getGuildConfig,
   getPlayerRegistration,
-  clearPlayerRegistrationsForGuild,
   savePlayerRegistration,
   updateGuildConfig
 } from './store.js';
 import { makeRegistrationPanel } from './ui.js';
+import { ticketOwnerId } from './permissions.js';
+import { withRegistrationLocks } from './registration-locks.js';
 
 const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
@@ -18,8 +19,8 @@ export function validateMinecraftNick(value) {
   return nick === nick.trim() && /^[A-Za-z0-9_. ]{1,32}$/.test(nick);
 }
 
-const REGISTRATION_STAFF_NAMES = new Set([
-  'proprietario', 'gerhost', 'gerdiscord', 'gerserver', 'staff'
+const REGISTRATION_MANAGER_NAMES = new Set([
+  'proprietario', 'gerhost', 'gerdiscord', 'gerserver'
 ]);
 
 function normalizeRegistrationRoleName(value) {
@@ -33,10 +34,13 @@ function normalizeRegistrationRoleName(value) {
 export function memberCanBypassRegistration(member, config = getGuildConfig(member.guild.id)) {
   if (member.permissions?.has?.(FLAGS.Administrator)
       || member.permissions?.has?.(FLAGS.ManageGuild)) return true;
-  if (config.staffRoleId && member.roles?.cache?.has?.(config.staffRoleId)) return true;
-  if ((config.registrationBypassRoleIds || []).some(roleId => member.roles?.cache?.has?.(roleId))) return true;
-  return [...(member.roles?.cache?.values?.() || [])]
-    .some(role => REGISTRATION_STAFF_NAMES.has(normalizeRegistrationRoleName(role.name)));
+  const roles = [...(member.roles?.cache?.values?.() || [])];
+  const configuredBypassIds = new Set((config.registrationBypassRoleIds || []).map(String));
+  if (roles.some(role =>
+    configuredBypassIds.has(String(role.id))
+    && normalizeRegistrationRoleName(role.name) !== 'staff'
+  )) return true;
+  return roles.some(role => REGISTRATION_MANAGER_NAMES.has(normalizeRegistrationRoleName(role.name)));
 }
 
 async function sendRegistrationLog(guild, { title, description, color = 0x7652c7 }) {
@@ -59,11 +63,6 @@ async function sendRegistrationLog(guild, { title, description, color = 0x7652c7
   }
   console.info('[Asthen Registro] ' + String(description || '').replace(/\n/g, ' | '));
   return false;
-}
-
-function ticketOwnerId(channel) {
-  const match = String(channel?.topic || '').match(/(?:^|\|)owner:(\d{17,20})(?:\||$)/);
-  return match ? match[1] : null;
 }
 
 async function updateMemberTicketVisibility(member, registered, config = getGuildConfig(member.guild.id)) {
@@ -229,8 +228,18 @@ export function validateRegistrationForMember(member, minecraftNick) {
 }
 
 export async function registerPlayerForMember(member, minecraftNick, source = 'autoatendimento') {
-  const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
-  const record = savePlayerRegistration(member.id, nick, member.guild.id);
+  // A validação e a gravação são síncronas dentro dos locks: duas contas não
+  // conseguem reivindicar o mesmo nick no servidor ao mesmo tempo.
+  const persisted = await withRegistrationLocks({
+    guildId: member.guild.id,
+    userId: member.id,
+    minecraftNick
+  }, () => {
+    const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
+    const record = savePlayerRegistration(member.id, nick, member.guild.id);
+    return { nick, previous, record };
+  });
+  const { nick, previous, record } = persisted;
   const sync = await applyRegisteredIdentity(member, record);
   const status = sync.errors.length
     ? '\n**Pendências:** ' + sync.errors.join('; ')
@@ -274,96 +283,6 @@ export async function reconcileGuildMembers(guild) {
       (pendingDetails.length ? ': ' + pendingDetails.slice(0, 2).join(' · ') : '.') );
   }
   return { registered, pending, total: members.size };
-}
-
-export async function prepareGuildRegistrationReset(guild, memberRole = null) {
-  const config = getGuildConfig(guild.id);
-  const role = memberRole
-    || (config.memberRoleId && (guild.roles.cache.get(config.memberRoleId)
-      || await guild.roles.fetch(config.memberRoleId).catch(() => null)));
-  if (!role || role.id === guild.roles.everyone.id || role.managed) {
-    throw new Error('O cargo Membro configurado não existe ou não pode ser gerenciado.');
-  }
-
-  const botMember = guild.members.me || await guild.members.fetchMe();
-  if (!botMember?.permissions?.has?.(FLAGS.ManageRoles)) {
-    throw new Error('O bot precisa da permissão Gerenciar cargos.');
-  }
-  if (!botMember.roles.highest || botMember.roles.highest.comparePositionTo(role) <= 0) {
-    throw new Error('Coloque o cargo do bot acima de Membro na hierarquia.');
-  }
-
-  const members = await guild.members.fetch();
-  const blocked = [...members.values()].filter(member =>
-    member.roles.cache.has(role.id)
-    && member.id !== guild.client.user?.id
-    && member.id !== guild.ownerId
-    && member.roles.highest.comparePositionTo(botMember.roles.highest) >= 0
-  );
-  if (blocked.length) {
-    throw new Error(
-      'Não iniciei a alteração: o bot não consegue remover Membro de ' +
-      blocked.length + ' conta(s) por causa da hierarquia (' +
-      blocked.slice(0, 4).map(member => member.user.tag || member.id).join(', ') +
-      '). Coloque o cargo do bot acima dos cargos dessas pessoas e tente novamente.'
-    );
-  }
-
-  return { role, members, botMember };
-}
-
-export async function resetGuildRegistrations(guild, { prepared = null, log = true } = {}) {
-  const plan = prepared || await prepareGuildRegistrationReset(guild);
-  const { role, members, botMember } = plan;
-  let rolesRemoved = 0;
-  let skippedProtected = 0;
-  const failed = [];
-  for (const member of members.values()) {
-    if (!member.roles.cache.has(role.id)) continue;
-    if (member.id === guild.client.user?.id || member.id === guild.ownerId) {
-      skippedProtected += 1;
-      continue;
-    }
-    try {
-      await member.roles.remove(role, 'ASTHEN: novo ciclo de registro obrigatório');
-      rolesRemoved += 1;
-    } catch (error) {
-      failed.push((member.user.tag || member.id) + ': ' + error.message);
-    }
-  }
-
-  // Clear saved registrations even after an unexpected Discord API failure.
-  // The next reconciliation sees no record and retries removing Membro.
-  const recordsCleared = clearPlayerRegistrationsForGuild(guild.id, members.keys());
-  let ticketPending = 0;
-  for (const member of members.values()) {
-    if (member.id === guild.client.user?.id) continue;
-    const tickets = await updateMemberTicketVisibility(member, false);
-    ticketPending += tickets.failed.length;
-  }
-
-  if (log) {
-    await sendRegistrationLog(guild, {
-      title: 'Reinício dos registros Minecraft',
-      description:
-        '**Cargo removido de:** ' + rolesRemoved + ' membro(s)\n' +
-        '**Cadastros antigos limpos:** ' + recordsCleared + '\n' +
-        (skippedProtected ? '**Contas protegidas pelo Discord:** ' + skippedProtected + '\n' : '') +
-        (failed.length ? '**Remoções pendentes:** ' + failed.slice(0, 4).join('; ') + '\n' : '') +
-        (ticketPending ? '**Tickets pendentes:** ' + ticketPending : 'Todos deverão se registrar novamente.'),
-      color: failed.length || ticketPending ? 0xd99a32 : 0x2eaa72
-    });
-  }
-
-  return {
-    total: members.size,
-    rolesRemoved,
-    recordsCleared,
-    skippedProtected,
-    failed,
-    ticketPending,
-    complete: failed.length === 0 && ticketPending === 0
-  };
 }
 
 export async function handleRegisteredNicknameUpdate(oldMember, newMember) {
