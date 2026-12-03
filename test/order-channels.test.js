@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   getRequiredOrderLogChannel,
   getOptionalBuyerAnnouncementChannel,
-  publishBuyerAnnouncement
+  publishBuyerAnnouncement,
+  publishRequiredOrderLog,
+  createOrderDecisionGuard
 } from '../src/order-channels.js';
 
 const makeLogger = () => ({
@@ -46,7 +48,7 @@ test('#logs continua obrigatório para aprovação', async () => {
     throw new Error('sem acesso');
   }, logger);
   assert.equal(failed, null);
-  assert.match(logger.errors.at(-1), /sem acesso/);
+  assert.match(logger.errors.at(-1), /sem acesso/i);
 });
 
 test('falha de anúncio público não desfaz aprovação nem propaga erro', async () => {
@@ -55,7 +57,7 @@ test('falha de anúncio público não desfaz aprovação nem propaga erro', asyn
     send: async () => { throw new Error('mensagem recusada'); }
   }, { userId: '100000000000000001' }, () => ({ title: 'Compra' }), logger);
   assert.equal(ok, false);
-  assert.match(logger.warnings.at(-1), /Compra foi aprovada/);
+  assert.match(logger.warnings.at(-1), /compra foi aprovada/i);
 });
 
 test('anúncio é publicado quando #compradores está disponível', async () => {
@@ -67,4 +69,25 @@ test('anúncio é publicado quando #compradores está disponível', async () => 
   assert.equal(ok, true);
   assert.equal(sent.embeds[0].title, 'Compra');
   assert.deepEqual(sent.allowedMentions.users, ['100000000000000001']);
+});
+
+
+test('falha de envio em #logs impede a decisão e pode ser tratada pelo chamador', async () => {
+  const logger = makeLogger();
+  const ok = await publishRequiredOrderLog({
+    send: async () => { throw new Error('sem permissão de envio'); }
+  }, { content: 'decisão' }, logger);
+  assert.equal(ok, false);
+  assert.match(logger.errors.at(-1), /sem permissão de envio/);
+});
+
+test('lock impede aprovações simultâneas do mesmo ticket e libera após concluir', () => {
+  const guard = createOrderDecisionGuard();
+  const release = guard.acquire('ticket-123');
+  assert.equal(typeof release, 'function');
+  assert.equal(guard.acquire('ticket-123'), null);
+  assert.equal(guard.acquire('ticket-456') instanceof Function, true);
+  release();
+  assert.equal(guard.has('ticket-123'), false);
+  assert.equal(typeof guard.acquire('ticket-123'), 'function');
 });
