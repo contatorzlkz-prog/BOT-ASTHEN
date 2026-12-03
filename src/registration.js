@@ -8,6 +8,7 @@ import {
 } from './store.js';
 import { makeRegistrationPanel } from './ui.js';
 import { ticketOwnerId } from './permissions.js';
+import { withRegistrationLocks } from './registration-locks.js';
 
 const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
@@ -227,8 +228,18 @@ export function validateRegistrationForMember(member, minecraftNick) {
 }
 
 export async function registerPlayerForMember(member, minecraftNick, source = 'autoatendimento') {
-  const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
-  const record = savePlayerRegistration(member.id, nick, member.guild.id);
+  // A validação e a gravação são síncronas dentro dos locks: duas contas não
+  // conseguem reivindicar o mesmo nick no servidor ao mesmo tempo.
+  const persisted = await withRegistrationLocks({
+    guildId: member.guild.id,
+    userId: member.id,
+    minecraftNick
+  }, () => {
+    const { nick, previous } = validateRegistrationForMember(member, minecraftNick);
+    const record = savePlayerRegistration(member.id, nick, member.guild.id);
+    return { nick, previous, record };
+  });
+  const { nick, previous, record } = persisted;
   const sync = await applyRegisteredIdentity(member, record);
   const status = sync.errors.length
     ? '\n**Pendências:** ' + sync.errors.join('; ')
