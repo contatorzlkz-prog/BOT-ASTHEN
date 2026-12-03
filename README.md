@@ -68,7 +68,7 @@ Os canais-base e as permissões gerais são responsabilidade do administrador do
 | `#atendimento` | Sim | Painel para abrir tickets de suporte. |
 | `#kits` | Sim | Painel estático para abrir o catálogo Bedrock. |
 | `#logs` | Sim | Logs e transcrições; restrinja manualmente a Administradores e ao bot. |
-| `#compradores` | Sim | Avisos de compras confirmadas. |
+| `#compradores` | Opcional | Avisos públicos de compras confirmadas. |
 | `#comandos-adm` | Para vídeos | Canal onde administradores usam `/videos publicar`. |
 | `#vídeos-novos` | Para vídeos | Destino das publicações do TikTok. |
 
