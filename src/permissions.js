@@ -5,14 +5,16 @@ const ADMIN_BUTTON_IDS = new Set([
   'ticket:close',
   'order:approve',
   'order:reject',
-  'order:release-stock'
+  'order:release-stock',
+  'delivery:confirm-manual'
 ]);
 const ADMIN_BUTTON_PREFIXES = [
   'kit:admin-page:edit:',
   'kit:store-delete:confirm:',
   'kit:store-delete:cancel:',
   'delivery:set-platform:',
-  'delivery:retry:'
+  'delivery:retry:',
+  'delivery:confirm-manual:'
 ];
 const ADMIN_SELECT_IDS = new Set(['kit:edit-select']);
 const ADMIN_SELECT_PREFIXES = ['kit:edit-field:'];

@@ -550,6 +550,29 @@ export function makeApprovedOrderControls() {
   );
 }
 
+/** Staff-only: marks a pending kit as delivered after the team checked it in-game (plugin update was lost). */
+export function makeManualDeliveryControls() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('delivery:confirm-manual')
+      .setLabel('Confirmar entrega manual')
+      .setStyle(ButtonStyle.Success)
+  );
+}
+
+export function makeManualDeliveryConfirmRow() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('delivery:confirm-manual:yes')
+      .setLabel('Sim, o kit foi recebido no jogo')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId('delivery:confirm-manual:no')
+      .setLabel('Cancelar')
+      .setStyle(ButtonStyle.Secondary)
+  );
+}
+
 export function makeCloseRow() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()

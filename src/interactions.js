@@ -38,6 +38,8 @@ import {
   makeKitStoreDeleteControls,
   makeDeliveryMessage,
   makeDeliveryRetryControls,
+  makeManualDeliveryConfirmRow,
+  makeManualDeliveryControls,
   makeOrderControls,
   makeApprovedOrderControls,
   makeOrderEmbed,
@@ -776,7 +778,11 @@ async function closeTicket(interaction) {
   if (deliveryAttemptsInFlight.has(interaction.channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
-    return replyPrivate(interaction, 'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou faça a reconciliação com a equipe.');
+    return replyPrivate(
+      interaction,
+      'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Estado atual: ' + ticket.deliveryStatus + '. Aguarde a atualização do Minecraft ou, se você já confirmou no jogo que o kit foi recebido, use o botão abaixo.',
+      [makeManualDeliveryControls()]
+    );
   }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && !['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
@@ -1098,6 +1104,85 @@ async function handleBridgeCommand(interaction) {
     '',
     kits
   ].filter(Boolean).join('\n'));
+}
+
+const MANUAL_CONFIRMABLE_STATUSES = new Set(['KIT_PENDING', 'PENDING']);
+
+/** Staff-only, step 1: explains the risk and asks for a second click. Changes nothing. */
+async function requestManualDeliveryConfirmation(interaction) {
+  const ticket = getTicket(interaction.channelId);
+  if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
+    return replyPrivate(interaction, 'Este canal não contém um pedido aprovado.');
+  }
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem confirmar uma entrega manualmente.');
+  }
+  if (ticket.status !== 'open') return replyPrivate(interaction, 'Este ticket já está fechado.');
+  if (!MANUAL_CONFIRMABLE_STATUSES.has(ticket.deliveryStatus)) {
+    return replyPrivate(interaction, 'A confirmação manual só está disponível para entregas pendentes. Estado atual: ' + ticket.deliveryStatus + '.');
+  }
+  return replyPrivate(
+    interaction,
+    'Confirme **somente** se você verificou no jogo que o kit de **' + (ticket.minecraftNick || 'jogador') + '** já foi recebido (inventário ou /dk claim). ' +
+    'Isso marca o pedido como entregue no bot e não entrega nada no servidor.',
+    [makeManualDeliveryConfirmRow()]
+  );
+}
+
+/** Staff-only, step 2: marks the order as delivered and records who confirmed it. */
+async function confirmManualDelivery(interaction) {
+  const ticket = getTicket(interaction.channelId);
+  if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
+    return replyPrivate(interaction, 'Este canal não contém um pedido aprovado.');
+  }
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem confirmar uma entrega manualmente.');
+  }
+  if (ticket.status !== 'open') return replyPrivate(interaction, 'Este ticket já está fechado.');
+  if (deliveryAttemptsInFlight.has(interaction.channelId)) {
+    return replyPrivate(interaction, 'A entrega ainda está sendo processada. Tente novamente em instantes.');
+  }
+  if (!MANUAL_CONFIRMABLE_STATUSES.has(ticket.deliveryStatus)) {
+    return replyPrivate(interaction, 'O estado do pedido mudou (' + ticket.deliveryStatus + ') e a confirmação manual não foi aplicada.');
+  }
+
+  const at = new Date().toISOString();
+  updateTicket(interaction.channelId, {
+    deliveryStatus: 'KIT_DELIVERED',
+    deliveryResponse: 'Confirmado manualmente pela equipe após verificação no jogo.',
+    deliveryUpdatedAt: at,
+    deliveryCompletedAt: at,
+    deliveryError: null,
+    deliveryPluginFinal: true,
+    deliveryResultNotificationPending: false,
+    deliveryResultNotificationSent: true,
+    deliveryUpdateNotificationPending: false,
+    deliveryUpdateNotificationSent: true,
+    manualDeliveryConfirmedBy: interaction.user.id,
+    manualDeliveryConfirmedAt: at
+  });
+  appendTicketHistory(interaction.channelId, {
+    type: 'delivery_manual_confirmation',
+    eventId: 'delivery-manual:' + interaction.channelId + ':' + at,
+    requestId: ticket.deliveryRequestId || null,
+    previousStatus: ticket.deliveryStatus,
+    confirmedById: interaction.user.id,
+    at
+  });
+
+  await interaction.channel.send({
+    content: makeDeliveryMessage({
+      status: 'KIT_DELIVERED',
+      userId: ticket.userId,
+      player: ticket.minecraftNick,
+      kitDisplayName: ticket.kitDisplayName,
+      kit: ticket.kitName
+    }),
+    components: [makeCloseRow()],
+    allowedMentions: { users: [ticket.userId], roles: [] }
+  }).catch(error => console.error('[Asthen] Não foi possível publicar a confirmação manual:', error.message));
+
+  return replyPrivate(interaction, 'Entrega confirmada manualmente. Agora o ticket pode ser fechado.');
 }
 
 async function requestStockRelease(interaction) {
@@ -1915,6 +2000,11 @@ export async function handleInteraction(interaction) {
     if (interaction.customId === 'order:approve') return decideOrder(interaction, 'approved');
     if (interaction.customId === 'order:reject') return decideOrder(interaction, 'rejected');
     if (interaction.customId === 'order:release-stock') return requestStockRelease(interaction);
+    if (interaction.customId === 'delivery:confirm-manual') return requestManualDeliveryConfirmation(interaction);
+    if (interaction.customId === 'delivery:confirm-manual:yes') return confirmManualDelivery(interaction);
+    if (interaction.customId === 'delivery:confirm-manual:no') {
+      return replyPrivate(interaction, 'Confirmação cancelada. Nada foi alterado no pedido.');
+    }
     if (interaction.customId.startsWith('delivery:retry:')) {
       return retryApprovedDelivery(interaction, interaction.customId.split(':')[2]);
     }
