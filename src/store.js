@@ -428,6 +428,15 @@ export function syncPluginKits(guildId, pluginKits) {
 
   const existingByName = new Map(config.kits.map(kit => [normalizeKitName(kit.name), kit]));
   const syncedKits = [];
+  // Names that differ only by case, "_", "-" or spaces normalize to the same key and would
+  // share one id, which breaks Discord select menus (COMPONENT_OPTION_VALUE_DUPLICATED).
+  const usedIds = new Set();
+  const uniqueId = candidate => {
+    let id = candidate && !usedIds.has(candidate) ? candidate : randomUUID().slice(0, 12);
+    while (usedIds.has(id)) id = randomUUID().slice(0, 12);
+    usedIds.add(id);
+    return id;
+  };
 
   for (const item of incoming) {
     const key = normalizeKitName(item.name);
@@ -462,7 +471,7 @@ export function syncPluginKits(guildId, pluginKits) {
           && old.displayName !== makeKitDisplayName(old.name))
       ));
     syncedKits.push({
-      id: old?.id || randomUUID().slice(0, 12),
+      id: uniqueId(old?.id),
       name: item.name,
       displayName: old?.displayName || makeKitDisplayName(item.name),
       price,
@@ -486,6 +495,7 @@ export function syncPluginKits(guildId, pluginKits) {
     .filter(kit => !incomingByName.has(normalizeKitName(kit.name)))
     .map(kit => ({
       ...kit,
+      id: uniqueId(kit.id),
       enabled: false,
       manuallyUnavailable: false,
       forSale: false,
