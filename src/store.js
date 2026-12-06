@@ -164,6 +164,21 @@ function ensureGuildConfig(guildId) {
     enabled: kit.enabled !== false
   }));
 
+  // Heal stored kits that share an id (breaks Discord select menus). Runs on every load,
+  // so it does not depend on the plugin syncing first.
+  const seenKitIds = new Set();
+  let healedKitIds = false;
+  for (const kit of config.kits) {
+    let id = String(kit.id || '');
+    if (!id || seenKitIds.has(id)) {
+      do { id = randomUUID().slice(0, 12); } while (seenKitIds.has(id));
+      kit.id = id;
+      healedKitIds = true;
+    }
+    seenKitIds.add(id);
+  }
+  if (healedKitIds) migratedLegacyPermissions = true;
+
   if (migratedLegacyPermissions) saveStore({ syncRemote: false });
   return config;
 }
