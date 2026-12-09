@@ -77,3 +77,35 @@ test('registro, consulta de kits, compras e abertura de tickets continuam acess�
     assert.equal(isInteractionAuthorized(interaction), true);
   }
 });
+
+
+test('membro que clica em Confirmar ou Recusar recebe negativa privada sem executar a ação', async () => {
+  const { MessageFlags } = await import('discord.js');
+  const { handleInteraction } = await import('../src/interactions.js');
+
+  for (const customId of ['order:approve', 'order:reject']) {
+    let response = null;
+    let stateChanges = 0;
+    const interaction = {
+      customId,
+      memberPermissions: new PermissionsBitField([]),
+      deferred: false,
+      replied: false,
+      isButton: () => true,
+      isChatInputCommand: () => false,
+      reply: async payload => { response = payload; },
+      deferUpdate: async () => { stateChanges += 1; },
+      deferReply: async () => { stateChanges += 1; },
+      editReply: async () => { stateChanges += 1; },
+      channel: { send: async () => { stateChanges += 1; } },
+      message: { edit: async () => { stateChanges += 1; } }
+    };
+
+    await handleInteraction(interaction);
+
+    assert.ok(response, customId + ': deve responder ao clique');
+    assert.match(response.content, /Administrator/);
+    assert.equal(response.flags, MessageFlags.Ephemeral);
+    assert.equal(stateChanges, 0, customId + ': nenhuma alteração pode ocorrer');
+  }
+});
