@@ -161,3 +161,157 @@ test('anexo que excede o limite marca a transcrição como incompleta', async ()
   assert.equal(result.complete, false);
   assert.equal(result.unarchivedAttachmentCount, 1);
 });
+
+
+test('repetir exportação incompleta atualiza a mesma mensagem de auditoria, sem duplicar logs', async () => {
+  const channelId = '300000000000000006';
+  const attachment = {
+    name: 'arquivo-grande.zip',
+    size: 9 * 1024 * 1024,
+    url: 'https://cdn.discordapp.com/attachments/123/456/arquivo-grande.zip'
+  };
+  const message = makeMessage({ attachments: new Map([['attachment-1', attachment]]) });
+  let page = 0;
+  const channel = {
+    id: channelId,
+    messages: {
+      fetch: async options => {
+        if (options?.before) return makeMessageCollection([]);
+        page += 1;
+        return makeMessageCollection([message]);
+      }
+    }
+  };
+
+  let sends = 0;
+  let edits = 0;
+  const savedMessages = new Map();
+  const logsChannel = {
+    id: 'logs',
+    messages: {
+      fetch: async id => savedMessages.get(id) || null
+    },
+    send: async payload => {
+      sends += 1;
+      const posted = {
+        id: 'transcript-log-' + sends,
+        edit: async nextPayload => { edits += 1; posted.payload = nextPayload; return posted; },
+        payload
+      };
+      savedMessages.set(posted.id, posted);
+      return posted;
+    }
+  };
+
+  const first = await exportTicketTranscript({
+    channel,
+    ticket: {
+      channelId,
+      guildId: '200000000000000001',
+      userId: '100000000000000001',
+      type: 'support'
+    },
+    logsChannel,
+    closedBy: { id: '100000000000000002', username: 'Admin' }
+  });
+  const second = await exportTicketTranscript({
+    channel,
+    ticket: {
+      channelId,
+      guildId: '200000000000000001',
+      userId: '100000000000000001',
+      type: 'support'
+    },
+    logsChannel,
+    closedBy: { id: '100000000000000002', username: 'Admin' },
+    previousExport: { logMessageId: first.logMessageId, attachmentGroupMessageIds: first.attachmentGroupMessageIds }
+  });
+
+  assert.equal(first.complete, false);
+  assert.equal(second.complete, false);
+  assert.equal(sends, 1, 'a nova tentativa deve editar a mensagem de transcrição existente');
+  assert.equal(edits, 1);
+  assert.equal(second.logMessageId, first.logMessageId);
+});
+
+test('repetir exportação completa reutiliza os lotes de anexos e a mensagem principal', async () => {
+  const channelId = '300000000000000007';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(Buffer.from('file'), {
+    status: 200,
+    headers: { 'content-length': '4' }
+  });
+
+  try {
+    const attachment = {
+      name: 'comprovante.png',
+      size: 4,
+      url: 'https://cdn.discordapp.com/attachments/123/789/comprovante.png'
+    };
+    const message = makeMessage({ attachments: new Map([['attachment-1', attachment]]) });
+    const channel = {
+      id: channelId,
+      messages: {
+        fetch: async options => options?.before
+          ? makeMessageCollection([])
+          : makeMessageCollection([message])
+      }
+    };
+
+    let sends = 0;
+    let edits = 0;
+    const savedMessages = new Map();
+    const logsChannel = {
+      id: 'logs',
+      messages: {
+        fetch: async id => savedMessages.get(id) || null
+      },
+      send: async payload => {
+        sends += 1;
+        const posted = {
+          id: 'log-' + sends,
+          edit: async nextPayload => { edits += 1; posted.payload = nextPayload; return posted; },
+          payload
+        };
+        savedMessages.set(posted.id, posted);
+        return posted;
+      }
+    };
+
+    const first = await exportTicketTranscript({
+      channel,
+      ticket: {
+        channelId,
+        guildId: '200000000000000001',
+        userId: '100000000000000001',
+        type: 'support'
+      },
+      logsChannel,
+      closedBy: { id: '100000000000000002', username: 'Admin' }
+    });
+    const second = await exportTicketTranscript({
+      channel,
+      ticket: {
+        channelId,
+        guildId: '200000000000000001',
+        userId: '100000000000000001',
+        type: 'support'
+      },
+      logsChannel,
+      closedBy: { id: '100000000000000002', username: 'Admin' },
+      previousExport: {
+        logMessageId: first.logMessageId,
+        attachmentGroupMessageIds: first.attachmentGroupMessageIds
+      }
+    });
+
+    assert.equal(first.complete, true);
+    assert.equal(second.complete, true);
+    assert.equal(sends, 2, 'um lote de anexos e uma transcrição são publicados só uma vez');
+    assert.equal(edits, 2, 'a nova tentativa substitui os dois registros existentes');
+    assert.deepEqual(second.attachmentGroupMessageIds, first.attachmentGroupMessageIds);
+    assert.equal(second.logMessageId, first.logMessageId);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
