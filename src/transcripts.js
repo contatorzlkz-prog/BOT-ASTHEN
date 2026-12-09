@@ -325,7 +325,7 @@ export async function exportTicketTranscript({
   return {
     exportedAt: new Date().toISOString(),
     logMessageId: posted.id,
-    attachmentGroupMessageIds: progress.attachmentGroupMessageIds.filter(Boolean),
+    attachmentGroupMessageIds: [...progress.attachmentGroupMessageIds],
     messageCount: messages.length,
     attachmentCount: allAttachments.length,
     archivedAttachmentCount: localItems.filter(item => item.uploadUrl).length,
