@@ -137,7 +137,7 @@ async function withCurrentStock(guildId, kits) {
     !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
   );
   if (!hasWeeklyKit) return kits;
-  const snapshot = await getWeeklyKitStock(guildId);
+  const snapshot = await measureInteractionStage('consulta de estoque semanal', () => getWeeklyKitStock(guildId));
   return kits.map(kit => isPermanentBackpackProduct(kit)
     ? kit
     : withWeeklyStock([kit], snapshot)[0]);
@@ -171,11 +171,25 @@ function replyPrivate(interaction, content, components = [], embeds = []) {
   return interaction.reply(payload);
 }
 
+async function measureInteractionStage(label, task, thresholdMs = 500) {
+  const startedAt = Date.now();
+  try {
+    return await task();
+  } finally {
+    const elapsedMs = Date.now() - startedAt;
+    if (elapsedMs >= thresholdMs) {
+      console.warn('[Asthen Performance] Etapa ' + label + ' levou ' + elapsedMs + ' ms.');
+    }
+  }
+}
+
 async function fetchTextChannel(guild, channelId) {
   if (!channelId) return null;
-  const channel = guild.channels.cache.get(channelId)
-    ?? await guild.channels.fetch(channelId).catch(() => null);
-  return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
+  return measureInteractionStage('consulta de canal no Discord', async () => {
+    const channel = guild.channels.cache.get(channelId)
+      ?? await guild.channels.fetch(channelId).catch(() => null);
+    return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
+  });
 }
 
 async function refreshPublishedShopPanel(guild, guildId) {
@@ -913,6 +927,8 @@ async function closeTicket(interaction) {
       console.warn('[Asthen Transcript] A transcrição foi arquivada, mas a confirmação privada não pôde ser atualizada:', error.message);
     });
 
+    interaction.__asthenIntentionalWaitMs =
+      (Number(interaction.__asthenIntentionalWaitMs) || 0) + closeDelaySeconds * 1000;
     await archiveAndDeleteTicket({
       channel: interaction.channel,
       closedById: interaction.user.id,
@@ -952,15 +968,15 @@ async function decideOrder(interaction, decision) {
   }
 
   try {
-    const logsChannel = await getRequiredOrderLogChannel(
+    const logsChannel = await measureInteractionStage('consulta do canal obrigatório #logs', () => getRequiredOrderLogChannel(
       interaction.guild, config.logsChannelId, fetchTextChannel, console
-    );
+    ));
     if (!logsChannel) return replyPrivate(interaction, 'O canal privado de logs não está configurado ou está indisponível. A aprovação foi interrompida para preservar a auditoria.');
 
     const buyersChannel = decision === 'approved'
-      ? await getOptionalBuyerAnnouncementChannel(
+      ? await measureInteractionStage('consulta do canal opcional #compradores', () => getOptionalBuyerAnnouncementChannel(
         interaction.guild, config.buyersChannelId, fetchTextChannel, console
-      )
+      ))
       : null;
 
     await interaction.deferUpdate();
@@ -972,11 +988,11 @@ async function decideOrder(interaction, decision) {
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
       try {
-        reservation = await reserveWeeklyKitStock({
+        reservation = await measureInteractionStage('reserva atômica de estoque no Supabase', () => reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
           kitId: ticket.kitId,
           requestId: reservationId
-        });
+        }), 500);
       } catch (error) {
         console.error('[Asthen Stock] Não foi possível reservar o estoque:', error);
         await interaction.followUp({
@@ -1003,10 +1019,10 @@ async function decideOrder(interaction, decision) {
       }
     }
 
-    const logWritten = await publishRequiredOrderLog(logsChannel, {
+    const logWritten = await measureInteractionStage('gravação da decisão em #logs', () => publishRequiredOrderLog(logsChannel, {
       embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
       allowedMentions: { users: [], roles: [] }
-    }, console);
+    }, console), 500);
     if (!logWritten) {
       if (reservation) {
         try {
@@ -1056,7 +1072,7 @@ async function decideOrder(interaction, decision) {
     }
 
     if (decision === 'approved') {
-      await publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console);
+      await measureInteractionStage('publicação opcional em #compradores', () => publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console));
     }
 
     if (decision === 'rejected') {
@@ -1588,7 +1604,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
 
   let result;
   try {
-    result = await deliverWithTimeoutRetry({
+    result = await measureInteractionStage('resposta da Bridge/plugin Minecraft', () => deliverWithTimeoutRetry({
       requestId,
       player: current.minecraftNick,
       platform: current.platform,
@@ -1596,7 +1612,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       guildId: current.guildId,
       ticketId: current.channelId,
       timeoutMs: 60000
-    });
+    }), 1200);
   } catch (error) {
     const timedOut = error.code === 'BRIDGE_TIMEOUT';
     const nextStatus = timedOut ? 'TIMEOUT' : 'WAITING';
