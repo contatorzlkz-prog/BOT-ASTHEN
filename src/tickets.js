@@ -167,24 +167,45 @@ export async function migrateLegacyTicketPermissions(guild) {
   return { pending: errors.length > 0, roleId, scanned: tickets.length, removed, errors };
 }
 
-export async function archiveAndDeleteTicket({ channel, closedById }) {
-  const closedAt = new Date().toISOString();
-  updateTicket(channel.id, {
-    status: 'closed',
-    closedBy: closedById,
-    closedAt
-  });
-  appendTicketHistory(channel.id, {
-    type: 'ticket_closed',
-    closedById,
-    channelId: channel.id,
-    at: closedAt
-  });
+export async function archiveAndDeleteTicket({
+  channel,
+  closedById,
+  closeDelaySeconds = CONFIG.tickets.closeDelaySeconds
+}) {
+  const delayMs = Math.max(0, Number(closeDelaySeconds) || 0) * 1000;
+  if (delayMs > 0) await sleep(delayMs);
 
-  await sleep(CONFIG.tickets.closeDelaySeconds * 1000);
+  let channelDeleted = false;
   try {
     await channel.delete('Ticket fechado');
+    channelDeleted = true;
   } catch (error) {
+    // Discord 10003 means the channel was already deleted; treat that as success.
     if (error?.code !== 10003) throw error;
+    channelDeleted = true;
   }
+
+  // Do not mark the ticket closed before Discord confirms deletion. If the API
+  // rejects the delete (for example, missing ManageChannels), keep it recoverable.
+  const closedAt = new Date().toISOString();
+  try {
+    updateTicket(channel.id, {
+      status: 'closed',
+      closedBy: closedById,
+      closedAt
+    });
+    appendTicketHistory(channel.id, {
+      type: 'ticket_closed',
+      closedById,
+      channelId: channel.id,
+      at: closedAt
+    });
+  } catch (error) {
+    // The channel is already gone; callers must not try editing the interaction
+    // response in a channel that no longer exists.
+    error.channelDeleted = channelDeleted;
+    throw error;
+  }
+
+  return { deleted: channelDeleted, closedAt };
 }
