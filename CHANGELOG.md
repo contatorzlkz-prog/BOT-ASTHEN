@@ -6,7 +6,11 @@
 ## 2.25.12 — 09/12/2026 · Fechamento confiável e sincronização limpa
 
 - Ignora a sincronização do apelido do proprietário do servidor sem gerar pendência recorrente.
-- Reduz o atraso intencional de exclusão de tickets de 3 para 1 segundo.
+- Preserva os 3 segundos de aviso antes da exclusão e exclui essa espera intencional da medição do trabalho efetivo da interação.
+- Mede separadamente consultas ao Discord, exportação de transcrições, operações de estoque no Supabase e comunicação com a Bridge/Minecraft.
+- Reutiliza as mesmas mensagens de auditoria e lotes de anexos em novas tentativas de exportação, evitando duplicações no fluxo normal de repetição.
+- Identifica explicitamente transcrições incompletas e mantém o canal aberto até uma exportação completa.
+- Adiciona testes para falhas HTTP/timeouts do Supabase, repetição de transcrição, permissões e fechamento de tickets.
 - Só marca o ticket como fechado depois que o Discord confirma a exclusão do canal; falhas de permissão mantêm o ticket recuperável.
 - Verifica a integridade da transcrição, incluindo mensagens truncadas, anexos não arquivados e falhas de envio.
 - Mantém o canal aberto quando a transcrição fica incompleta.
