@@ -867,7 +867,6 @@ async function closeTicket(interaction) {
           transcriptLastAttemptMessageCount: transcript.messageCount,
           transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
           transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
-          transcriptLastAttemptMessageId: transcript.logMessageId,
           transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
           transcriptIncompleteReason: details
         });
