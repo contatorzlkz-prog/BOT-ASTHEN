@@ -43,3 +43,32 @@ test('bot registra interações, etapas de inicialização e gravações lentas'
   assert.match(store, /Asthen Performance.*Gravação de state\.json/);
   assert.match(store, /elapsedMs >= 50/);
 });
+
+test('fechamento só tenta editar a resposta antes de excluir o canal e preserva transcrição incompleta', () => {
+  const source = read('src/interactions.js');
+  const close = functionBlock(source, 'async function closeTicket(interaction)', 'async function decideOrder');
+  const deleteCall = close.indexOf('await archiveAndDeleteTicket(');
+  const preDeleteReply = close.indexOf('await interaction.editReply({ content: finalMessage })');
+
+  assert.ok(deleteCall >= 0, 'o fechamento deve chamar archiveAndDeleteTicket');
+  assert.ok(preDeleteReply >= 0 && preDeleteReply < deleteCall,
+    'a resposta original precisa ser atualizada antes da exclusão do canal');
+  assert.match(close, /transcript\.complete !== true/,
+    'transcrições incompletas devem impedir a exclusão');
+  assert.match(close, /if \(!channelDeleted &&/,
+    'não editar a interação depois que o canal já foi excluído');
+  assert.match(close, /closeDelaySeconds/,
+    'o atraso do fechamento deve usar a configuração central');
+});
+
+test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção Administrator', () => {
+  const ui = read('src/ui.js');
+  const permissions = read('src/permissions.js');
+  const orderControls = functionBlock(ui, 'export function makeOrderControls()', 'export function makeApprovedOrderControls()');
+
+  assert.match(orderControls, /setCustomId\('order:approve'\)/);
+  assert.match(orderControls, /setCustomId\('order:reject'\)/);
+  assert.match(permissions, /'order:approve'/);
+  assert.match(permissions, /'order:reject'/);
+  assert.match(permissions, /PermissionFlagsBits\.Administrator/);
+});
