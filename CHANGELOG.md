@@ -1,7 +1,15 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.11.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.12.
 
 
 # Changelog
+
+## 2.25.12 — 09/12/2026 · Registro por prefixo e prévia de loja
+
+- Adiciona `+desregistrados` com prévia e confirmação temporária em `+desregistrados confirmar`.
+- A verificação inclui administradores e proprietário não registrados, ignora bots e preserva registros antigos ambíguos.
+- Envia lembrete por DM e remove somente o cargo `Membro`; não expulsa nem bane membros.
+- Remove a descrição comercial da prévia da loja e mostra a quantidade de itens que o plugin informa, mantendo foto, preço e disponibilidade.
+- Documenta o `Message Content Intent` necessário para o comando de prefixo.
 
 ## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
 
