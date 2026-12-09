@@ -711,10 +711,12 @@ async function main() {
       host: process.env.DKB_HOST?.trim() || '127.0.0.1',
       port: Number(process.env.DKB_PORT || 8787),
       onResult: event => {
-        void handleBridgeResult(client, event).catch(error => console.error('[Asthen Bridge] Falha ao reconciliar resultado:', error));
+        void measureSlowTask('resultado recebido do plugin/Minecraft', () => handleBridgeResult(client, event), 500)
+          .catch(error => console.error('[Asthen Bridge] Falha ao reconciliar resultado:', error));
       },
       onDeliveryUpdate: event => {
-        void handleBridgeDeliveryUpdate(client, event).catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
+        void measureSlowTask('evento de entrega recebido do plugin/Minecraft', () => handleBridgeDeliveryUpdate(client, event), 500)
+          .catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
         for (const guild of client.guilds.cache.values()) {
