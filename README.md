@@ -5,7 +5,7 @@
 Atendimento privado, catálogo de kits Bedrock e entrega integrada ao **DiscordKitBridge** no servidor Paper.
 
 <p>
-  <img src="https://img.shields.io/badge/ASTHEN-2.25.11-555B63?style=flat-square" alt="ASTHEN BOT 2.25.11">
+  <img src="https://img.shields.io/badge/ASTHEN-2.25.12-555B63?style=flat-square" alt="ASTHEN BOT 2.25.12">
   <img src="https://img.shields.io/badge/Node.js-22%2B-555B63?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
   <img src="https://img.shields.io/badge/discord.js-14.27.0-555B63?style=flat-square&logo=discord&logoColor=white" alt="discord.js 14.27.0">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions/workflows/ci.yml">
@@ -161,4 +161,4 @@ Substitua os arquivos do programa sem sobrescrever esses dados. Para detalhes de
 
 ---
 
-**ASTHEN BOT · 2.25.11**
+**ASTHEN BOT · 2.25.12**
