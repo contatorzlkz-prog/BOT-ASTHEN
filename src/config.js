@@ -34,7 +34,7 @@ export const CONFIG = {
     reviewDescription: 'Confira o kit, o preço e o jogador identificado. Confirme para abrir o ticket privado de pagamento.'
   },
   tickets: {
-    closeDelaySeconds: 3
+    closeDelaySeconds: 1
   }
 };
 
