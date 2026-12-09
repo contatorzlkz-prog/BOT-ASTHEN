@@ -72,3 +72,32 @@ test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção 
   assert.match(permissions, /'order:reject'/);
   assert.match(permissions, /PermissionFlagsBits\.Administrator/);
 });
+
+
+test('telemetria separa Discord, Supabase, Bridge e espera intencional do fechamento', () => {
+  const interactions = read('src/interactions.js');
+  const index = read('src/index.js');
+  const supabase = read('src/supabase.js');
+  const config = read('src/config.js');
+
+  assert.match(interactions, /consulta de canal no Discord/);
+  assert.match(interactions, /reserva atômica de estoque no Supabase/);
+  assert.match(interactions, /resposta da Bridge\/plugin Minecraft/);
+  assert.match(interactions, /exportação da transcrição do ticket/);
+  assert.match(supabase, /Supabase .* levou .* ms/);
+  assert.match(index, /intentionalWaitMs/);
+  assert.match(index, /effectiveMs/);
+  assert.match(config, /closeDelaySeconds: 3/);
+  assert.match(interactions, /interaction\.__asthenIntentionalWaitMs/);
+});
+
+test('tentativas repetidas de exportação reutilizam os IDs de auditoria e não criam eventos duplicados', () => {
+  const interactions = read('src/interactions.js');
+  const transcripts = read('src/transcripts.js');
+  const close = functionBlock(interactions, 'async function closeTicket(interaction)', 'async function decideOrder');
+  assert.match(close, /previousExport:/);
+  assert.match(close, /onProgress:/);
+  assert.match(close, /transcript-incomplete:' \+ interaction\.channelId/);
+  assert.match(transcripts, /sendOrReplaceLogMessage/);
+  assert.match(transcripts, /attachmentGroupMessageIds/);
+});
