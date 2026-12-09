@@ -38,7 +38,7 @@ test('bot registra interações, etapas de inicialização e gravações lentas'
   const index = read('src/index.js');
   const store = read('src/store.js');
   assert.match(index, /Asthen Performance.*Interação/);
-  assert.match(index, /elapsedMs >= 1200/);
+  assert.match(index, /effectiveMs >= 1200/);
   assert.match(index, /measureSlowTask/);
   assert.match(store, /Asthen Performance.*Gravação de state\.json/);
   assert.match(store, /elapsedMs >= 50/);
