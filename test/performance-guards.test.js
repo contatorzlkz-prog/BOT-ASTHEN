@@ -66,8 +66,10 @@ test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção 
   const permissions = read('src/permissions.js');
   const orderControls = functionBlock(ui, 'export function makeOrderControls()', 'export function makeApprovedOrderControls()');
 
+  assert.match(orderControls, /setCustomId\('ticket:close'\)/);
   assert.match(orderControls, /setCustomId\('order:approve'\)/);
   assert.match(orderControls, /setCustomId\('order:reject'\)/);
+  assert.match(orderControls, /setCustomId\('pix:copy'\)/);
   assert.match(permissions, /'order:approve'/);
   assert.match(permissions, /'order:reject'/);
   assert.match(permissions, /PermissionFlagsBits\.Administrator/);
