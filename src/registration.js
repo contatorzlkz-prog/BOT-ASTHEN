@@ -114,9 +114,9 @@ export async function syncMinecraftNickname(member, minecraftNick) {
     throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
   }
   if (member.nickname === nick || member.displayName === nick) return false;
-  if (member.id === member.guild.ownerId) {
-    throw new Error('O Discord não permite que o bot altere o apelido do proprietário do servidor.');
-  }
+  // The guild owner cannot have their nickname changed by bots. Treat this as an intentional skip,
+  // not a synchronization failure, so startup reconciliation does not report a permanent pending item.
+  if (member.id === member.guild.ownerId) return false;
 
   let botMember = member.guild.members.me;
   if (!botMember && typeof member.guild.members.fetchMe === 'function') {
