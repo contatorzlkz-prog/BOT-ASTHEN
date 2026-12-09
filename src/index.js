@@ -657,9 +657,17 @@ async function main() {
       }
     } finally {
       const elapsedMs = Date.now() - startedAt;
-      if (elapsedMs >= 1200) {
+      const intentionalWaitMs = Math.min(
+        elapsedMs,
+        Math.max(0, Number(interaction.__asthenIntentionalWaitMs) || 0)
+      );
+      const effectiveMs = Math.max(0, elapsedMs - intentionalWaitMs);
+      if (effectiveMs >= 1200) {
+        const intentionalNote = intentionalWaitMs > 0
+          ? ' de trabalho + ' + intentionalWaitMs + ' ms de espera intencional (total ' + elapsedMs + ' ms)'
+          : ' para concluir';
         console.warn('[Asthen Performance] Interação ' + interactionKind +
-          ' levou ' + elapsedMs + ' ms para concluir.');
+          ' levou ' + effectiveMs + ' ms' + intentionalNote + '.');
       }
     }
   });
