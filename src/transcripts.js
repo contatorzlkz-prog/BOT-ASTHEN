@@ -10,6 +10,14 @@ const MAX_TRANSCRIPT_BYTES = 7 * 1024 * 1024;
 const UPLOAD_GROUP_COUNT = 5;
 const UPLOAD_GROUP_BYTES = 16 * 1024 * 1024;
 
+function logSlowTranscriptStage(label, startedAt, context = '') {
+  const elapsedMs = Date.now() - startedAt;
+  if (elapsedMs >= 500) {
+    console.warn('[Asthen Performance] Transcrição · ' + label + ' levou ' + elapsedMs + ' ms.' +
+      (context ? ' ' + context : ''));
+  }
+}
+
 function isMissingDiscordMessage(error) {
   const code = Number(error?.code ?? error?.rawError?.code);
   return code === 10008 || code === 10003 || error?.status === 404;
@@ -170,7 +178,10 @@ export async function exportTicketTranscript({
     });
   };
 
+  const messageFetchStartedAt = Date.now();
   const { messages, truncated } = await fetchChannelMessages(channel);
+  logSlowTranscriptStage('leitura do histórico do ticket', messageFetchStartedAt,
+    'ticket ' + ticket.channelId + ' · ' + messages.length + ' mensagem(ns).');
   const archiveDir = path.join(getStoreDataDir(), 'archives', String(ticket.guildId), String(ticket.channelId));
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   if (process.platform !== 'win32') {
@@ -180,6 +191,7 @@ export async function exportTicketTranscript({
   const allAttachments = [];
   let attachmentIndex = 0;
   let totalArchivedBytes = 0;
+  let attachmentDownloadMs = 0;
   for (const message of messages) {
     for (const attachment of message.attachments.values()) {
       attachmentIndex += 1;
@@ -198,7 +210,9 @@ export async function exportTicketTranscript({
       } else {
         const fileName = String(attachmentIndex).padStart(3, '0') + '-' + item.name;
         const target = path.join(archiveDir, fileName);
+        const downloadStartedAt = Date.now();
         const result = await downloadAttachment(attachment, target);
+        attachmentDownloadMs += Date.now() - downloadStartedAt;
         if (result.ok && totalArchivedBytes + result.bytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
           item.localPath = target;
           item.size = result.bytes;
@@ -213,6 +227,10 @@ export async function exportTicketTranscript({
       allAttachments.push({ messageId: message.id, item });
     }
   }
+  if (attachmentDownloadMs >= 500) {
+    console.warn('[Asthen Performance] Transcrição · download de anexos levou ' +
+      attachmentDownloadMs + ' ms. ticket ' + ticket.channelId + ' · ' + attachmentIndex + ' anexo(s).');
+  }
 
   const uploadedGroups = [];
   let failedAttachmentUploadGroups = 0;
@@ -220,6 +238,7 @@ export async function exportTicketTranscript({
   const attachmentGroups = groupAttachments(localItems);
   for (const [index, group] of attachmentGroups.entries()) {
     const previousMessageId = progress.attachmentGroupMessageIds[index] || null;
+    const uploadStartedAt = Date.now();
     try {
       const uploaded = await sendOrReplaceLogMessage(logsChannel, previousMessageId, {
         content: 'Anexos arquivados do ticket ' + ticket.channelId +
@@ -236,6 +255,9 @@ export async function exportTicketTranscript({
       failedAttachmentUploadGroups += 1;
       for (const item of group) item.reason = 'upload no Discord falhou';
       console.warn('[Asthen Transcript] Anexos mantidos no arquivo local, mas não enviados aos logs:', error.message);
+    } finally {
+      logSlowTranscriptStage('upload de lote de anexos', uploadStartedAt,
+        'ticket ' + ticket.channelId + ' · lote ' + (index + 1) + '/' + attachmentGroups.length + '.');
     }
   }
 
@@ -312,12 +334,19 @@ export async function exportTicketTranscript({
     try { fs.chmodSync(localTranscript, 0o600); } catch {}
   }
 
-  const posted = await sendOrReplaceLogMessage(logsChannel, progress.logMessageId, {
-    content: 'Transcrição arquivada · ticket ' + ticket.channelId +
-      ' · ' + messages.length + ' mensagens · ' + allAttachments.length + ' anexo(s).',
-    files: [{ attachment: buffer, name: filename }],
-    allowedMentions: { parse: [] }
-  });
+  const summaryUploadStartedAt = Date.now();
+  let posted;
+  try {
+    posted = await sendOrReplaceLogMessage(logsChannel, progress.logMessageId, {
+      content: 'Transcrição arquivada · ticket ' + ticket.channelId +
+        ' · ' + messages.length + ' mensagens · ' + allAttachments.length + ' anexo(s).',
+      files: [{ attachment: buffer, name: filename }],
+      allowedMentions: { parse: [] }
+    });
+  } finally {
+    logSlowTranscriptStage('envio da transcrição para #logs', summaryUploadStartedAt,
+      'ticket ' + ticket.channelId + '.');
+  }
   progress.logMessageId = posted.id;
   await persistProgress();
 
