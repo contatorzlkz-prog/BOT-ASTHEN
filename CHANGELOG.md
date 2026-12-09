@@ -1,7 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.11.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.12.
 
 
 # Changelog
+
+## 2.25.12 — 09/12/2026 · Fechamento confiável e sincronização limpa
+
+- Ignora a sincronização do apelido do proprietário do servidor sem gerar pendência recorrente.
+- Reduz o atraso intencional de exclusão de tickets de 3 para 1 segundo.
+- Só marca o ticket como fechado depois que o Discord confirma a exclusão do canal; falhas de permissão mantêm o ticket recuperável.
+- Verifica a integridade da transcrição, incluindo mensagens truncadas, anexos não arquivados e falhas de envio.
+- Mantém o canal aberto quando a transcrição fica incompleta.
+- Atualiza a resposta efêmera antes da exclusão do canal, evitando editar a mensagem original depois da remoção e o erro 10008.
+- Adiciona testes de regressão para apelido do proprietário, exclusão de tickets, transcrições e botões administrativos.
 
 ## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
 
