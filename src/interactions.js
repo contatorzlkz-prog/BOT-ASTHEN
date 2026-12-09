@@ -817,7 +817,16 @@ async function closeTicket(interaction) {
         channel: interaction.channel,
         ticket,
         logsChannel,
-        closedBy: interaction.user
+        closedBy: interaction.user,
+        previousExport: {
+          logMessageId: ticket.transcriptLastAttemptMessageId,
+          attachmentGroupMessageIds: ticket.transcriptAttachmentGroupMessageIds || []
+        },
+        onProgress: progress => updateTicket(interaction.channelId, {
+          transcriptLastAttemptAt: progress.updatedAt,
+          transcriptLastAttemptMessageId: progress.logMessageId,
+          transcriptAttachmentGroupMessageIds: progress.attachmentGroupMessageIds
+        })
       });
       const transcriptElapsedMs = Date.now() - transcriptStartedAt;
       if (transcriptElapsedMs >= 1200) {
@@ -844,11 +853,13 @@ async function closeTicket(interaction) {
           transcriptLastAttemptMessageCount: transcript.messageCount,
           transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
           transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
+          transcriptLastAttemptMessageId: transcript.logMessageId,
+          transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
           transcriptIncompleteReason: details
         });
         appendTicketHistory(interaction.channelId, {
           type: 'transcript_incomplete',
-          eventId: 'transcript-incomplete:' + interaction.channelId + ':' + transcript.exportedAt,
+          eventId: 'transcript-incomplete:' + interaction.channelId,
           logMessageId: transcript.logMessageId,
           localTranscriptPath: transcript.localTranscriptPath,
           reason: details,
@@ -871,6 +882,8 @@ async function closeTicket(interaction) {
         transcriptExportedBy: interaction.user.id,
         transcriptMessageCount: transcript.messageCount,
         transcriptAttachmentCount: transcript.attachmentCount,
+        transcriptLogMessageId: transcript.logMessageId,
+        transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
         transcriptIncomplete: false,
         transcriptIncompleteReason: null
       });
