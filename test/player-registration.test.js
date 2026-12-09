@@ -167,6 +167,22 @@ test('apelido já correto não exige permissão nem gera atualização', async (
   assert.equal(await syncMinecraftNickname(member, 'Player_MC'), false);
 });
 
+test('proprietário do servidor é ignorado sem gerar pendência de apelido', async () => {
+  let nicknameCalls = 0;
+  const ownerId = '100000000000000099';
+  const member = {
+    id: ownerId,
+    nickname: 'Discord_Owner',
+    displayName: 'Discord_Owner',
+    guild: { ownerId, members: {} },
+    roles: {},
+    setNickname: async () => { nicknameCalls += 1; }
+  };
+
+  assert.equal(await syncMinecraftNickname(member, 'Minecraft_Owner'), false);
+  assert.equal(nicknameCalls, 0);
+});
+
 test('sincronização do apelido informa quando falta Gerenciar apelidos', async () => {
   const member = {
     id: '100000000000000043',
