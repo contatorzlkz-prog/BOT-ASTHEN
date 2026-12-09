@@ -794,6 +794,7 @@ async function closeTicket(interaction) {
   if (!logsChannel) return replyPrivate(interaction, 'Não posso fechar este ticket sem arquivar a conversa. Confira se o canal #logs existe e se o bot consegue enviar mensagens e anexos nele.');
 
   closingTickets.add(interaction.channelId);
+  let channelDeleted = false;
   try {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
@@ -811,18 +812,67 @@ async function closeTicket(interaction) {
 
     let transcript = null;
     if (!ticket.transcriptExportedAt) {
+      const transcriptStartedAt = Date.now();
       transcript = await exportTicketTranscript({
         channel: interaction.channel,
         ticket,
         logsChannel,
         closedBy: interaction.user
       });
+      const transcriptElapsedMs = Date.now() - transcriptStartedAt;
+      if (transcriptElapsedMs >= 1200) {
+        console.warn('[Asthen Performance] Exportação da transcrição do ticket ' +
+          interaction.channelId + ' levou ' + transcriptElapsedMs + ' ms.');
+      }
+
+      if (transcript.complete !== true) {
+        const details = [
+          transcript.truncated ? 'limite de mensagens atingido' : null,
+          transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
+          transcript.unarchivedAttachmentCount
+            ? transcript.unarchivedAttachmentCount + ' anexo(s) não arquivado(s)'
+            : null,
+          transcript.failedAttachmentUploadGroups
+            ? transcript.failedAttachmentUploadGroups + ' lote(s) de anexos não enviado(s) a #logs'
+            : null
+        ].filter(Boolean).join('; ') || 'exportação incompleta';
+
+        updateTicket(interaction.channelId, {
+          transcriptIncomplete: true,
+          transcriptLastAttemptAt: transcript.exportedAt,
+          transcriptLastAttemptMessageId: transcript.logMessageId,
+          transcriptLastAttemptMessageCount: transcript.messageCount,
+          transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
+          transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
+          transcriptIncompleteReason: details
+        });
+        appendTicketHistory(interaction.channelId, {
+          type: 'transcript_incomplete',
+          eventId: 'transcript-incomplete:' + interaction.channelId + ':' + transcript.exportedAt,
+          logMessageId: transcript.logMessageId,
+          localTranscriptPath: transcript.localTranscriptPath,
+          reason: details,
+          messageCount: transcript.messageCount,
+          attachmentCount: transcript.attachmentCount
+        });
+
+        await interaction.editReply({
+          content: 'A transcrição foi preservada parcialmente em #logs e no arquivo local, mas está incompleta (' +
+            details + '). O canal foi mantido e NÃO será excluído. Corrija a exportação e tente fechar novamente.'
+        }).catch(error => {
+          console.warn('[Asthen Transcript] Não foi possível atualizar a resposta privada da transcrição incompleta:', error.message);
+        });
+        return;
+      }
+
       updateTicket(interaction.channelId, {
         transcriptExportedAt: transcript.exportedAt,
         transcriptMessageId: transcript.logMessageId,
         transcriptExportedBy: interaction.user.id,
         transcriptMessageCount: transcript.messageCount,
-        transcriptAttachmentCount: transcript.attachmentCount
+        transcriptAttachmentCount: transcript.attachmentCount,
+        transcriptIncomplete: false,
+        transcriptIncompleteReason: null
       });
       appendTicketHistory(interaction.channelId, {
         type: 'transcript_exported',
@@ -833,26 +883,43 @@ async function closeTicket(interaction) {
       });
     }
 
+    const closeDelaySeconds = Math.max(0, Number(CONFIG.tickets.closeDelaySeconds) || 0);
     await interaction.channel.send({
-      content: 'Este atendimento foi arquivado em #logs por ' + interaction.user.toString() + '. O canal será excluído em 3 segundos.',
+      content: 'Este atendimento foi arquivado em #logs por ' + interaction.user.toString() +
+        '. O canal será excluído em ' + closeDelaySeconds + ' segundo(s).',
       allowedMentions: { users: [interaction.user.id], roles: [] }
     });
-    await archiveAndDeleteTicket({ channel: interaction.channel, closedById: interaction.user.id });
-    await interaction.editReply({
-      content: transcript
-        ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexo(s).'
-        : 'Ticket já possuía uma transcrição arquivada em #logs e foi fechado.'
+
+    // Edit the ephemeral response BEFORE deleting the channel. Discord can invalidate
+    // the interaction's original message as part of channel deletion (10008).
+    // A failed status edit is non-fatal; the durable transcript is already in #logs.
+    const finalMessage = transcript
+      ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexo(s).'
+      : 'Ticket já possuía uma transcrição arquivada em #logs e será fechado.';
+    await interaction.editReply({ content: finalMessage }).catch(error => {
+      console.warn('[Asthen Transcript] A transcrição foi arquivada, mas a confirmação privada não pôde ser atualizada:', error.message);
     });
+
+    await archiveAndDeleteTicket({
+      channel: interaction.channel,
+      closedById: interaction.user.id,
+      closeDelaySeconds
+    });
+    channelDeleted = true;
   } catch (error) {
+    if (error?.channelDeleted) channelDeleted = true;
     console.error('[Asthen Transcript] Não foi possível arquivar/fechar o ticket:', error);
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply('Não consegui concluir o arquivamento. O canal foi mantido para não perder a conversa. Verifique as permissões e o tamanho dos anexos e tente novamente.').catch(() => {});
+    if (!channelDeleted && (interaction.deferred || interaction.replied)) {
+      await interaction.editReply({
+        content: 'Não consegui concluir o fechamento. O canal foi mantido para não perder a conversa. Verifique as permissões e tente novamente.'
+      }).catch(replyError => {
+        console.warn('[Asthen Transcript] Não foi possível enviar a mensagem privada de falha:', replyError.message);
+      });
     }
   } finally {
     closingTickets.delete(interaction.channelId);
   }
 }
-
 
 async function decideOrder(interaction, decision) {
   const ticket = getTicket(interaction.channelId);
