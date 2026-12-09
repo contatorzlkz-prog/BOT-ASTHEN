@@ -92,6 +92,8 @@ test('telemetria separa Discord, Supabase, Bridge e espera intencional do fecham
   assert.match(transcripts, /envio da transcrição para #logs/);
   assert.match(index, /intentionalWaitMs/);
   assert.match(index, /effectiveMs/);
+  assert.match(index, /resultado recebido do plugin\/Minecraft/);
+  assert.match(index, /evento de entrega recebido do plugin\/Minecraft/);
   assert.match(config, /closeDelaySeconds: 3/);
   assert.match(interactions, /interaction\.__asthenIntentionalWaitMs/);
 });
