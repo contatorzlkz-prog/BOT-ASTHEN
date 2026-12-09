@@ -69,6 +69,7 @@ test('registro, consulta de kits, compras e abertura de tickets continuam acessÃ
     { isButton: () => true, customId: 'shop:catalog' },
     { isButton: () => true, customId: 'shop:buy:kit' },
     { isButton: () => true, customId: 'shop:confirm:revision' },
+    { isButton: () => true, customId: 'pix:copy' },
     { isButton: () => true, customId: 'support:open:server' },
     { isStringSelectMenu: () => true, customId: 'support:select' }
   ];
