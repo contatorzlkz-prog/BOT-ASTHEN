@@ -78,6 +78,7 @@ test('telemetria separa Discord, Supabase, Bridge e espera intencional do fecham
   const interactions = read('src/interactions.js');
   const index = read('src/index.js');
   const supabase = read('src/supabase.js');
+  const transcripts = read('src/transcripts.js');
   const config = read('src/config.js');
 
   assert.match(interactions, /consulta de canal no Discord/);
@@ -85,6 +86,10 @@ test('telemetria separa Discord, Supabase, Bridge e espera intencional do fecham
   assert.match(interactions, /resposta da Bridge\/plugin Minecraft/);
   assert.match(interactions, /exportação da transcrição do ticket/i);
   assert.match(supabase, /Supabase .* levou .* ms/);
+  assert.match(transcripts, /leitura do histórico do ticket/);
+  assert.match(transcripts, /download de anexos/);
+  assert.match(transcripts, /upload de lote de anexos/);
+  assert.match(transcripts, /envio da transcrição para #logs/);
   assert.match(index, /intentionalWaitMs/);
   assert.match(index, /effectiveMs/);
   assert.match(config, /closeDelaySeconds: 3/);
