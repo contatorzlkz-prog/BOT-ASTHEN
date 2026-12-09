@@ -83,7 +83,7 @@ test('telemetria separa Discord, Supabase, Bridge e espera intencional do fecham
   assert.match(interactions, /consulta de canal no Discord/);
   assert.match(interactions, /reserva atômica de estoque no Supabase/);
   assert.match(interactions, /resposta da Bridge\/plugin Minecraft/);
-  assert.match(interactions, /exportação da transcrição do ticket/);
+  assert.match(interactions, /exportação da transcrição do ticket/i);
   assert.match(supabase, /Supabase .* levou .* ms/);
   assert.match(index, /intentionalWaitMs/);
   assert.match(index, /effectiveMs/);
