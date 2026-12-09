@@ -1,4 +1,4 @@
-# Guia operacional do ASTHEN BOT 2.25.11
+# Guia operacional do ASTHEN BOT 2.25.12
 
 Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md); a publicação da API por HTTPS está em [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
 
@@ -54,7 +54,16 @@ Após o clique de confirmação, o bot aguarda três segundos, grava o cadastro 
 
 O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**, além de acesso a `#registro` e `#logs`. Posicione o cargo do bot acima de `Membro` e dos cargos dos jogadores. Se uma etapa falhar, o cadastro continua salvo e a pendência é reportada; corrija as permissões e deixe a reconciliação tentar novamente.
 
+Para usar a varredura de não registrados, ative também **Message Content Intent** em Discord Developer Portal → sua aplicação → Bot → Privileged Gateway Intents. O bot usa essa permissão para reconhecer comandos com prefixo `+` em mensagens de qualquer canal.
+
 Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para os campos armazenados, validação do nick e detalhes da confirmação.
+
+### Varredura manual de não registrados
+
+- `+desregistrados`: consulta os membros e apresenta uma prévia, sem enviar DMs nem alterar cargos.
+- `+desregistrados confirmar`: confirma a prévia do mesmo administrador, válida por 2 minutos; envia a DM e remove somente o cargo `Membro` de quem não tem registro confirmado.
+
+O comando pode ser usado em qualquer canal do servidor, mas exige `Administrator`. Administradores e o proprietário também recebem a DM e entram na verificação quando não estão registrados. Contas de bot são ignoradas; registros antigos sem vínculo confiável com o servidor são preservados. A ação não expulsa nem bane ninguém. O bot precisa de `Gerenciar cargos`, e seu cargo deve ficar acima de `Membro`.
 
 ## 4. Comandos do Discord
 
@@ -68,7 +77,7 @@ O código registra **quatro comandos de topo**. Eles têm a permissão padrão `
 | `/backup criar` | Cria e verifica um backup manual. |
 | `/minecraft status` | Mostra API/Bridge, conexão do plugin, fila, catálogo e saúde do Supabase. |
 
-Há cinco subcomandos no total: um de `kit`, um de `videos`, dois de `backup` e um de `minecraft`. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
+Há cinco subcomandos no total: um de `kit`, um de `videos`, dois de `backup` e um de `minecraft`. Além deles, há o comando de prefixo `+desregistrados` descrito acima. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
 
 A mesma regra `Administrator` protege as interações administrativas: aprovar/rejeitar pedidos, fechar tickets, liberar estoque, recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
 
@@ -78,7 +87,7 @@ A loja atual é **Bedrock**. O fluxo de compra não pergunta ao cliente se desej
 
 O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e configure seu preço e disponibilidade pelo plugin. O bot recebe a lista por sincronização e a apresenta no canal `#kits`.
 
-`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
+`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). A descrição comercial deixa de aparecer na prévia do cliente; a prévia mantém imagem, preço, venda e estoque e exibe a quantidade de itens cadastrados. O plugin atualmente envia somente essa quantidade, não a lista com o nome de cada item. Não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
 
 **Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
 
