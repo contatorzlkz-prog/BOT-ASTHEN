@@ -46,6 +46,9 @@ jobs:
           python -m pip install --disable-pip-version-check Pillow
           python desktop/scripts/generate-icon.py
 
+      - name: Sincronizar versão do bot e da central
+        run: node desktop/scripts/set-version.mjs
+
       - name: Build NSIS installer and publish release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -73,5 +76,5 @@ jobs:
           $name = "ASTHEN-CENTRAL-v$version-setup.exe"
           Copy-Item $built.FullName $name -Force
           $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name" | Set-Content "$name.sha256" -NoNewline
+          "$hash  $name" | Set-Content "$name.sha256" -NoNewline -Encoding ascii
           gh release upload $tag $name "$name.sha256" --clobber
