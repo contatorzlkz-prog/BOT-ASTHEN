@@ -201,9 +201,13 @@ test('edição do cartão de pagamento mantém os anexos e nunca publica uma có
 
 test('painel de registro existente é editado e as cópias antigas são removidas', () => {
   const source = readFileSync(new URL('../src/registration.js', import.meta.url), 'utf8');
-  assert.match(source, /message\.edit\(makeRegistrationPanel\(\)\)/);
-  assert.match(source, /duplicate\.delete\(\)/);
-  assert.doesNotMatch(source, /registrationPanelVersion === REGISTRATION_PANEL_VERSION/);
+  const start = source.indexOf('export async function refreshRegistrationPanel(');
+  const end = source.indexOf('\nexport async function applyRegisteredIdentity', start);
+  assert.ok(start >= 0 && end > start);
+  const refresh = source.slice(start, end);
+  assert.match(refresh, /message\.edit\(makeRegistrationPanel\(\)\)/);
+  assert.match(refresh, /duplicate\.delete\(\)/);
+  assert.doesNotMatch(refresh, /registrationPanelVersion === REGISTRATION_PANEL_VERSION/);
 });
 
 test('decisão do pedido atualiza o painel sem publicar novos registros separados', () => {
