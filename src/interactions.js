@@ -655,6 +655,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       name: stockedKit.name,
       displayName: stockedKit.displayName || makeKitDisplayName(stockedKit.name),
       price: stockedKit.price,
+      priceCents: stockedKit.priceCents,
       description: stockedKit.description,
       itemCount: stockedKit.itemCount,
       imageUrl: stockedKit.imageUrl || '',
@@ -791,6 +792,87 @@ async function cancelPurchase(interaction, requestedRevision) {
     content: 'Compra cancelada. Nenhum ticket foi aberto.',
     embeds: [],
     components: []
+  });
+}
+
+
+function kitPriceCents(kit) {
+  if (Number.isSafeInteger(kit?.priceCents) && kit.priceCents > 0) return kit.priceCents;
+  const raw = String(kit?.price || '').trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+  const normalized = raw.includes(',')
+    ? raw.replace(/\./g, '').replace(',', '.')
+    : raw;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) && amount > 0 && amount <= 999999.99
+    ? Math.round(amount * 100) : null;
+}
+
+function makeCouponModal(revision) {
+  const input = new TextInputBuilder()
+    .setCustomId('code')
+    .setLabel('Código do cupom')
+    .setPlaceholder('Ex.: ASTHEN10')
+    .setMinLength(3)
+    .setMaxLength(24)
+    .setRequired(true);
+  return new ModalBuilder()
+    .setCustomId('shop:coupon-submit:' + revision)
+    .setTitle('Aplicar cupom')
+    .addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+async function openPurchaseCouponModal(interaction, requestedRevision) {
+  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
+    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Abra o catálogo novamente.');
+  }
+  if (draft.coupon) return replyPrivate(interaction, 'Já existe um cupom aplicado. Remova-o antes de trocar o código.');
+  return interaction.showModal(makeCouponModal(requestedRevision));
+}
+
+async function applyPurchaseCoupon(interaction, requestedRevision) {
+  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
+    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Abra o catálogo novamente.');
+  }
+  const code = interaction.fields.getTextInputValue('code').trim();
+  const subtotalCents = kitPriceCents(draft.kit);
+  if (!subtotalCents) return replyPrivate(interaction, 'O preço deste kit não está disponível para aplicar um cupom.');
+  const preview = previewCoupon(interaction.guildId, code, interaction.user.id, subtotalCents);
+  if (!preview.ok) return replyPrivate(interaction, preview.reason || 'Não foi possível aplicar esse cupom.');
+
+  draft.coupon = {
+    code: preview.code,
+    type: preview.type,
+    value: preview.value,
+    discountCents: preview.discountCents,
+    originalPriceCents: preview.originalPriceCents,
+    finalPriceCents: preview.finalPriceCents,
+    discountLabel: preview.discountLabel
+  };
+  draft.revision = randomUUID().slice(0, 8);
+  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+  return interaction.update({
+    content: 'Cupom ' + preview.code + ' aplicado. Desconto de ' +
+      formatBrlCents(preview.discountCents) + ' no pedido.',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePurchaseReviewControls(draft)]
+  });
+}
+
+async function removePurchaseCoupon(interaction, requestedRevision) {
+  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
+    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Confira a mensagem mais recente da loja.');
+  }
+  if (!draft.coupon) return replyPrivate(interaction, 'Não há cupom aplicado neste pedido.');
+  delete draft.coupon;
+  draft.revision = randomUUID().slice(0, 8);
+  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+  return interaction.update({
+    content: 'Cupom removido. O pedido voltou ao valor original.',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePurchaseReviewControls(draft)]
   });
 }
 
