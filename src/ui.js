@@ -103,7 +103,7 @@ export function makeRegistrationPanel() {
       'Vincule seu Discord ao nick Minecraft para liberar o acesso ao servidor.\n\n' +
       'Informe seu nick, confira os dados e confirme. Após a validação, o cargo Membro será liberado e este canal ficará oculto para você.'
     )
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' });
+    .setFooter({ text: 'Minecraft Bedrock' });
   const button = new ButtonBuilder()
     .setCustomId('registration:open')
     .setLabel('Registrar Minecraft')
@@ -470,9 +470,10 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     : 'Realize o pagamento via Pix e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xB88632))
-    .setTitle('Pagamento · ' + displayKitName(kit))
+    .setTitle('Pagamento')
     .setDescription(description)
     .addFields(
+      { name: 'Kit', value: displayKitName(kit), inline: true },
       { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
       { name: 'Nick Minecraft', value: String(minecraftNick || 'Não cadastrado'), inline: true }
     );
@@ -484,7 +485,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     );
   }
   if (!freeOfCharge) embed.setImage('attachment://pix-keybytes.png');
-  return embed.setFooter({ text: 'ASTHEN · Pagamento' }).setTimestamp();
+  return embed.setFooter({ text: 'Pagamento' }).setTimestamp();
 }
 
 export function makeDeliveryMessage(result) {
@@ -552,9 +553,9 @@ export function makeDeliveryEmbed(result) {
       { name: 'Jogador', value: String(result.player || '—'), inline: true },
       { name: 'Kit', value: String(result.kit || '—'), inline: true },
       { name: 'Plataforma', value: result.platform === 'bedrock' ? 'Bedrock' : result.platform === 'java' ? 'Java' : '—', inline: true },
-      { name: 'Status interno', value: status, inline: true }
+      { name: 'Situação', value: delivered ? 'Concluída' : pending ? 'Aguardando' : 'Em análise', inline: true }
     )
-    .setFooter({ text: 'ASTHEN · Diagnóstico interno' })
+    .setFooter({ text: 'Entrega' })
     .setTimestamp();
 }
 
@@ -649,12 +650,13 @@ export function makeManualDeliveryConfirmRow(ticketId = '') {
   );
 }
 
-export function makeCloseRow(ticketId = '') {
+export function makeCloseRow(ticketId = '', disabled = false) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close' + (ticketId ? ':' + ticketId : ''))
       .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary)
+      .setDisabled(Boolean(disabled))
   );
 }
 
@@ -702,7 +704,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
         inline: false
       }] : [])
     )
-    .setFooter({ text: 'ASTHEN · Registro interno' })
+    .setFooter({ text: 'Registro interno' })
     .setTimestamp();
 }
 
@@ -735,42 +737,48 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
       { name: 'Entrega', value: statusLabels[state] || state, inline: true },
       ...(ticket.couponCode ? [{ name: 'Cupom', value: String(ticket.couponCode), inline: true }] : [])
     )
-    .setFooter({ text: 'ASTHEN · Painel interno · Pedido ' + String(ticket.channelId || 'sem ID') })
+    .setFooter({ text: 'Pedido ' + String(ticket.channelId || 'sem ID') })
     .setTimestamp();
 }
 
-export function makeOrderStaffControls(ticketId, state = 'pending', freeOfCharge = false, retryMode = 'new', canReleaseStock = false) {
+export function makeOrderStaffControls(
+  ticketId,
+  state = 'pending',
+  freeOfCharge = false,
+  retryMode = 'new',
+  canReleaseStock = false,
+  canCloseTicket = false
+) {
+  let rows = [];
   if (state === 'pending') {
-    return [freeOfCharge ? makeFreeOrderControls(ticketId) : makeOrderControls(ticketId)];
-  }
-  if (state === 'pending-delivery') {
-    return [makeManualDeliveryControls(ticketId)];
-  }
-  if (state === 'failed') {
-    return [
+    rows = [freeOfCharge ? makeFreeOrderControls(ticketId) : makeOrderControls(ticketId)];
+  } else if (state === 'pending-delivery') {
+    rows = [makeManualDeliveryControls(ticketId), makeCloseRow(ticketId, true)];
+  } else if (state === 'failed') {
+    rows = [
       makeDeliveryRetryControls(retryMode, ticketId),
-      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
+      makeCloseRow(ticketId, !canCloseTicket)
     ];
-  }
-  if (state === 'approved' || state === 'processing') {
-    return [];
-  }
-  if (state === 'delivered') {
-    return [
+  } else if (state === 'approved' || state === 'processing') {
+    rows = [makeCloseRow(ticketId, true)];
+  } else if (state === 'delivered') {
+    rows = [
       ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
       makeCloseRow(ticketId)
     ];
+  } else if (state === 'rejected' || state === 'cancelled' || state === 'closed') {
+    rows = [makeCloseRow(ticketId)];
   }
-  if (state === 'rejected' || state === 'cancelled' || state === 'closed') {
-    return [makeCloseRow(ticketId)];
-  }
-  return [];
+
+  const buttons = rows.flatMap(row => row.components);
+  return buttons.length ? [new ActionRowBuilder().addComponents(...buttons.slice(0, 5))] : [];
 }
 
 export function makeBuyerAnnouncement(ticket) {
   return new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
-    .setTitle('Nova compra no ASTHEN')
+    .setTitle('Nova compra')
     .setDescription('Kit **' + displayKitName({
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
