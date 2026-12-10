@@ -394,7 +394,7 @@ export function makePurchaseReviewEmbed(draft) {
       { name: 'Itens', value: itemCount, inline: true }
     );
   if (isPermanentBackpackProduct(draft.kit)) {
-    embed.addFields({ name: 'Tipo', value: 'Permanente · uma por jogador', inline: true });
+    embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
   } else if (Number.isInteger(draft.kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque semanal',
