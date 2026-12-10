@@ -115,7 +115,7 @@ export function makeSupportPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Atendimento')
-    .setFooter({ text: 'ASTHEN · Atendimento' })
+    .setFooter({ text: 'Atendimento' })
     .setDescription(
       'Escolha o assunto. Um canal privado será aberto para você conversar com a equipe.\n\n' +
       'Conte o que aconteceu e envie imagens ou mensagens de erro quando forem úteis.'
@@ -139,8 +139,8 @@ export function makeSupportPanel() {
 export function makeShopPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Loja ASTHEN')
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
+    .setTitle('Loja')
+    .setFooter({ text: 'Minecraft Bedrock' })
     .setDescription(
       CONFIG.shop.panelDescription
     );
@@ -382,7 +382,7 @@ export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
       normalizeVisibleText(descriptions[kind] || descriptions.outros || 'Descreva o assunto para a equipe.') +
       '\n\nEnvie aqui os detalhes e imagens que ajudem a equipe.'
     )
-    .setFooter({ text: 'ASTHEN · Atendimento' })
+    .setFooter({ text: 'Atendimento' })
     .setTimestamp();
 }
 
@@ -414,7 +414,7 @@ export function makePurchaseReviewEmbed(draft) {
       CONFIG.shop.reviewDescription
     )
     .addFields(fields)
-    .setFooter({ text: 'ASTHEN · Loja' })
+    .setFooter({ text: 'Pedido' })
     .setTimestamp();
 
   if (!permanentBackpack && hasItemCount) {
@@ -782,7 +782,7 @@ export function makeBuyerAnnouncement(ticket) {
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
     }) + '** adquirido na loja.')
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
+    .setFooter({ text: 'Minecraft Bedrock' })
     .setTimestamp();
 }
 
