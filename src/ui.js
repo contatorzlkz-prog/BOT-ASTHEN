@@ -12,6 +12,12 @@ export const PANEL_LAYOUT_VERSION = '2.25.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
+function moneyFromCents(value) {
+  const cents = Number(value);
+  if (!Number.isSafeInteger(cents) || cents < 0) return '—';
+  return 'R$ ' + (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function safeImageUrl(value) {
   if (!value) return null;
   try {
@@ -387,6 +393,20 @@ export function makePurchaseReviewEmbed(draft) {
   const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const kitDescription = String(kit.description || '').trim();
+  const coupon = draft.coupon || null;
+  const fields = [{ name: 'Kit', value: displayKitName(kit), inline: true }];
+  if (coupon) {
+    fields.push(
+      { name: 'Preço original', value: String(kit.price || '—'), inline: true },
+      { name: 'Cupom', value: String(coupon.code), inline: true },
+      { name: 'Desconto', value: '-' + moneyFromCents(coupon.discountCents), inline: true },
+      { name: 'Total', value: moneyFromCents(coupon.finalPriceCents), inline: true }
+    );
+  } else {
+    fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
+  }
+  fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true });
+
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Resumo do pedido')
@@ -394,11 +414,7 @@ export function makePurchaseReviewEmbed(draft) {
       (kitDescription ? kitDescription.slice(0, 850) + '\n\n' : '') +
       CONFIG.shop.reviewDescription
     )
-    .addFields(
-      { name: 'Kit', value: displayKitName(kit), inline: true },
-      { name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true },
-      { name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true }
-    );
+    .addFields(fields);
 
   if (!permanentBackpack && hasItemCount) {
     embed.addFields({
@@ -427,10 +443,13 @@ export function makePurchaseReviewControls(draft) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Abrir ticket de pagamento').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Escolher outro kit').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar compra').setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar compra').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder()
+      .setCustomId((draft.coupon ? 'shop:coupon-remove:' : 'shop:coupon:') + revision)
+      .setLabel(draft.coupon ? 'Remover cupom' : 'Aplicar cupom')
+      .setStyle(ButtonStyle.Secondary)
   );
 }
-
 export function makePlatformControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
@@ -441,12 +460,16 @@ export function makePlatformControls(draft) {
 }
 
 
-export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
+export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = null }) {
   const backpack = isPermanentBackpackProduct(kit);
-  const description = backpack
-    ? 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. O servidor verifica se o jogador já possui a mochila.'
-    : 'Pague **' + String(kit.price || '—') + '** via Pix e envie o comprovante neste ticket. A equipe confirma após conferir o pagamento.';
-  return new EmbedBuilder()
+  const totalCents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
+  const price = String(kit.price || '—');
+  const description = totalCents === 0
+    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu todo o valor. Não faça Pix; aguarde a equipe confirmar o pedido.'
+    : backpack
+      ? 'Pague **' + price + '** via Pix e envie o comprovante neste ticket. O servidor verifica se o jogador já possui a mochila.'
+      : 'Pague **' + price + '** via Pix e envie o comprovante neste ticket. A equipe confirma após conferir o pagamento.';
+  const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Pagamento · ' + displayKitName(kit))
     .setDescription(description)
@@ -454,11 +477,19 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
       name: 'Nick Minecraft',
       value: String(minecraftNick || 'Não cadastrado'),
       inline: true
-    })
+    });
+  if (coupon) {
+    embed.addFields(
+      { name: 'Preço original', value: moneyFromCents(coupon.originalPriceCents), inline: true },
+      { name: 'Cupom', value: String(coupon.code), inline: true },
+      { name: 'Desconto', value: '-' + moneyFromCents(coupon.discountCents), inline: true },
+      { name: 'Total', value: moneyFromCents(coupon.finalPriceCents), inline: true }
+    );
+  }
+  return embed
     .setImage('attachment://pix-keybytes.png')
     .setTimestamp();
 }
-
 export function makeDeliveryMessage(result) {
   const status = String(result.status || 'UNKNOWN');
   const kit = displayKitName({ displayName: result.kitDisplayName || result.kit, name: result.kit || 'Kit' });
@@ -638,6 +669,12 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Edição', value: 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
+      ...(ticket.couponCode ? [
+        { name: 'Cupom', value: String(ticket.couponCode), inline: true },
+        { name: 'Preço original', value: moneyFromCents(ticket.kitOriginalPriceCents), inline: true },
+        { name: 'Desconto', value: '-' + moneyFromCents(ticket.couponDiscountCents), inline: true },
+        { name: 'Total cobrado', value: String(ticket.kitPrice || '—'), inline: true }
+      ] : []),
       ...((released || alreadyOwned) ? [{
         name: alreadyOwned ? 'Resultado / ação necessária' : 'Motivo',
         value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
