@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.22/ASTHEN-BOT-v2.25.22.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.22">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.23/ASTHEN-BOT-v2.25.23.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.23">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.22/ASTHEN-CENTRAL-v2.25.22-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.23/ASTHEN-CENTRAL-v2.25.23-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -71,17 +71,18 @@ O comando com prefixo exige **Message Content Intent** ativado no Discord Develo
 
 ## ASTHEN Central para Windows
 
-A central é um aplicativo desktop nativo baseado em Rust/Tauri, não um site. Ela abre em uma janela própria, pode ficar na bandeja do Windows, inicia o processo do bot sem mostrar CMD e reúne monitoramento, logs, configurações, plugins e atualização da central pelo GitHub. O runtime Node.js é incluído no instalador; não é necessário instalar Node separadamente para executar o bot pela central.
+A ASTHEN Central é um aplicativo opcional para Windows, feito em Rust/Tauri. Ela abre em janela própria, fica na bandeja, monitora o bot, mostra logs e atualizações e pode iniciar o bot sem exibir o CMD.
 
-Credenciais e dados ficam no perfil local do Windows. O instalador e as atualizações preservam `.env`, `data/`, plugins e backups. A atualização do bot pode ser aplicada ao instalar a nova central; não altere os arquivos de runtime manualmente.
+**O bot não depende da Central.** O `INICIAR.bat` funciona sozinho: ao executar manualmente, abre o CMD e inicia `node src/index.js`. A Central chama esse mesmo arquivo em segundo plano, usando o modo gerenciado para ocultar a janela. Os dois caminhos executam o mesmo bot.
+
+O Node.js 22 ou superior e as dependências ficam instalados na própria máquina. `INSTALAR.bat` instala o Node.js quando necessário, executa `npm ci`, prepara o `.env` e registra a pasta local para a Central. As atualizações do bot preservam `.env`, `data/`, plugins e backups; as atualizações do aplicativo são separadas.
 
 ## Instalação no Windows
 
-1. Instale [Node.js 22 ou superior](https://nodejs.org/en/download/).
-2. Baixe o ZIP pelo botão acima e extraia a pasta.
-3. Execute `INSTALAR.bat` e informe o token do bot e o Application ID.
-4. Complete o `.env` com as credenciais do Supabase e o segredo da Bridge.
-5. Inicie com `INICIAR.bat`.
+1. Baixe o ZIP acima e extraia a pasta.
+2. Execute `INSTALAR.bat` uma vez para preparar Node.js, dependências e configurações locais.
+3. Preencha `DISCORD_TOKEN`, `CLIENT_ID`, Supabase e `DKB_SECRET` no `.env` ou na ASTHEN Central.
+4. Para usar o CMD, execute `INICIAR.bat`. Para usar o aplicativo, abra a ASTHEN Central e clique em **Iniciar**. A Central é opcional.
 
 ### Bot e Minecraft no mesmo PC host
 
@@ -110,4 +111,4 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.21</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.23</sub></p>

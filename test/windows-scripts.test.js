@@ -71,3 +71,30 @@ test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
   assert.ok(builder.includes('SECRET_PATTERNS'));
   assert.ok(builder.includes('REQUIRED_FILES'));
 });
+
+
+test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual', () => {
+  const launcher = read('INICIAR.bat');
+  assert.ok(launcher.includes('where node'));
+  assert.ok(launcher.includes('node src/index.js'));
+  assert.ok(launcher.includes('pause'));
+  assert.ok(!/ASTHEN[- ]CENTRAL/i.test(launcher));
+  assert.ok(!launcher.includes('ASTHEN-CENTRAL.exe'));
+});
+
+test('o mesmo INICIAR.bat funciona em modo oculto pela Central sem travar em erros', () => {
+  const launcher = read('INICIAR.bat');
+  const central = read('desktop/src-tauri/src/main.rs');
+  assert.ok(central.includes('call INICIAR.bat'));
+  assert.ok(central.includes('.env("ASTHEN_MANAGER_MODE", "1")'));
+  assert.ok(central.includes('creation_flags(0x08000000)'));
+  assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 0'));
+  assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 1'));
+  assert.ok(central.includes('taskkill'));
+});
+
+test('a Central não anuncia atualização do bot sem pasta local vinculada', () => {
+  const central = read('desktop/src-tauri/src/main.rs');
+  assert.ok(central.includes('if !is_bot_folder(&paths.bot)'));
+  assert.ok(central.includes('current_version: "—".to_string()'));
+});

@@ -25,16 +25,18 @@ exit /b 0
 
 :old_node
 echo Node.js 22 ou mais recente e necessario. Execute INSTALAR.bat para atualizar.
-pause
-exit /b 1
+goto manager_exit_or_pause
 
 :need_install
 echo Falta instalar o bot. Execute o INSTALAR.bat primeiro.
-pause
-exit /b 1
+goto manager_exit_or_pause
 
 :need_token
 echo O arquivo .env ainda tem o texto de exemplo.
 echo Abra o .env com o Bloco de Notas e preencha DISCORD_TOKEN e CLIENT_ID.
+goto manager_exit_or_pause
+
+:manager_exit_or_pause
+if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 1
 pause
 exit /b 1

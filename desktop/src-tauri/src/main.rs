@@ -14,7 +14,7 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use sysinfo::{Pid, System};
+use sysinfo::{Pid, ProcessesToUpdate, System};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -541,9 +541,19 @@ fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), Stri
         }
         if exit_status.is_none() {
             forced_shutdown = true;
+            // O iniciador é cmd.exe e o bot é um processo Node filho. Finalizar
+            // apenas o CMD pode deixar o Node órfão; encerra a árvore inteira.
+            #[cfg(windows)]
+            {
+                let pid = child.id().to_string();
+                let mut killer = Command::new("taskkill");
+                killer.args(["/PID", &pid, "/T", "/F"]);
+                hide_console(&mut killer);
+                let _ = killer.status();
+            }
             let _ = child.kill();
             let _ = child.wait();
-            push_log(app, inner, "central", "O bot excedeu o limite de encerramento; a central finalizou o processo.");
+            push_log(app, inner, "central", "O bot excedeu o limite de encerramento; a central finalizou a árvore de processos.");
         }
         if let Ok(mut control) = inner.control.lock() { *control = None; }
         drop(guard);
@@ -602,7 +612,13 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 "tunnel-start" => {
                     if let Some(state) = app.try_state::<CentralState>() {
-                        if let Err(error) = start_tunnel_inner(app, &state.inner) { notify(app, "ASTHEN Central", &error); }
+                        let app_handle = app.clone();
+                        let inner = state.inner.clone();
+                        thread::spawn(move || {
+                            if let Err(error) = start_tunnel_inner(&app_handle, &inner) {
+                                notify(&app_handle, "ASTHEN Central", &error);
+                            }
+                        });
                     }
                 }
                 "tunnel-stop" => {
@@ -862,8 +878,11 @@ fn stop_tunnel_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), S
 }
 
 #[tauri::command]
-fn start_tunnel(app: AppHandle, state: State<CentralState>) -> Result<String, String> {
-    start_tunnel_inner(&app, &state.inner)
+async fn start_tunnel(app: AppHandle, state: State<'_, CentralState>) -> Result<String, String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || start_tunnel_inner(&app, &inner))
+        .await
+        .map_err(|error| error.to_string())?
 }
 #[tauri::command]
 fn stop_tunnel(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
@@ -871,6 +890,18 @@ fn stop_tunnel(app: AppHandle, state: State<CentralState>) -> Result<(), String>
 }
 
 fn check_bot_updates_blocking(paths: &RuntimePaths) -> Result<BotUpdateInfo, String> {
+    if !is_bot_folder(&paths.bot) {
+        return Ok(BotUpdateInfo {
+            available: false,
+            current_version: "—".to_string(),
+            latest_version: None,
+            title: None,
+            notes: None,
+            asset_url: None,
+            expected_sha256: None,
+            release_url: None,
+        });
+    }
     let current_version = fs::read_to_string(paths.bot.join("VERSION.txt"))
         .unwrap_or_else(|_| "0.0.0".to_string()).trim().to_string();
     let current = semver::Version::parse(&current_version).unwrap_or_else(|_| semver::Version::new(0,0,0));
@@ -1363,7 +1394,6 @@ fn main() {
             clear_logs,
             get_bot_settings,
             save_bot_settings,
-            select_bot_folder,
             list_plugins,
             set_plugin_enabled,
             open_plugins_folder,
@@ -1400,8 +1430,17 @@ fn main() {
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             if let Some(state) = handle.try_state::<CentralState>() {
+                let _ = stop_tunnel_inner(handle, &state.inner);
                 let mut guard = state.inner.child.lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(mut child) = guard.take() {
+                    #[cfg(windows)]
+                    {
+                        let pid = child.id().to_string();
+                        let mut killer = Command::new("taskkill");
+                        killer.args(["/PID", &pid, "/T", "/F"]);
+                        hide_console(&mut killer);
+                        let _ = killer.status();
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                 }

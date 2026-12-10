@@ -1,7 +1,16 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.22.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.23.
 
 # Changelog
 
+
+## 2.25.23 — 10/12/2026 · Central independente e atualização confiável
+
+- Corrige a compilação do aplicativo Windows e remove o registro duplicado do seletor de pasta.
+- A ASTHEN Central executa o mesmo INICIAR.bat em segundo plano, sem CMD visível; o uso manual do INICIAR.bat continua abrindo o CMD normalmente.
+- O bot continua inicializável pelo CMD sem instalar ou abrir a ASTHEN Central.
+- Erros do iniciador encerram corretamente o processo em modo gerenciado, sem esperar uma tecla invisível.
+- O encerramento da Central finaliza o túnel e a árvore de processos do bot, evitando processos Node órfãos.
+- A verificação de atualizações do bot só é exibida depois que uma pasta local válida estiver vinculada.
 
 ## 2.25.22 — 10/12/2026 · Comprador visível
 
