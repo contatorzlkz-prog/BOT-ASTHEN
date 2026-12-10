@@ -110,7 +110,7 @@ Consulte [Registro Minecraft](docs/REGISTRO-MINECRAFT.md) para o passo a passo e
 - `/kit configurar` altera somente a apresentação do produto no Discord. Não altera os itens, preço oficial ou estado de venda do plugin.
 - A prévia da loja não exibe a descrição comercial; mantém foto, preço, disponibilidade, estoque e quantidade de itens. O plugin ainda envia a contagem, não os nomes de cada item do kit.
 
-O bot executa a Bridge localmente em `127.0.0.1:8787`. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
+O bot executa a Bridge localmente em `127.0.0.1:8787`; `GET /healthz` verifica somente a disponibilidade HTTP, sem autenticação nem dados de jogadores ou da fila. O iniciador Windows verifica o processo e a API antes de abrir o túnel, e o restaurador preserva o estado original da tarefa agendada. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
 
 Consulte [Integração BOT-ASTHEN ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md) e [Configuração de túneis HTTPS](docs/TUNNEL-SETUP.md).
 
