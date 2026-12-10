@@ -11,15 +11,15 @@ export const CONFIG = {
   },
   support: {
     colors: {
-      compras: '#596579',
-      servidor: '#596579',
-      bugs: '#596579',
-      denuncias: '#596579',
-      outros: '#596579',
-      bug: '#596579',
-      hack: '#596579',
-      duvida: '#596579',
-      geral: '#596579'
+      compras: '#626979',
+      servidor: '#626979',
+      bugs: '#626979',
+      denuncias: '#626979',
+      outros: '#626979',
+      bug: '#626979',
+      hack: '#626979',
+      duvida: '#626979',
+      geral: '#626979'
     },
     descriptions: {
       compras: 'Dúvida sobre um kit ou pagamento? Informe o nome do produto ou o número do pedido. Envie comprovantes somente neste canal privado.',
