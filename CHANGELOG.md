@@ -1,7 +1,16 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.13.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.14.
 
 
 # Changelog
+
+## 2.25.14 — 10/12/2026 · Loja e checkout
+
+- Remove uma etapa de confirmação do cliente: selecionar o kit já abre o resumo final, e um único clique cria o ticket de pagamento.
+- Protege a abertura do ticket contra cliques repetidos, evitando a criação concorrente de pedidos.
+- Revalida a disponibilidade no Supabase antes de criar o ticket e não usa o estoque semanal antigo salvo no kit.
+- Se o preço mudar entre a seleção e a confirmação, atualiza o resumo e pede uma nova conferência antes de abrir o ticket.
+- Melhora o resumo do pedido com descrição, valor, nick Minecraft e quantidade de itens; deixa os botões de compra e de administração mais claros.
+- Reescreve os textos da loja e dos atendimentos para instruções curtas e naturais.
 
 ## 2.25.13 — 09/12/2026 · Transcrições e operação local
 
