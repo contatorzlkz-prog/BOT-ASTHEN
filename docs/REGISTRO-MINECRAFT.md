@@ -12,7 +12,7 @@ Antes de iniciar:
    - `@everyone`: permitir **Ver canal** e permitir que o jogador use o painel.
    - Não é necessário configurar manualmente a negação para `Membro`: o ASTHEN aplica **Ver canal: Negar** ao cargo Membro somente neste canal, ID `1575653966853972029`, antes de conceder o cargo ao jogador.
 4. Ative **Server Members Intent** em Discord Developer Portal → Application → Bot → Privileged Gateway Intents.
-5. Conceda ao bot as permissões necessárias, incluindo **Ver canais**, **Enviar mensagens**, **Ler histórico de mensagens**, **Gerenciar cargos**, **Gerenciar canais** e **Gerenciar apelidos**. O cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores cujo apelido será sincronizado.
+5. Conceda ao bot as permissões necessárias, incluindo **Ver canais**, **Enviar mensagens**, **Ler histórico de mensagens**, **Gerenciar cargos** e **Gerenciar apelidos**. O cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores cujo apelido será sincronizado.
 6. Crie `#logs` e restrinja-o manualmente aos administradores e ao bot; o bot publica nele o resumo dos registros e eventuais pendências.
 
 O ASTHEN detecta o canal e o cargo existentes. Ele não cria o canal, não cria o cargo e não altera as permissões globais dos canais. Se o canal ou o cargo não for localizado, confira os nomes e reinicie o bot.
