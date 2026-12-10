@@ -1,4 +1,5 @@
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadStore, saveTicket, getTicket } from '../src/store.js';
 import { archiveAndDeleteTicket } from '../src/tickets.js';
@@ -314,4 +315,56 @@ test('repetir exportação completa reutiliza os lotes de anexos e a mensagem pr
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('transcrição HTML organiza o histórico e neutraliza HTML enviado por usuários', async () => {
+  const channelId = '300000000000000008';
+  const message = makeMessage({
+    content: '<script>alert("x")</script>\nConversa do jogador.'
+  });
+  message.embeds = [{
+    title: 'Comprovante <não confiável>',
+    description: 'Detalhes do pedido',
+    fields: [{ name: 'Situação', value: 'Em análise' }],
+    url: 'javascript:alert(1)'
+  }];
+  let page = 0;
+  const channel = {
+    id: channelId,
+    messages: {
+      fetch: async () => {
+        page += 1;
+        return page === 1 ? makeMessageCollection([message]) : makeMessageCollection([]);
+      }
+    }
+  };
+  const logsChannel = {
+    id: 'logs',
+    send: async payload => ({ id: 'html-transcript-log', payload })
+  };
+
+  const result = await exportTicketTranscript({
+    channel,
+    ticket: {
+      channelId,
+      guildId: '200000000000000001',
+      userId: '100000000000000001',
+      type: 'support',
+      createdAt: new Date(1_700_000_000_000).toISOString()
+    },
+    logsChannel,
+    closedBy: { id: '100000000000000002', username: 'Admin' }
+  });
+
+  const html = fs.readFileSync(result.localTranscriptPath, 'utf8');
+  assert.match(result.localTranscriptPath, /\.html$/);
+  assert.match(html, /Histórico do ticket/);
+  assert.match(html, /Resumo do atendimento/);
+  assert.match(html, /Conversa em ordem cronológica/);
+  assert.match(html, /Dados técnicos/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.doesNotMatch(html, /javascript:alert/);
+  assert.equal(result.complete, true);
+  assert.equal(result.includedMessageCount, 1);
 });

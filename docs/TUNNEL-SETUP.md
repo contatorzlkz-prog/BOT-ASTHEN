@@ -1,6 +1,6 @@
 # Túneis HTTPS do ASTHEN BOT
 
-Este guia padroniza o endereço público usado pelo Plugin-ASTHEN para chegar à API do BOT-ASTHEN, sem abrir a porta 8787 no roteador.
+Este guia é apenas para instalações em que o Plugin-ASTHEN precisa alcançar o BOT-ASTHEN por outra máquina/rede. **Se o bot e o servidor Paper estiverem no mesmo PC host, não use túnel:** configure `bridge.poll.url: "http://127.0.0.1:8787"` no plugin e mantenha o padrão local da Bridge. Não abra a porta 8787 no roteador.
 
 ## Padrão do projeto
 

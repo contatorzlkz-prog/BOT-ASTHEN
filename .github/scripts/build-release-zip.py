@@ -24,6 +24,7 @@ SKIP_COMPONENTS = {
     "backup",
     "credentials",
     "secrets",
+    "prompts",
 }
 SKIP_NAMES = {
     ".env",

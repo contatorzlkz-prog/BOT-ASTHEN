@@ -1,4 +1,4 @@
-# Registro Minecraft — ASTHEN BOT 2.25.11
+# Registro Minecraft — ASTHEN BOT 2.25.13
 
 Este documento descreve o fluxo implementado no bot. O registro é iniciado pelo painel; não existe comando slash de configuração ou redefinição em massa.
 
@@ -7,7 +7,7 @@ Este documento descreve o fluxo implementado no bot. O registro é iniciado pelo
 Antes de iniciar:
 
 1. Crie o canal de texto `#registro`. O nome pode conter emoji e separadores, desde que o texto normalizado continue sendo `registro`.
-2. Crie o cargo **Membro**. O bot procura um cargo chamado `Membro` ou `Membros` quando ainda não há um ID salvo na configuração.
+2. Crie o cargo **Membro**. O bot prioriza o ID confirmado `1548836149672288260`; se ele não estiver disponível, aceita um cargo configurado cujo nome contenha “Membro” ou procura os nomes exatos `Membro`/`Membros`.
 3. Configure as permissões do canal manualmente:
    - `@everyone`: permitir **Ver canal** e permitir que o jogador use o painel.
    - `Membro`: negar **Ver canal** em `#registro`, para que o canal desapareça depois do cadastro.

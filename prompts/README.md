@@ -4,7 +4,7 @@
 
 ## Referência atual
 
-- **BOT-ASTHEN:** 2.25.8, Node.js 22+, discord.js 14.27.0.
+- **BOT-ASTHEN atual:** 2.25.13, Node.js 22+, discord.js 14.27.0.
 - **DiscordKitBridge:** 1.6.0 (referência conferida no pom.xml e nos recursos do repositório).
 - **Integração atual:** [docs/PLUGIN-INTEGRATION.md](../docs/PLUGIN-INTEGRATION.md).
 - **Operação atual do bot:** [docs/GUIA.md](../docs/GUIA.md).
