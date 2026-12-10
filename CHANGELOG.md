@@ -3,7 +3,7 @@
 
 # Changelog
 
-## 2.25.12 — 09/12/2026 · Fechamento confiável e sincronização limpa
+## 2.25.12 — 09/12/2026 · Registro, loja e estabilidade
 
 - Ignora a sincronização do apelido do proprietário do servidor sem gerar pendência recorrente.
 - Preserva os 3 segundos de aviso antes da exclusão e exclui essa espera intencional da medição do trabalho efetivo da interação.
@@ -16,6 +16,10 @@
 - Mantém o canal aberto quando a transcrição fica incompleta.
 - Atualiza a resposta efêmera antes da exclusão do canal, evitando editar a mensagem original depois da remoção e o erro 10008.
 - Adiciona testes de regressão para apelido do proprietário, exclusão de tickets, transcrições e botões administrativos.
+
+- Adiciona `+desregistrados` com prévia e confirmação de até 2 minutos; ao executar, envia lembrete por DM e remove somente o cargo `Membro` de quem não tem registro confirmado. Bots e registros antigos ambíguos são preservados.
+- Documenta o `Message Content Intent` obrigatório para reconhecer o comando com prefixo e os requisitos de `Administrator`, `Gerenciar cargos` e hierarquia.
+- Limpa a prévia do catálogo: oculta a descrição comercial e mantém imagem, preço e disponibilidade, exibindo a quantidade de itens recebida do plugin (não os nomes individuais, que a Bridge ainda não transmite).
 
 ## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
 
