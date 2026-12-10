@@ -14,9 +14,10 @@ const ADMIN_BUTTON_PREFIXES = [
   'kit:store-delete:cancel:',
   'delivery:set-platform:',
   'delivery:retry:',
-  'delivery:confirm-manual:'
+  'delivery:confirm-manual:',
+  'coupon-admin:'
 ];
-const ADMIN_SELECT_IDS = new Set(['kit:edit-select']);
+const ADMIN_SELECT_IDS = new Set(['kit:edit-select', 'coupon-admin:manage-select', 'coupon-admin:history-select']);
 const ADMIN_SELECT_PREFIXES = ['kit:edit-field:'];
 
 export function hasAdministratorPermission(interaction) {
@@ -37,7 +38,9 @@ export function requiresAdministrator(interaction) {
   }
   if (interaction?.isModalSubmit?.()) {
     const id = String(interaction.customId || '');
-    return id === 'order:release-stock:submit' || id.startsWith('kit:edit-modal:');
+    return id === 'order:release-stock:submit'
+      || id.startsWith('kit:edit-modal:')
+      || id === 'coupon-admin:create-submit';
   }
   return false;
 }
