@@ -456,16 +456,18 @@ fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), Stri
         if exit_status.is_none() {
             forced_shutdown = true;
             let _ = child.kill();
-            exit_status = child.wait().ok();
+            let _ = child.wait();
             push_log(app, inner, "central", "O bot excedeu o limite de encerramento; a central finalizou o processo.");
         }
         if let Ok(mut control) = inner.control.lock() { *control = None; }
         drop(guard);
-        push_log(app, inner, "central", "Bot encerrado com segurança.");
-        notify(app, "ASTHEN Central", "O bot foi encerrado.");
         if forced_shutdown {
+            push_log(app, inner, "central", "Bot finalizado à força após exceder o prazo.");
+            notify(app, "ASTHEN Central", "O bot precisou ser finalizado após não responder ao encerramento.");
             return Err("O bot não encerrou no prazo e precisou ser finalizado à força.".to_string());
         }
+        push_log(app, inner, "central", "Bot encerrado com segurança.");
+        notify(app, "ASTHEN Central", "O bot foi encerrado.");
         Ok(())
     } else {
         if let Ok(mut control) = inner.control.lock() { *control = None; }
@@ -611,7 +613,11 @@ async fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), Stri
 async fn restart_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
     let inner = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let _ = stop_bot_inner(&app, &inner);
+        match stop_bot_inner(&app, &inner) {
+            Ok(()) => {}
+            Err(error) if error == "O bot já está parado." => {}
+            Err(error) => return Err(error),
+        }
         thread::sleep(Duration::from_millis(350));
         start_bot_inner(&app, &inner)
     })
