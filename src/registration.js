@@ -240,26 +240,37 @@ export async function refreshRegistrationPanel(guild) {
     return false;
   }
 
+  const isRegistrationPanel = item => item?.author?.id === guild.client.user?.id
+    && item.components?.some(row => row.components?.some(component =>
+      (component.customId || component.data?.custom_id) === 'registration:open'
+    ));
+
   let message = null;
   if (config.registrationPanelMessageId) {
     message = await channel.messages.fetch(config.registrationPanelMessageId).catch(() => null);
+    if (!isRegistrationPanel(message)) message = null;
   }
+
+  let matches = [];
   if (!message) {
     try {
-      const recent = await channel.messages.fetch({ limit: 50 });
-      message = recent.find(item => item.author?.id === guild.client.user?.id
-        && item.components?.some(row => row.components?.some(component =>
-          (component.customId || component.data?.custom_id) === 'registration:open'
-        ))) || null;
+      const recent = await channel.messages.fetch({ limit: 100 });
+      matches = Array.from(recent.values()).filter(isRegistrationPanel);
+      message = matches[0] || null;
     } catch (error) {
-      console.warn('[Asthen Registro] Sem histórico para localizar o painel existente; evitando publicar uma cópia:', error.message);
+      console.warn('[Asthen Registro] Não foi possível localizar o painel existente; nenhuma cópia foi publicada:', error.message);
       return false;
     }
   }
 
-  // Mensagens publicadas nunca são editadas. Quando o painel muda de versão,
-  // publique um novo painel uma única vez e preserve o anterior como histórico.
-  if (message && config.registrationPanelVersion === REGISTRATION_PANEL_VERSION) {
+  if (message) {
+    await message.edit(makeRegistrationPanel());
+    for (const duplicate of matches) {
+      if (duplicate.id === message.id) continue;
+      await duplicate.delete().catch(error => {
+        console.warn('[Asthen Registro] Não foi possível remover uma cópia antiga do painel:', error.message);
+      });
+    }
     updateGuildConfig(guild.id, {
       registrationPanelMessageId: message.id,
       registrationPanelVersion: REGISTRATION_PANEL_VERSION
