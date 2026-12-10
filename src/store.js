@@ -51,9 +51,9 @@ export function makeKitDisplayName(name) {
     .slice(0, 100);
 }
 
-function formatBrlCents(cents) {
+export function formatBrlCents(cents) {
   const value = Number(cents);
-  if (!Number.isSafeInteger(value) || value <= 0 || value > 99999999) return '';
+  if (!Number.isSafeInteger(value) || value < 0 || value > 99999999) return '';
   return 'R$ ' + (value / 100).toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -440,16 +440,6 @@ export function normalizeCouponCode(value) {
   return code;
 }
 
-export function formatBrlCents(cents) {
-  const value = Number(cents);
-  if (!Number.isSafeInteger(value) || value < 0 || value > 99999999) {
-    throw new Error('Valor em centavos inválido.');
-  }
-  return 'R$ ' + (value / 100).toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
 
 function couponKey(guildId, code) {
   return String(guildId) + ':' + normalizeCouponCode(code);
