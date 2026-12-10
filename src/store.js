@@ -498,6 +498,28 @@ function calculateCouponDiscount(coupon, subtotalCents) {
   };
 }
 
+export function resolveCouponExpiry(duration, now = Date.now()) {
+  const raw = String(duration || '').trim().toLowerCase();
+  if (!raw || /^(sem prazo|sem validade|sem vencimento|ilimitado|permanente)$/i.test(raw)) return null;
+
+  const match = raw.match(/^(\d{1,3})\s*(m|min|minuto|minutos|h|hora|horas|d|dia|dias|w|semana|semanas)$/i);
+  if (!match) throw new Error('Use uma duração como 1h, 12h, 7d, 2 semanas ou sem prazo.');
+
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const factor = ['m', 'min', 'minuto', 'minutos'].includes(unit) ? 60 * 1000
+    : ['h', 'hora', 'horas'].includes(unit) ? 60 * 60 * 1000
+      : ['w', 'semana', 'semanas'].includes(unit) ? 7 * 24 * 60 * 60 * 1000
+        : 24 * 60 * 60 * 1000;
+  const durationMs = amount * factor;
+  const base = Number(now);
+  if (!Number.isSafeInteger(amount) || amount < 1 || durationMs > 365 * 24 * 60 * 60 * 1000) {
+    throw new Error('A duração precisa ser positiva e não pode passar de 365 dias.');
+  }
+  if (!Number.isFinite(base)) throw new Error('Não foi possível ler o horário atual do sistema.');
+  return new Date(base + durationMs).toISOString();
+}
+
 export function createCoupon(guildId, options = {}) {
   const guild = String(guildId || '').trim();
   if (!guild) throw new Error('Servidor Discord não informado.');
@@ -555,12 +577,25 @@ export function getCoupon(guildId, code) {
   return coupon ? { ...coupon, uses: [...(coupon.uses || [])] } : null;
 }
 
-export function listCoupons(guildId) {
+export function listCoupons(guildId, { includeDeleted = false } = {}) {
   const guild = String(guildId || '');
   return Object.values(state.coupons)
-    .filter(coupon => coupon.guildId === guild)
+    .filter(coupon => coupon.guildId === guild && (includeDeleted || !coupon.deletedAt))
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     .map(coupon => ({ ...coupon, uses: [...(coupon.uses || [])] }));
+}
+
+export function deleteCoupon(guildId, code, actorId = '') {
+  const key = couponKey(guildId, code);
+  const coupon = state.coupons[key];
+  if (!coupon || coupon.deletedAt) return null;
+  const now = new Date().toISOString();
+  coupon.active = false;
+  coupon.deletedAt = now;
+  coupon.deletedBy = String(actorId || '');
+  coupon.updatedAt = now;
+  saveStore();
+  return { ...coupon, uses: [...(coupon.uses || [])] };
 }
 
 export function deactivateCoupon(guildId, code, actorId = '') {
@@ -584,6 +619,7 @@ export function previewCoupon(guildId, code, userId, subtotalCents, now = Date.n
   }
   const coupon = state.coupons[String(guildId) + ':' + normalized];
   if (!coupon) return { ok: false, reason: 'Cupom não encontrado.' };
+  if (coupon.deletedAt) return { ok: false, reason: 'Este cupom foi excluído e não está mais disponível.' };
   if (coupon.active !== true) return { ok: false, reason: 'Este cupom está desativado.' };
   const expiresAt = Date.parse(coupon.expiresAt || '');
   if (coupon.expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= now)) {
