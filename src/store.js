@@ -502,9 +502,11 @@ export function createCoupon(guildId, options = {}) {
   }
   let expiresAt = null;
   if (options.expiresAt) {
-    const timestamp = Date.parse(options.expiresAt);
-    if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
-      throw new Error('A validade precisa ser uma data futura válida.');
+    const rawExpiry = String(options.expiresAt).trim();
+    const hasExplicitTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(rawExpiry);
+    const timestamp = Date.parse(rawExpiry);
+    if (!hasExplicitTimezone || !Number.isFinite(timestamp) || timestamp <= Date.now()) {
+      throw new Error('Informe a validade no formato ISO 8601 com fuso, por exemplo 2026-12-31T23:59:00-03:00.');
     }
     expiresAt = new Date(timestamp).toISOString();
   }
