@@ -11,7 +11,7 @@ import { discoverStandardChannels, messageHasPanel } from './channel-discovery.j
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
-import { migrateLegacyTicketPermissions } from './tickets.js';
+import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
 const unregisteredSweepConfirmations = new Map();
@@ -692,6 +692,14 @@ async function main() {
         }
         if (migration.errors.length) {
           console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
+        }
+        const permissions = await measureSlowTask('reconciliação de permissões privadas de tickets em ' + guild.id,
+          () => reconcileGuildTicketPermissions(guild));
+        if (permissions.updated) {
+          console.info('[Asthen Permissões] Permissões privadas verificadas em ' + permissions.updated + ' ticket(s) de ' + guild.name + '.');
+        }
+        if (permissions.failed) {
+          console.warn('[Asthen Permissões] Não foi possível atualizar ' + permissions.failed + ' ticket(s) de ' + guild.name + '.');
         }
       } catch (error) {
         console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
