@@ -4,23 +4,39 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('script do túnel valida a API pelo endpoint HTTP de saúde, com limite de tentativas', () => {
-  const script = read('INICIAR-TUNEL.bat');
-  assert.match(script, /127\.0\.0\.1:8787\/health/);
-  assert.match(script, /for \/L %%I in \(1,1,10\)/);
-  assert.match(script, /cloudflared\.exe/);
-  assert.doesNotMatch(script, /API ativa em http:\/\/127\.0\.0\.1:8787/);
+test('launcher do túnel chama o PowerShell dedicado', () => {
+  const launcher = read('INICIAR-TUNEL.bat');
+  const script = read('windows/start-tunnel.ps1');
+  assert.match(launcher, /windows\\\\start-tunnel\\.ps1/);
+  assert.match(script, /127\\.0\\.0\\.1/);
+  assert.match(script, /\\/healthz/);
+  assert.match(script, /for \\(\$attempt = 1; \$attempt -le 5; \$attempt\+\+\\)/);
+  assert.match(script, /ASTHEN BOT/);
+  assert.match(script, /cloudflared/);
+  assert.match(script, /trycloudflare\\.com/);
+  assert.match(script, /AddSeconds\(30\)/);
 });
 
-test('script de restauração registra e preserva o estado anterior da tarefa agendada', () => {
+test('o health check do túnel verifica o processo do ASTHEN BOT antes de iniciar cloudflared', () => {
+  const script = read('windows/start-tunnel.ps1');
+  assert.match(script, /asthen\\.pid/);
+  assert.match(script, /Win32_Process/);
+  assert.match(script, /src\\\\index\\\\\\.js/);
+  assert.match(script, /No credentials are sent to \/healthz/);
+  assert.match(script, /TUNEL_JA_ATIVO/);
+});
+
+test('restauração consulta o estado da tarefa e preserva ENABLED, DISABLED ou ABSENT', () => {
   const script = read('RESTAURAR.bat');
-  assert.match(script, /Get-ScheduledTask/);
-  assert.match(script, /TASK_STATE=UNKNOWN/);
-  assert.match(script, /NOT_FOUND/);
-  assert.match(script, /TASK_STATE.*ENABLED/);
-  assert.match(script, /TASK_STATE.*DISABLED/);
-  assert.match(script, /:restore_task_state/);
-  assert.doesNotMatch(script, /schtasks \/Change \/TN "ASTHEN BOT" \/Enable >nul 2>nul\s*pause\s*exit/);
+  const helper = read('windows/get-autostart-state.ps1');
+  assert.match(script, /get-autostart-state\\.ps1/);
+  assert.match(script, /AUTOSTART_STATE/);
+  assert.match(script, /:finalize/);
+  assert.match(helper, /Get-ScheduledTask/);
+  assert.match(helper, /ABSENT/);
+  assert.match(helper, /DISABLED/);
+  assert.match(helper, /ENABLED/);
+  assert.match(helper, /exit 1/);
 });
 
 test('workflow de release monitora scripts de Windows e audita dependências', () => {
@@ -36,12 +52,12 @@ test('workflow de release monitora scripts de Windows e audita dependências', (
   assert.match(workflow, /Pacote contem dados locais/);
 });
 
-
-test('documentação do túnel usa o health check e não o teste antigo por HTTP 401 na raiz', () => {
+test('documentação do túnel usa /healthz sem confundir liveness com conexão do plugin', () => {
   const docs = read('docs/TUNNEL-SETUP.md');
-  assert.match(docs, /127\.0\.0\.1:8787\/health/);
-  assert.match(docs, /\/health no navegador/);
+  assert.match(docs, /127\\.0\\.0\\.1:8787\\/healthz/);
+  assert.match(docs, /\\/healthz no navegador/);
   assert.match(docs, /HTTP 200/);
+  assert.match(docs, /não prova que o plugin está conectado|não confirma que o plugin está conectado/i);
   assert.doesNotMatch(docs, /HTTP 401 na raiz/);
 });
 
@@ -49,5 +65,5 @@ test('workflow exclui arquivos .env com sufixos, além de dados e backups', () =
   const workflow = read('.github/workflows/release-zip.yml');
   assert.ok(workflow.includes("--exclude='.env*'"));
   assert.ok(workflow.includes("--exclude='*/.env*'"));
-  assert.match(workflow, /\\\.env\[\^\/\]\*\$/);
+  assert.match(workflow, /\\\\\\\.env\[\^\/\]\*\$/);
 });
