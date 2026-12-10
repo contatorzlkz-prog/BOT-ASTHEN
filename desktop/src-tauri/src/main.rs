@@ -741,8 +741,7 @@ fn notify_user(app: AppHandle, title: String, body: String) {
     notify(&app, &title, &body);
 }
 
-#[tauri::command]
-fn check_updates() -> Result<UpdateInfo, String> {
+fn check_updates_blocking() -> Result<UpdateInfo, String> {
     let current_version = env!("CARGO_PKG_VERSION").to_string();
     let client = reqwest::blocking::Client::builder()
         .user_agent("ASTHEN-Central-Updater")
@@ -799,30 +798,41 @@ fn check_updates() -> Result<UpdateInfo, String> {
 }
 
 #[tauri::command]
-fn install_update(app: AppHandle, asset_url: String, checksum_url: String) -> Result<(), String> {
-    let prefix = format!("https://github.com/{REPOSITORY}/releases/download/");
-    if !asset_url.starts_with(&prefix) || !checksum_url.starts_with(&prefix) {
-        return Err("O instalador não pertence a uma release do repositório oficial.".to_string());
-    }
+async fn check_updates() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(check_updates_blocking)
+        .await
+        .map_err(|error| error.to_string())?
+}
 
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("ASTHEN-Central-Updater")
-        .timeout(Duration::from_secs(180))
-        .build().map_err(|e| e.to_string())?;
-    let bytes = client.get(&asset_url).send().map_err(|e| e.to_string())?
-        .error_for_status().map_err(|e| e.to_string())?
-        .bytes().map_err(|e| e.to_string())?;
-    let checksum = client.get(&checksum_url).send().map_err(|e| e.to_string())?
-        .error_for_status().map_err(|e| e.to_string())?
-        .text().map_err(|e| e.to_string())?;
-    let expected = checksum.split_whitespace().next().unwrap_or("").to_lowercase();
-    let actual = hex::encode(Sha256::digest(&bytes));
-    if expected.len() != 64 || expected != actual {
-        return Err("A verificação SHA-256 do instalador falhou. A atualização foi cancelada.".to_string());
-    }
+#[tauri::command]
+async fn install_update(app: AppHandle, asset_url: String, checksum_url: String) -> Result<(), String> {
+    let installer = tauri::async_runtime::spawn_blocking(move || -> Result<PathBuf, String> {
+        let prefix = format!("https://github.com/{REPOSITORY}/releases/download/");
+        if !asset_url.starts_with(&prefix) || !checksum_url.starts_with(&prefix) {
+            return Err("O instalador não pertence a uma release do repositório oficial.".to_string());
+        }
 
-    let installer = std::env::temp_dir().join("ASTHEN-CENTRAL-update.exe");
-    fs::write(&installer, &bytes).map_err(|e| e.to_string())?;
+        let client = reqwest::blocking::Client::builder()
+            .user_agent("ASTHEN-Central-Updater")
+            .timeout(Duration::from_secs(180))
+            .build().map_err(|e| e.to_string())?;
+        let bytes = client.get(&asset_url).send().map_err(|e| e.to_string())?
+            .error_for_status().map_err(|e| e.to_string())?
+            .bytes().map_err(|e| e.to_string())?;
+        let checksum = client.get(&checksum_url).send().map_err(|e| e.to_string())?
+            .error_for_status().map_err(|e| e.to_string())?
+            .text().map_err(|e| e.to_string())?;
+        let expected = checksum.split_whitespace().next().unwrap_or("").to_lowercase();
+        let actual = hex::encode(Sha256::digest(&bytes));
+        if expected.len() != 64 || expected != actual {
+            return Err("A verificação SHA-256 do instalador falhou. A atualização foi cancelada.".to_string());
+        }
+
+        let installer = std::env::temp_dir().join("ASTHEN-CENTRAL-update.exe");
+        fs::write(&installer, &bytes).map_err(|e| e.to_string())?;
+        Ok(installer)
+    }).await.map_err(|error| error.to_string())??;
+
     let mut command = Command::new(&installer);
     command.arg("/S").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)]
