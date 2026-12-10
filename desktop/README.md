@@ -27,7 +27,7 @@ Para preparar a interface localmente:
 
 ```powershell
 node desktop/scripts/set-version.mjs
-node desktop/scripts/prepare.mjs
+node desktop/src-tauri/scripts/prepare.mjs
 cd desktop/src-tauri
 cargo tauri build --bundles nsis
 ```
