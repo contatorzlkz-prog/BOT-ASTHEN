@@ -264,6 +264,61 @@ export function saveStore({ syncRemote = true } = {}) {
     throw new Error('Falha ao salvar data/state.json: ' + error.message);
   }
 }
+const PLAYER_SCOPE_MIGRATION_VERSION = 'guild-scope-v1';
+
+function reportLegacyRegistrationMigration(migration) {
+  if (migration.migrated) {
+    console.info('[Asthen Registro] ' + migration.migrated +
+      ' registro(s) antigo(s) com servidor identificável foram migrados após backup.');
+  }
+  if (migration.unscopedPreserved) {
+    console.warn('[Asthen Registro] ' + migration.unscopedPreserved +
+      ' registro(s) antigo(s) sem servidor identificável foram preservados sem associação automática.');
+  }
+}
+
+export function migrateLegacyPlayerRegistrations() {
+  const candidates = [];
+  let unscopedPreserved = 0;
+  for (const [key, record] of Object.entries(state.players || {})) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)
+        || String(record.guild_id || '').trim()) continue;
+    const match = String(key).match(/^(\d{17,20}):(\d{17,20})$/);
+    const discordId = String(record.discord_id || '');
+    if (match && discordId === match[2]) candidates.push({ key, record, guildId: match[1] });
+    else unscopedPreserved += 1;
+  }
+  if (!candidates.length) return { migrated: 0, unscopedPreserved, backupPath: null };
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = dataFile + '.pre-registration-' + PLAYER_SCOPE_MIGRATION_VERSION + '-' +
+    stamp + '-' + randomUUID().slice(0, 8) + '.bak';
+  try {
+    if (fs.existsSync(dataFile)) {
+      fs.copyFileSync(dataFile, backupPath, fs.constants.COPYFILE_EXCL);
+    } else {
+      fs.writeFileSync(backupPath, JSON.stringify(state, null, 2) + '\n', {
+        encoding: 'utf8', flag: 'wx', mode: 0o600
+      });
+    }
+    secureLocalPath(backupPath, 0o600);
+  } catch (error) {
+    throw new Error('Migração de registros interrompida: não foi possível criar o backup local. ' + error.message);
+  }
+
+  const originals = candidates.map(({ key, record }) => [key, record]);
+  try {
+    for (const { key, record, guildId } of candidates) {
+      state.players[key] = { ...record, guild_id: guildId };
+    }
+    saveStore({ syncRemote: false });
+  } catch (error) {
+    for (const [key, record] of originals) state.players[key] = record;
+    throw error;
+  }
+  return { migrated: candidates.length, unscopedPreserved, backupPath };
+}
+
 export async function initializeStoreSync() {
   const result = await initializeSupabaseSync({
     getSnapshot: () => JSON.parse(JSON.stringify(state)),
@@ -277,8 +332,12 @@ export async function initializeStoreSync() {
       };
       for (const guildId of Object.keys(state.guilds)) ensureGuildConfig(guildId);
     },
-    saveLocal: () => saveStore({ syncRemote: false })
+    saveLocal: () => saveStore({ syncRemote: false }),
+    afterRemoteRestore: () => reportLegacyRegistrationMigration(migrateLegacyPlayerRegistrations())
   });
+  if (!result.enabled) {
+    reportLegacyRegistrationMigration(migrateLegacyPlayerRegistrations());
+  }
   return result;
 }
 
