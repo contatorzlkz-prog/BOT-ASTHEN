@@ -107,6 +107,11 @@ struct Dashboard {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SettingsView {
+    env_file_exists: bool,
+    env_path: String,
+    discord_ready: bool,
+    supabase_ready: bool,
+    bridge_ready: bool,
     token_configured: bool,
     client_id: String,
     guild_id: String,
@@ -357,19 +362,46 @@ fn write_env_file(path: &Path, values: &BTreeMap<String, String>) -> Result<(), 
 }
 
 fn settings_view(paths: &RuntimePaths) -> SettingsView {
-    let values = read_env_file(&paths.bot.join(".env"));
+    let env_path = paths.bot.join(".env");
+    let env_file_exists = env_path.is_file();
+    let values = read_env_file(&env_path);
     let get = |key: &str| values.get(key).cloned().unwrap_or_default();
+    let token_configured = !get("DISCORD_TOKEN").trim().is_empty();
+    let client_id = get("CLIENT_ID");
+    let supabase_url = get("SUPABASE_URL");
+    let supabase_key_configured = !get("SUPABASE_SECRET_KEY").is_empty()
+        || !get("SUPABASE_SERVICE_ROLE_KEY").is_empty()
+        || !get("SUPABASE_KEY").is_empty();
+    let bridge_secret = get("DKB_SECRET");
+    let bridge_secret_configured = !bridge_secret.trim().is_empty();
+    let dkb_host = if get("DKB_HOST").trim().is_empty() {
+        "127.0.0.1".to_string()
+    } else {
+        get("DKB_HOST")
+    };
+    let dkb_port = if get("DKB_PORT").trim().is_empty() {
+        "8787".to_string()
+    } else {
+        get("DKB_PORT")
+    };
+    let bridge_port_valid = dkb_port.parse::<u16>().map(|port| port > 0).unwrap_or(false);
+
     SettingsView {
-        token_configured: !get("DISCORD_TOKEN").trim().is_empty(),
-        client_id: get("CLIENT_ID"),
+        env_file_exists,
+        env_path: env_path.to_string_lossy().to_string(),
+        discord_ready: token_configured && !client_id.trim().is_empty(),
+        supabase_ready: !supabase_url.trim().is_empty() && supabase_key_configured,
+        bridge_ready: bridge_secret.trim().len() >= 32
+            && (dkb_host == "127.0.0.1" || dkb_host == "localhost")
+            && bridge_port_valid,
+        token_configured,
+        client_id,
         guild_id: get("GUILD_ID"),
-        supabase_url: get("SUPABASE_URL"),
-        supabase_key_configured: !get("SUPABASE_SECRET_KEY").is_empty()
-            || !get("SUPABASE_SERVICE_ROLE_KEY").is_empty()
-            || !get("SUPABASE_KEY").is_empty(),
-        bridge_secret_configured: !get("DKB_SECRET").is_empty(),
-        dkb_host: if get("DKB_HOST").trim().is_empty() { "127.0.0.1".to_string() } else { get("DKB_HOST") },
-        dkb_port: if get("DKB_PORT").trim().is_empty() { "8787".to_string() } else { get("DKB_PORT") },
+        supabase_url,
+        supabase_key_configured,
+        bridge_secret_configured,
+        dkb_host,
+        dkb_port,
         bot_folder: paths.bot.to_string_lossy().to_string(),
     }
 }
@@ -1099,6 +1131,23 @@ fn get_bot_settings(state: State<CentralState>) -> Result<SettingsView, String> 
 }
 
 #[tauri::command]
+fn open_env_file(state: State<CentralState>) -> Result<(), String> {
+    let paths = get_paths(&state.inner)?;
+    if !is_bot_folder(&paths.bot) {
+        return Err("Vincule primeiro a pasta extraída do ASTHEN BOT.".to_string());
+    }
+    let env_path = paths.bot.join(".env");
+    if !env_path.is_file() {
+        return Err("O arquivo .env não existe. Execute INSTALAR.bat na pasta do bot primeiro.".to_string());
+    }
+    Command::new("notepad.exe")
+        .arg(env_path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Não foi possível abrir o .env no Bloco de Notas: {error}"))
+}
+
+#[tauri::command]
 fn save_bot_settings(input: SettingsInput, state: State<CentralState>) -> Result<SettingsView, String> {
     let paths = get_paths(&state.inner)?;
     let env_path = paths.bot.join(".env");
@@ -1395,6 +1444,7 @@ fn main() {
             get_logs,
             clear_logs,
             get_bot_settings,
+            open_env_file,
             save_bot_settings,
             list_plugins,
             set_plugin_enabled,

@@ -1,7 +1,16 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.24.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.25.
 
 # Changelog
 
+
+## 2.25.25 — 10/12/2026 · Central redesenhada e leitura automática do .env
+
+- Reorganiza a interface em quatro áreas: Visão geral, Atualizações, Atividade e Configurações.
+- Move atualizações do bot e do aplicativo para uma página própria, com versões e ações separadas.
+- Detecta Discord, Supabase e Bridge diretamente no .env, sem exigir que os segredos sejam digitados novamente.
+- Adiciona abertura direta do .env no Bloco de Notas; tokens e chaves não são exibidos na interface.
+- Atualiza o visual para azul-marinho, superfícies translúcidas discretas e gráficos compactos, removendo informações repetidas.
+- Ajusta as dimensões da janela para telas menores.
 
 ## 2.25.24 — 10/12/2026 · Dados compartilhados entre CMD e Central
 

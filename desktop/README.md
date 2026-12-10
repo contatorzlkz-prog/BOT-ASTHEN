@@ -39,3 +39,10 @@ O script prepara os recursos do bot e as dependências de produção antes de em
 A central consulta releases com prefixo `central-v`. A instalação é baixada somente do repositório oficial `contatorzlkz-prog/BOT-ASTHEN`, verifica o arquivo SHA-256 e então inicia o instalador silenciosamente. O update da central carrega a versão correspondente do bot e preserva o arquivo `.env`, os dados, plugins e backups do usuário.
 
 A atualização ainda não utiliza assinatura Tauri própria; o pacote é protegido neste fluxo por HTTPS e comparação SHA-256 com o arquivo publicado na mesma release. Para distribuição pública em larga escala, o próximo passo é configurar assinatura de código Windows e proteção contra falsificação do manifesto da release.
+
+
+## Interface e credenciais
+
+A versão 2.25.25 separa a navegação em Visão geral, Atualizações, Atividade e Configurações. A área de atualizações compara o pacote do bot e o instalador da Central de forma independente.
+
+As Configurações leem o `.env` diretamente da pasta vinculada. A interface mostra apenas se os requisitos de Discord, Supabase e Bridge foram encontrados; tokens e chaves não são retornados para o frontend. O botão **Abrir .env** abre o arquivo local no Bloco de Notas. Não é necessário digitar novamente credenciais que já estão salvas.

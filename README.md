@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.24/ASTHEN-BOT-v2.25.24.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.24">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.25/ASTHEN-BOT-v2.25.25.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.25">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.24/ASTHEN-CENTRAL-v2.25.24-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.25/ASTHEN-CENTRAL-v2.25.25-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -81,7 +81,7 @@ O Node.js 22 ou superior e as dependências ficam instalados na própria máquin
 
 1. Baixe o ZIP acima e extraia a pasta.
 2. Execute `INSTALAR.bat` uma vez para preparar Node.js, dependências e configurações locais.
-3. Preencha `DISCORD_TOKEN`, `CLIENT_ID`, Supabase e `DKB_SECRET` no `.env` ou na ASTHEN Central.
+3. A Central detecta automaticamente as credenciais existentes no `.env`. Para editar, use **Abrir .env** nas Configurações. Os tokens não precisam ser copiados para o aplicativo.
 4. Para usar o CMD, execute `INICIAR.bat`. Para usar o aplicativo, abra a ASTHEN Central e clique em **Iniciar**. A Central é opcional.
 
 ### Bot e Minecraft no mesmo PC host
@@ -111,4 +111,4 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.24</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.25</sub></p>
