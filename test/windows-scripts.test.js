@@ -50,7 +50,9 @@ test('workflow de release monitora scripts de Windows e audita dependências', (
     'REMOVER-AUTOSTART.bat'
   ]) assert.ok(workflow.includes(path), 'path ausente: ' + path);
   assert.ok(workflow.includes('npm audit --audit-level=high'));
-  assert.ok(builder.includes('Pacote contem dados locais'));
+  assert.ok(builder.includes('SKIP_COMPONENTS'));
+  assert.ok(builder.includes('SKIP_NAMES'));
+  assert.ok(builder.includes('SECRET_PATTERNS'));
 });
 
 test('documentação do túnel usa /healthz sem confundir liveness com conexão do plugin', () => {
@@ -65,6 +67,7 @@ test('documentação do túnel usa /healthz sem confundir liveness com conexão 
 test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
   const builder = read('.github/scripts/build-release-zip.py');
   assert.ok(builder.includes('.env'));
-  assert.ok(builder.includes('Pacote contem dados locais'));
+  assert.ok(builder.includes('SKIP_SUFFIXES'));
+  assert.ok(builder.includes('SECRET_PATTERNS'));
   assert.ok(builder.includes('REQUIRED_FILES'));
 });
