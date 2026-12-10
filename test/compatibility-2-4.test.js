@@ -5,6 +5,8 @@ import {
   makeBuyerAnnouncement,
   makeCatalogMenu,
   makeOrderControls,
+  makeOrderStaffControls,
+  makePixCopyControls,
   makeRegistrationPanel,
   makeOrderEmbed,
   makeShopPanel,
@@ -98,9 +100,9 @@ test('purchase message contains Pix QR details and does not expose order id or k
     minecraftNick: 'PlayerTeste'
   }).toJSON();
 
-  const fields = embed.fields.map(field => field.value).join('\n');
-  assert.equal(fields, 'PlayerTeste');
-  assert.ok(embed.description.includes('R$ 5,00'));
+  const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
+  assert.equal(fields.Total, 'R$ 5,00');
+  assert.equal(fields['Nick Minecraft'], 'PlayerTeste');
   assert.ok(embed.description.includes('comprovante'));
   assert.ok(JSON.stringify(embed).includes('attachment://pix-keybytes.png'));
   assert.ok(!JSON.stringify(embed).includes('keybytes.a@gmail.com'));
@@ -108,7 +110,7 @@ test('purchase message contains Pix QR details and does not expose order id or k
   assert.ok(!fields.includes('Espada, armadura'));
 });
 
-test('buyer announcement mentions the buyer once and shows purchase value', () => {
+test('buyer announcement highlights the product without exposing customer data', () => {
   const embed = makeBuyerAnnouncement({
     userId: '123456789012345678',
     kitName: 'Kit_Ferro',
@@ -118,17 +120,25 @@ test('buyer announcement mentions the buyer once and shows purchase value', () =
   }).toJSON();
 
   const serialized = JSON.stringify(embed);
-  assert.equal(serialized.split('<@123456789012345678>').length - 1, 1);
-  assert.ok(serialized.includes('R$ 5,00'));
+  assert.equal(serialized.includes('<@123456789012345678>'), false);
+  assert.equal(serialized.includes('R$ 5,00'), false);
+  assert.equal(serialized.includes('PlayerTeste'), false);
   assert.ok(serialized.includes('Kit Ferro'));
 });
 
-test('payment ticket keeps Pix copy and staff decisions on one message', () => {
-  const controls = makeOrderControls().components.map(component => component.toJSON());
-  assert.ok(controls.some(component => component.custom_id === 'pix:copy'));
-  assert.ok(controls.some(component => component.custom_id === 'order:approve'));
-  assert.ok(controls.some(component => component.custom_id === 'order:reject'));
-  assert.ok(controls.some(component => component.custom_id === 'ticket:close'));
+test('buyer Pix control and staff order decisions are separated', () => {
+  const id = '234567890123456789';
+  const pix = makePixCopyControls().toJSON().components;
+  const staff = makeOrderControls(id).toJSON().components;
+  const staffIds = staff.map(component => component.custom_id);
+
+  assert.deepEqual(pix.map(component => component.custom_id), ['pix:copy']);
+  assert.ok(staffIds.includes('order:approve:' + id));
+  assert.ok(staffIds.includes('order:reject:' + id));
+  assert.ok(!staffIds.includes('pix:copy'));
+  assert.ok(!staffIds.includes('ticket:close'));
+  const panelRows = makeOrderStaffControls(id, 'pending');
+  assert.deepEqual(panelRows.flatMap(row => row.toJSON().components.map(component => component.custom_id)), staffIds);
 });
 
 

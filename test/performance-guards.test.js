@@ -64,12 +64,14 @@ test('fechamento só tenta editar a resposta antes de excluir o canal e preserva
 test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção Administrator', () => {
   const ui = read('src/ui.js');
   const permissions = read('src/permissions.js');
-  const orderControls = functionBlock(ui, 'export function makeOrderControls()', 'export function makeApprovedOrderControls()');
+  const orderControls = functionBlock(ui, 'export function makeOrderControls(ticketId = \'\')', 'export function makeFreeOrderControls');
 
-  assert.match(orderControls, /setCustomId\('ticket:close'\)/);
-  assert.match(orderControls, /setCustomId\('order:approve'\)/);
-  assert.match(orderControls, /setCustomId\('order:reject'\)/);
-  assert.match(orderControls, /setCustomId\('pix:copy'\)/);
+  assert.match(orderControls, /setCustomId\('order:approve' \+ suffix\)/);
+  assert.match(orderControls, /setCustomId\('order:reject' \+ suffix\)/);
+  assert.doesNotMatch(orderControls, /pix:copy|ticket:close/);
+  assert.match(ui, /export function makePixCopyControls\(\)/);
+  assert.match(ui, /setCustomId\('pix:copy'\)/);
+  assert.match(ui, /export function makeOrderStaffControls\(ticketId/);
   assert.match(permissions, /'order:approve'/);
   assert.match(permissions, /'order:reject'/);
   assert.match(permissions, /PermissionFlagsBits\.Administrator/);
