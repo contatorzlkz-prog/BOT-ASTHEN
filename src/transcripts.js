@@ -10,6 +10,38 @@ const MAX_TRANSCRIPT_BYTES = 7 * 1024 * 1024;
 const UPLOAD_GROUP_COUNT = 5;
 const UPLOAD_GROUP_BYTES = 16 * 1024 * 1024;
 
+function logSlowTranscriptStage(label, startedAt, context = '') {
+  const elapsedMs = Date.now() - startedAt;
+  if (elapsedMs >= 500) {
+    console.warn('[Asthen Performance] Transcrição · ' + label + ' levou ' + elapsedMs + ' ms.' +
+      (context ? ' ' + context : ''));
+  }
+}
+
+function isMissingDiscordMessage(error) {
+  const code = Number(error?.code ?? error?.rawError?.code);
+  return code === 10008 || code === 10003 || error?.status === 404;
+}
+
+async function fetchPreviousLogMessage(logsChannel, messageId) {
+  if (!messageId || typeof logsChannel?.messages?.fetch !== 'function') return null;
+  try {
+    return await logsChannel.messages.fetch(messageId);
+  } catch (error) {
+    if (isMissingDiscordMessage(error)) return null;
+    throw error;
+  }
+}
+
+async function sendOrReplaceLogMessage(logsChannel, previousMessageId, payload) {
+  const previous = await fetchPreviousLogMessage(logsChannel, previousMessageId);
+  if (previous) {
+    await previous.edit({ ...payload, attachments: [] });
+    return previous;
+  }
+  return logsChannel.send(payload);
+}
+
 function safeFileName(value) {
   const name = path.basename(String(value || 'anexo.bin'))
     .normalize('NFKD')
@@ -118,13 +150,38 @@ function groupAttachments(items) {
   return groups;
 }
 
-export async function exportTicketTranscript({ channel, ticket, logsChannel, closedBy }) {
+export async function exportTicketTranscript({
+  channel,
+  ticket,
+  logsChannel,
+  closedBy,
+  previousExport = null,
+  onProgress = null
+}) {
   if (!channel?.messages?.fetch || !ticket?.channelId || !logsChannel?.send) {
     throw new Error('Não foi possível preparar a exportação deste ticket.');
   }
   if (channel.id === logsChannel.id) throw new Error('O canal de logs não pode ser o próprio ticket.');
 
+  const progress = {
+    logMessageId: String(previousExport?.logMessageId || '').trim() || null,
+    attachmentGroupMessageIds: Array.isArray(previousExport?.attachmentGroupMessageIds)
+      ? [...previousExport.attachmentGroupMessageIds]
+      : []
+  };
+  const persistProgress = async () => {
+    if (typeof onProgress !== 'function') return;
+    await onProgress({
+      logMessageId: progress.logMessageId,
+      attachmentGroupMessageIds: [...progress.attachmentGroupMessageIds],
+      updatedAt: new Date().toISOString()
+    });
+  };
+
+  const messageFetchStartedAt = Date.now();
   const { messages, truncated } = await fetchChannelMessages(channel);
+  logSlowTranscriptStage('leitura do histórico do ticket', messageFetchStartedAt,
+    'ticket ' + ticket.channelId + ' · ' + messages.length + ' mensagem(ns).');
   const archiveDir = path.join(getStoreDataDir(), 'archives', String(ticket.guildId), String(ticket.channelId));
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   if (process.platform !== 'win32') {
@@ -134,6 +191,7 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
   const allAttachments = [];
   let attachmentIndex = 0;
   let totalArchivedBytes = 0;
+  let attachmentDownloadMs = 0;
   for (const message of messages) {
     for (const attachment of message.attachments.values()) {
       attachmentIndex += 1;
@@ -152,7 +210,9 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
       } else {
         const fileName = String(attachmentIndex).padStart(3, '0') + '-' + item.name;
         const target = path.join(archiveDir, fileName);
+        const downloadStartedAt = Date.now();
         const result = await downloadAttachment(attachment, target);
+        attachmentDownloadMs += Date.now() - downloadStartedAt;
         if (result.ok && totalArchivedBytes + result.bytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
           item.localPath = target;
           item.size = result.bytes;
@@ -167,23 +227,60 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
       allAttachments.push({ messageId: message.id, item });
     }
   }
+  if (attachmentDownloadMs >= 500) {
+    console.warn('[Asthen Performance] Transcrição · download de anexos levou ' +
+      attachmentDownloadMs + ' ms. ticket ' + ticket.channelId + ' · ' + attachmentIndex + ' anexo(s).');
+  }
 
   const uploadedGroups = [];
+  let failedAttachmentUploadGroups = 0;
   const localItems = allAttachments.filter(entry => entry.item.localPath).map(entry => entry.item);
-  for (const [index, group] of groupAttachments(localItems).entries()) {
+  const attachmentGroups = groupAttachments(localItems);
+  for (const [index, group] of attachmentGroups.entries()) {
+    const previousMessageId = progress.attachmentGroupMessageIds[index] || null;
+    const uploadStartedAt = Date.now();
     try {
-      const uploaded = await logsChannel.send({
+      const uploaded = await sendOrReplaceLogMessage(logsChannel, previousMessageId, {
         content: 'Anexos arquivados do ticket ' + ticket.channelId +
-          ' · lote ' + (index + 1) + '/' + groupAttachments(localItems).length,
+          ' · lote ' + (index + 1) + '/' + attachmentGroups.length,
         files: group.map(item => ({ attachment: item.localPath, name: path.basename(item.localPath) })),
         allowedMentions: { parse: [] }
       });
       const link = 'https://discord.com/channels/' + ticket.guildId + '/' + logsChannel.id + '/' + uploaded.id;
       for (const item of group) item.uploadUrl = link;
       uploadedGroups.push(link);
+      progress.attachmentGroupMessageIds[index] = uploaded.id;
+      await persistProgress();
     } catch (error) {
+      failedAttachmentUploadGroups += 1;
       for (const item of group) item.reason = 'upload no Discord falhou';
       console.warn('[Asthen Transcript] Anexos mantidos no arquivo local, mas não enviados aos logs:', error.message);
+    } finally {
+      logSlowTranscriptStage('upload de lote de anexos', uploadStartedAt,
+        'ticket ' + ticket.channelId + ' · lote ' + (index + 1) + '/' + attachmentGroups.length + '.');
+    }
+  }
+
+  // If a retry needs fewer attachment batches, clear obsolete batches rather than
+  // leaving stale files or generating another set of audit messages.
+  for (let index = attachmentGroups.length; index < progress.attachmentGroupMessageIds.length; index += 1) {
+    const previousMessageId = progress.attachmentGroupMessageIds[index];
+    if (!previousMessageId) continue;
+    try {
+      const previous = await fetchPreviousLogMessage(logsChannel, previousMessageId);
+      if (previous) {
+        await previous.edit({
+          content: 'Os anexos deste lote foram consolidados em uma nova exportação do ticket ' + ticket.channelId + '.',
+          attachments: [],
+          files: [],
+          allowedMentions: { parse: [] }
+        });
+      }
+      progress.attachmentGroupMessageIds[index] = null;
+      await persistProgress();
+    } catch (error) {
+      failedAttachmentUploadGroups += 1;
+      console.warn('[Asthen Transcript] Não foi possível limpar um lote antigo de anexos:', error.message);
     }
   }
 
@@ -221,7 +318,9 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
   }
   let transcript = output.join('\n');
   let buffer = Buffer.from(transcript, 'utf8');
+  let transcriptTruncated = false;
   if (buffer.length > MAX_TRANSCRIPT_BYTES) {
+    transcriptTruncated = true;
     const tail = buffer.subarray(buffer.length - (MAX_TRANSCRIPT_BYTES - 1024)).toString('utf8');
     transcript = 'ASTHEN BOT · TRANSCRIÇÃO PARCIAL\nO arquivo excedeu o limite de exportação; somente as mensagens mais recentes foram mantidas.\n\n' + tail;
     buffer = Buffer.from(transcript, 'utf8');
@@ -235,19 +334,38 @@ export async function exportTicketTranscript({ channel, ticket, logsChannel, clo
     try { fs.chmodSync(localTranscript, 0o600); } catch {}
   }
 
-  const posted = await logsChannel.send({
-    content: 'Transcrição arquivada · ticket ' + ticket.channelId +
-      ' · ' + messages.length + ' mensagens · ' + allAttachments.length + ' anexo(s).',
-    files: [{ attachment: buffer, name: filename }],
-    allowedMentions: { parse: [] }
-  });
+  const summaryUploadStartedAt = Date.now();
+  let posted;
+  try {
+    posted = await sendOrReplaceLogMessage(logsChannel, progress.logMessageId, {
+      content: 'Transcrição arquivada · ticket ' + ticket.channelId +
+        ' · ' + messages.length + ' mensagens · ' + allAttachments.length + ' anexo(s).',
+      files: [{ attachment: buffer, name: filename }],
+      allowedMentions: { parse: [] }
+    });
+  } finally {
+    logSlowTranscriptStage('envio da transcrição para #logs', summaryUploadStartedAt,
+      'ticket ' + ticket.channelId + '.');
+  }
+  progress.logMessageId = posted.id;
+  await persistProgress();
 
+  const unarchivedAttachmentCount = allAttachments.filter(entry => !entry.item.localPath).length;
   return {
     exportedAt: new Date().toISOString(),
     logMessageId: posted.id,
+    attachmentGroupMessageIds: [...progress.attachmentGroupMessageIds],
     messageCount: messages.length,
     attachmentCount: allAttachments.length,
     archivedAttachmentCount: localItems.filter(item => item.uploadUrl).length,
-    truncated
+    localAttachmentCount: localItems.length,
+    unarchivedAttachmentCount,
+    failedAttachmentUploadGroups,
+    truncated,
+    transcriptTruncated,
+    complete: !truncated && !transcriptTruncated
+      && unarchivedAttachmentCount === 0
+      && failedAttachmentUploadGroups === 0,
+    localTranscriptPath: localTranscript
   };
 }

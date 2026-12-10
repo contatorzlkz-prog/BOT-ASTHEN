@@ -5,7 +5,7 @@
 Atendimento privado, catálogo de kits Bedrock e entrega integrada ao **DiscordKitBridge** no servidor Paper.
 
 <p>
-  <img src="https://img.shields.io/badge/ASTHEN-2.25.11-555B63?style=flat-square" alt="ASTHEN BOT 2.25.11">
+  <img src="https://img.shields.io/badge/ASTHEN-2.25.12-555B63?style=flat-square" alt="ASTHEN BOT 2.25.12">
   <img src="https://img.shields.io/badge/Node.js-22%2B-555B63?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
   <img src="https://img.shields.io/badge/discord.js-14.27.0-555B63?style=flat-square&logo=discord&logoColor=white" alt="discord.js 14.27.0">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions/workflows/ci.yml">
@@ -90,6 +90,10 @@ Existem **quatro comandos de topo** e cinco subcomandos. Todos exigem a permiss�
 
 Não existem `/configurar`, `/outros`, comandos de Staff ou comandos para alterar permissões globais. Ações administrativas em botões, menus e modais — como aprovar/rejeitar compras, fechar tickets, liberar estoque, recuperar entregas e editar a loja — também exigem `Administrator`.
 
+### Comando de prefixo
+
+`+desregistrados` mostra uma prévia dos membros sem registro. `+desregistrados confirmar` executa a varredura em até 2 minutos. Funciona em qualquer canal e exige `Administrator`; também inclui administradores e o proprietário quando não registrados. Envia uma DM e remove somente o cargo `Membro` — não expulsa nem bane. Ative **Message Content Intent** no Discord Developer Portal e mantenha o cargo do bot acima de `Membro`.
+
 ## Registro Minecraft
 
 O jogador abre o painel em `#registro`, informa o nick Minecraft, revisa os dados e confirma em **Confirmar e liberar acesso**. Depois de três segundos, o bot salva o vínculo, tenta atribuir `Membro` e sincroniza o apelido do Discord com o nick Minecraft. A loja usa o nick salvo.
@@ -104,8 +108,9 @@ Consulte [Registro Minecraft](docs/REGISTRO-MINECRAFT.md) para o passo a passo e
 - Os kits vêm do DiscordKitBridge; crie e configure os kits no Minecraft.
 - Não existe Kit Demonstração. Antes da primeira sincronização, o catálogo informa que ainda não há kits disponíveis.
 - `/kit configurar` altera somente a apresentação do produto no Discord. Não altera os itens, preço oficial ou estado de venda do plugin.
+- A prévia da loja não exibe a descrição comercial; mantém foto, preço, disponibilidade, estoque e quantidade de itens. O plugin ainda envia a contagem, não os nomes de cada item do kit.
 
-O bot executa a Bridge localmente em `127.0.0.1:8787`. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
+O bot executa a Bridge localmente em `127.0.0.1:8787`; `GET /healthz` verifica somente a disponibilidade HTTP, sem autenticação nem dados de jogadores ou da fila. O iniciador Windows verifica o processo e a API antes de abrir o túnel, e o restaurador preserva o estado original da tarefa agendada. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
 
 Consulte [Integração BOT-ASTHEN ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md) e [Configuração de túneis HTTPS](docs/TUNNEL-SETUP.md).
 
@@ -161,4 +166,4 @@ Substitua os arquivos do programa sem sobrescrever esses dados. Para detalhes de
 
 ---
 
-**ASTHEN BOT · 2.25.11**
+**ASTHEN BOT · 2.25.12**

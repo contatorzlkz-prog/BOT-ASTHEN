@@ -317,10 +317,16 @@ export function makeKitPreviewEmbed(kit) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle(displayKitName(kit))
-    .setDescription(normalizeVisibleText(kit.description || 'Descrição em atualização.'))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
-      { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
+      { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true },
+      {
+        name: 'Itens no kit',
+        value: Number.isInteger(kit.itemCount) && kit.itemCount >= 0
+          ? String(kit.itemCount) + (kit.itemCount === 1 ? ' item cadastrado no Minecraft.' : ' itens cadastrados no Minecraft.')
+          : 'Quantidade não informada pelo plugin.',
+        inline: false
+      }
     );
   if (isPermanentBackpackProduct(kit)) {
     embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });

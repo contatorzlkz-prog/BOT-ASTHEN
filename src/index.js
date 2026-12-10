@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
@@ -9,16 +9,103 @@ import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
-import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
+import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
-import { migrateLegacyTicketPermissions } from './tickets.js';
+import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
+const unregisteredSweepConfirmations = new Map();
+const unregisteredSweepsInProgress = new Set();
+const UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS = 2 * 60 * 1000;
 
 function assertRuntime() {
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 22) {
     throw new Error(`Node.js ${process.versions.node} não é compatível. Instale Node.js 22 ou mais recente (recomendado: 26 LTS).`);
+  }
+}
+
+
+function isGuildAdministrator(message) {
+  return message.author?.id === message.guild?.ownerId
+    || message.member?.permissions?.has?.(PermissionFlagsBits.Administrator) === true;
+}
+
+async function sendUnregisteredSweepMessage(message, content) {
+  try {
+    await message.reply({
+      content,
+      allowedMentions: { repliedUser: false, parse: [] }
+    });
+  } catch (error) {
+    console.warn('[Asthen Registro] Não foi possível responder ao comando +desregistrados:', error.message);
+  }
+}
+
+async function handleUnregisteredSweepMessage(message) {
+  if (!message.guild || message.author?.bot) return;
+  const command = String(message.content || '').trim().toLocaleLowerCase('pt-BR');
+  if (command !== '+desregistrados' && command !== '+desregistrados confirmar') return;
+
+  if (!isGuildAdministrator(message)) {
+    await sendUnregisteredSweepMessage(message, 'Este comando exige a permissão **Administrator** do Discord.');
+    return;
+  }
+
+  const guildId = message.guild.id;
+  const key = guildId + ':' + message.author.id;
+
+  if (unregisteredSweepsInProgress.has(guildId)) {
+    await sendUnregisteredSweepMessage(message, 'Já existe uma verificação em andamento neste servidor. Aguarde ela terminar.');
+    return;
+  }
+
+  if (command === '+desregistrados') {
+    try {
+      const stats = await sweepUnregisteredMembers(message.guild);
+      unregisteredSweepConfirmations.set(key, { createdAt: Date.now() });
+      await sendUnregisteredSweepMessage(message,
+        '**Prévia da verificação de registro**\n' +
+        '• Membros não registrados: **' + stats.unregistered + '**\n' +
+        '• Com cargo Membro que seria removido: **' + stats.roleCandidates + '**\n' +
+        '• Registros confirmados preservados: **' + stats.registered + '**\n' +
+        '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n' +
+        '• Contas de bot ignoradas: **' + stats.botsSkipped + '**\n\n' +
+        'A verificação inclui também administradores e o proprietário do servidor quando não possuem registro confirmado.\n' +
+        '**Nenhuma DM foi enviada e nenhum cargo foi alterado nesta prévia.**\n\n' +
+        'Para executar, envie +desregistrados confirmar em até 2 minutos. A ação apenas remove o cargo Membro; ninguém será expulso ou banido.'
+      );
+    } catch (error) {
+      await sendUnregisteredSweepMessage(message, 'Não foi possível preparar a prévia: ' + String(error.message || 'erro desconhecido'));
+    }
+    return;
+  }
+
+  const pending = unregisteredSweepConfirmations.get(key);
+  if (!pending || Date.now() - pending.createdAt > UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS) {
+    unregisteredSweepConfirmations.delete(key);
+    await sendUnregisteredSweepMessage(message, 'A prévia não existe ou expirou. Execute +desregistrados primeiro.');
+    return;
+  }
+
+  unregisteredSweepConfirmations.delete(key);
+  unregisteredSweepsInProgress.add(guildId);
+  try {
+    const stats = await sweepUnregisteredMembers(message.guild, { execute: true });
+    await sendUnregisteredSweepMessage(message,
+      '**Verificação concluída**\n' +
+      '• Membros não registrados identificados: **' + stats.unregistered + '**\n' +
+      '• DMs enviadas: **' + stats.dmsSent + '**\n' +
+      '• DMs não entregues: **' + stats.dmFailures + '**\n' +
+      '• Cargos Membro removidos: **' + stats.rolesRemoved + '**\n' +
+      '• Falhas ao remover cargo: **' + stats.roleRemovalFailures + '**\n' +
+      '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n\n' +
+      'A ação não expulsa nem bane ninguém. Quem estiver sem registro pode se cadastrar em #registro.'
+    );
+  } catch (error) {
+    await sendUnregisteredSweepMessage(message, 'A execução foi interrompida: ' + String(error.message || 'erro desconhecido'));
+  } finally {
+    unregisteredSweepsInProgress.delete(guildId);
   }
 }
 
@@ -583,7 +670,12 @@ async function main() {
     await rest.put(Routes.applicationCommands(clientId), { body });
   }
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+  const client = new Client({ intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ] });
   let bridgeServer = null;
   let shutdownPromise = null;
   let stopWeeklyShopRefresh = null;
@@ -600,6 +692,14 @@ async function main() {
         }
         if (migration.errors.length) {
           console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
+        }
+        const permissions = await measureSlowTask('reconciliação de permissões privadas de tickets em ' + guild.id,
+          () => reconcileGuildTicketPermissions(guild));
+        if (permissions.updated) {
+          console.info('[Asthen Permissões] Permissões privadas verificadas em ' + permissions.updated + ' ticket(s) de ' + guild.name + '.');
+        }
+        if (permissions.failed) {
+          console.warn('[Asthen Permissões] Não foi possível atualizar ' + permissions.failed + ' ticket(s) de ' + guild.name + '.');
         }
       } catch (error) {
         console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
@@ -632,6 +732,25 @@ async function main() {
     }
   });
 
+  client.on(Events.GuildRoleUpdate, async (oldRole, newRole) => {
+    const botMember = newRole.guild.members.me;
+    if (!botMember?.roles?.cache?.has?.(newRole.id) || oldRole.position === newRole.position) return;
+    try {
+      await measureSlowTask('reconciliação de apelidos após mudança de hierarquia em ' + newRole.guild.id,
+        () => reconcileRegisteredNicknames(newRole.guild));
+    } catch (error) {
+      console.error('[Asthen Registro] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
+    }
+  });
+
+  client.on(Events.MessageCreate, async message => {
+    try {
+      await handleUnregisteredSweepMessage(message);
+    } catch (error) {
+      console.error('[Asthen Registro] Falha no comando +desregistrados:', error);
+    }
+  });
+
   client.on(Events.InteractionCreate, async interaction => {
     const startedAt = Date.now();
     const interactionKind = interaction.isChatInputCommand()
@@ -657,9 +776,17 @@ async function main() {
       }
     } finally {
       const elapsedMs = Date.now() - startedAt;
-      if (elapsedMs >= 1200) {
+      const intentionalWaitMs = Math.min(
+        elapsedMs,
+        Math.max(0, Number(interaction.__asthenIntentionalWaitMs) || 0)
+      );
+      const effectiveMs = Math.max(0, elapsedMs - intentionalWaitMs);
+      if (effectiveMs >= 1200) {
+        const intentionalNote = intentionalWaitMs > 0
+          ? ' de trabalho + ' + intentionalWaitMs + ' ms de espera intencional (total ' + elapsedMs + ' ms)'
+          : ' para concluir';
         console.warn('[Asthen Performance] Interação ' + interactionKind +
-          ' levou ' + elapsedMs + ' ms para concluir.');
+          ' levou ' + effectiveMs + ' ms' + intentionalNote + '.');
       }
     }
   });
@@ -703,10 +830,12 @@ async function main() {
       host: process.env.DKB_HOST?.trim() || '127.0.0.1',
       port: Number(process.env.DKB_PORT || 8787),
       onResult: event => {
-        void handleBridgeResult(client, event).catch(error => console.error('[Asthen Bridge] Falha ao reconciliar resultado:', error));
+        void measureSlowTask('resultado recebido do plugin/Minecraft', () => handleBridgeResult(client, event), 500)
+          .catch(error => console.error('[Asthen Bridge] Falha ao reconciliar resultado:', error));
       },
       onDeliveryUpdate: event => {
-        void handleBridgeDeliveryUpdate(client, event).catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
+        void measureSlowTask('evento de entrega recebido do plugin/Minecraft', () => handleBridgeDeliveryUpdate(client, event), 500)
+          .catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
         for (const guild of client.guilds.cache.values()) {

@@ -137,7 +137,7 @@ async function withCurrentStock(guildId, kits) {
     !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
   );
   if (!hasWeeklyKit) return kits;
-  const snapshot = await getWeeklyKitStock(guildId);
+  const snapshot = await measureInteractionStage('consulta de estoque semanal', () => getWeeklyKitStock(guildId));
   return kits.map(kit => isPermanentBackpackProduct(kit)
     ? kit
     : withWeeklyStock([kit], snapshot)[0]);
@@ -171,11 +171,25 @@ function replyPrivate(interaction, content, components = [], embeds = []) {
   return interaction.reply(payload);
 }
 
+async function measureInteractionStage(label, task, thresholdMs = 500) {
+  const startedAt = Date.now();
+  try {
+    return await task();
+  } finally {
+    const elapsedMs = Date.now() - startedAt;
+    if (elapsedMs >= thresholdMs) {
+      console.warn('[Asthen Performance] Etapa ' + label + ' levou ' + elapsedMs + ' ms.');
+    }
+  }
+}
+
 async function fetchTextChannel(guild, channelId) {
   if (!channelId) return null;
-  const channel = guild.channels.cache.get(channelId)
-    ?? await guild.channels.fetch(channelId).catch(() => null);
-  return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
+  return measureInteractionStage('consulta de canal no Discord', async () => {
+    const channel = guild.channels.cache.get(channelId)
+      ?? await guild.channels.fetch(channelId).catch(() => null);
+    return channel?.isTextBased() && typeof channel.send === 'function' ? channel : null;
+  });
 }
 
 async function refreshPublishedShopPanel(guild, guildId) {
@@ -794,6 +808,7 @@ async function closeTicket(interaction) {
   if (!logsChannel) return replyPrivate(interaction, 'Não posso fechar este ticket sem arquivar a conversa. Confira se o canal #logs existe e se o bot consegue enviar mensagens e anexos nele.');
 
   closingTickets.add(interaction.channelId);
+  let channelDeleted = false;
   try {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
@@ -811,18 +826,79 @@ async function closeTicket(interaction) {
 
     let transcript = null;
     if (!ticket.transcriptExportedAt) {
+      const transcriptStartedAt = Date.now();
       transcript = await exportTicketTranscript({
         channel: interaction.channel,
         ticket,
         logsChannel,
-        closedBy: interaction.user
+        closedBy: interaction.user,
+        previousExport: {
+          logMessageId: ticket.transcriptLastAttemptMessageId,
+          attachmentGroupMessageIds: ticket.transcriptAttachmentGroupMessageIds || []
+        },
+        onProgress: progress => updateTicket(interaction.channelId, {
+          transcriptLastAttemptAt: progress.updatedAt,
+          transcriptLastAttemptMessageId: progress.logMessageId,
+          transcriptAttachmentGroupMessageIds: progress.attachmentGroupMessageIds
+        })
       });
+      const transcriptElapsedMs = Date.now() - transcriptStartedAt;
+      if (transcriptElapsedMs >= 1200) {
+        console.warn('[Asthen Performance] Exportação da transcrição do ticket ' +
+          interaction.channelId + ' levou ' + transcriptElapsedMs + ' ms.');
+      }
+
+      if (transcript.complete !== true) {
+        const details = [
+          transcript.truncated ? 'limite de mensagens atingido' : null,
+          transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
+          transcript.unarchivedAttachmentCount
+            ? transcript.unarchivedAttachmentCount + ' anexo(s) não arquivado(s)'
+            : null,
+          transcript.failedAttachmentUploadGroups
+            ? transcript.failedAttachmentUploadGroups + ' lote(s) de anexos não enviado(s) a #logs'
+            : null
+        ].filter(Boolean).join('; ') || 'exportação incompleta';
+
+        updateTicket(interaction.channelId, {
+          transcriptIncomplete: true,
+          transcriptLastAttemptAt: transcript.exportedAt,
+          transcriptLastAttemptMessageId: transcript.logMessageId,
+          transcriptLastAttemptMessageCount: transcript.messageCount,
+          transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
+          transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
+          transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
+          transcriptIncompleteReason: details
+        });
+        appendTicketHistory(interaction.channelId, {
+          type: 'transcript_incomplete',
+          eventId: 'transcript-incomplete:' + interaction.channelId,
+          logMessageId: transcript.logMessageId,
+          localTranscriptPath: transcript.localTranscriptPath,
+          reason: details,
+          messageCount: transcript.messageCount,
+          attachmentCount: transcript.attachmentCount
+        });
+
+        await interaction.editReply({
+          content: 'A transcrição foi preservada parcialmente em #logs e no arquivo local, mas está incompleta (' +
+            details + '). O canal foi mantido e NÃO será excluído. Corrija a exportação e tente fechar novamente.'
+        }).catch(error => {
+          console.warn('[Asthen Transcript] Não foi possível atualizar a resposta privada da transcrição incompleta:', error.message);
+        });
+        return;
+      }
+
       updateTicket(interaction.channelId, {
         transcriptExportedAt: transcript.exportedAt,
         transcriptMessageId: transcript.logMessageId,
         transcriptExportedBy: interaction.user.id,
         transcriptMessageCount: transcript.messageCount,
-        transcriptAttachmentCount: transcript.attachmentCount
+        transcriptAttachmentCount: transcript.attachmentCount,
+        transcriptLogMessageId: transcript.logMessageId,
+        transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
+        transcriptIncomplete: false,
+        transcriptIncompleteReason: null
       });
       appendTicketHistory(interaction.channelId, {
         type: 'transcript_exported',
@@ -833,26 +909,45 @@ async function closeTicket(interaction) {
       });
     }
 
+    const closeDelaySeconds = Math.max(0, Number(CONFIG.tickets.closeDelaySeconds) || 0);
     await interaction.channel.send({
-      content: 'Este atendimento foi arquivado em #logs por ' + interaction.user.toString() + '. O canal será excluído em 3 segundos.',
+      content: 'Este atendimento foi arquivado em #logs por ' + interaction.user.toString() +
+        '. O canal será excluído em ' + closeDelaySeconds + ' segundo(s).',
       allowedMentions: { users: [interaction.user.id], roles: [] }
     });
-    await archiveAndDeleteTicket({ channel: interaction.channel, closedById: interaction.user.id });
-    await interaction.editReply({
-      content: transcript
-        ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexo(s).'
-        : 'Ticket já possuía uma transcrição arquivada em #logs e foi fechado.'
+
+    // Edit the ephemeral response BEFORE deleting the channel. Discord can invalidate
+    // the interaction's original message as part of channel deletion (10008).
+    // A failed status edit is non-fatal; the durable transcript is already in #logs.
+    const finalMessage = transcript
+      ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexo(s).'
+      : 'Ticket já possuía uma transcrição arquivada em #logs e será fechado.';
+    await interaction.editReply({ content: finalMessage }).catch(error => {
+      console.warn('[Asthen Transcript] A transcrição foi arquivada, mas a confirmação privada não pôde ser atualizada:', error.message);
     });
+
+    interaction.__asthenIntentionalWaitMs =
+      (Number(interaction.__asthenIntentionalWaitMs) || 0) + closeDelaySeconds * 1000;
+    await archiveAndDeleteTicket({
+      channel: interaction.channel,
+      closedById: interaction.user.id,
+      closeDelaySeconds
+    });
+    channelDeleted = true;
   } catch (error) {
+    if (error?.channelDeleted) channelDeleted = true;
     console.error('[Asthen Transcript] Não foi possível arquivar/fechar o ticket:', error);
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply('Não consegui concluir o arquivamento. O canal foi mantido para não perder a conversa. Verifique as permissões e o tamanho dos anexos e tente novamente.').catch(() => {});
+    if (!channelDeleted && (interaction.deferred || interaction.replied)) {
+      await interaction.editReply({
+        content: 'Não consegui concluir o fechamento. O canal foi mantido para não perder a conversa. Verifique as permissões e tente novamente.'
+      }).catch(replyError => {
+        console.warn('[Asthen Transcript] Não foi possível enviar a mensagem privada de falha:', replyError.message);
+      });
     }
   } finally {
     closingTickets.delete(interaction.channelId);
   }
 }
-
 
 async function decideOrder(interaction, decision) {
   const ticket = getTicket(interaction.channelId);
@@ -872,15 +967,15 @@ async function decideOrder(interaction, decision) {
   }
 
   try {
-    const logsChannel = await getRequiredOrderLogChannel(
+    const logsChannel = await measureInteractionStage('consulta do canal obrigatório #logs', () => getRequiredOrderLogChannel(
       interaction.guild, config.logsChannelId, fetchTextChannel, console
-    );
+    ));
     if (!logsChannel) return replyPrivate(interaction, 'O canal privado de logs não está configurado ou está indisponível. A aprovação foi interrompida para preservar a auditoria.');
 
     const buyersChannel = decision === 'approved'
-      ? await getOptionalBuyerAnnouncementChannel(
+      ? await measureInteractionStage('consulta do canal opcional #compradores', () => getOptionalBuyerAnnouncementChannel(
         interaction.guild, config.buyersChannelId, fetchTextChannel, console
-      )
+      ))
       : null;
 
     await interaction.deferUpdate();
@@ -892,11 +987,11 @@ async function decideOrder(interaction, decision) {
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
       try {
-        reservation = await reserveWeeklyKitStock({
+        reservation = await measureInteractionStage('reserva atômica de estoque no Supabase', () => reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
           kitId: ticket.kitId,
           requestId: reservationId
-        });
+        }), 500);
       } catch (error) {
         console.error('[Asthen Stock] Não foi possível reservar o estoque:', error);
         await interaction.followUp({
@@ -923,10 +1018,10 @@ async function decideOrder(interaction, decision) {
       }
     }
 
-    const logWritten = await publishRequiredOrderLog(logsChannel, {
+    const logWritten = await measureInteractionStage('gravação da decisão em #logs', () => publishRequiredOrderLog(logsChannel, {
       embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
       allowedMentions: { users: [], roles: [] }
-    }, console);
+    }, console), 500);
     if (!logWritten) {
       if (reservation) {
         try {
@@ -976,7 +1071,7 @@ async function decideOrder(interaction, decision) {
     }
 
     if (decision === 'approved') {
-      await publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console);
+      await measureInteractionStage('publicação opcional em #compradores', () => publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console));
     }
 
     if (decision === 'rejected') {
@@ -1508,7 +1603,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
 
   let result;
   try {
-    result = await deliverWithTimeoutRetry({
+    result = await measureInteractionStage('resposta da Bridge/plugin Minecraft', () => deliverWithTimeoutRetry({
       requestId,
       player: current.minecraftNick,
       platform: current.platform,
@@ -1516,7 +1611,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       guildId: current.guildId,
       ticketId: current.channelId,
       timeoutMs: 60000
-    });
+    }), 1200);
   } catch (error) {
     const timedOut = error.code === 'BRIDGE_TIMEOUT';
     const nextStatus = timedOut ? 'TIMEOUT' : 'WAITING';

@@ -1,7 +1,32 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.11.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.12.
 
 
 # Changelog
+
+## 2.25.12 — 09/12/2026 · Registro, loja e estabilidade
+
+- Ignora a sincronização do apelido do proprietário do servidor sem gerar pendência recorrente.
+- Preserva os 3 segundos de aviso antes da exclusão e exclui essa espera intencional da medição do trabalho efetivo da interação.
+- Mede separadamente consultas ao Discord, exportação de transcrições, operações de estoque no Supabase e comunicação com a Bridge/Minecraft.
+- Reutiliza as mesmas mensagens de auditoria e lotes de anexos em novas tentativas de exportação, evitando duplicações no fluxo normal de repetição.
+- Identifica explicitamente transcrições incompletas e mantém o canal aberto até uma exportação completa.
+- Adiciona testes para falhas HTTP/timeouts do Supabase, repetição de transcrição, permissões e fechamento de tickets.
+- Só marca o ticket como fechado depois que o Discord confirma a exclusão do canal; falhas de permissão mantêm o ticket recuperável.
+- Verifica a integridade da transcrição, incluindo mensagens truncadas, anexos não arquivados e falhas de envio.
+- Mantém o canal aberto quando a transcrição fica incompleta.
+- Atualiza a resposta efêmera antes da exclusão do canal, evitando editar a mensagem original depois da remoção e o erro 10008.
+- Adiciona testes de regressão para apelido do proprietário, exclusão de tickets, transcrições e botões administrativos.
+
+- Adiciona `+desregistrados` com prévia e confirmação de até 2 minutos; ao executar, envia lembrete por DM e remove somente o cargo `Membro` de quem não tem registro confirmado. Bots e registros antigos ambíguos são preservados.
+- Documenta o `Message Content Intent` obrigatório para reconhecer o comando com prefixo e os requisitos de `Administrator`, `Gerenciar cargos` e hierarquia.
+- Limpa a prévia do catálogo: oculta a descrição comercial e mantém imagem, preço e disponibilidade, exibindo a quantidade de itens recebida do plugin (não os nomes individuais, que a Bridge ainda não transmite).
+- Recupera o cargo `Membro` pelo ID confirmado `1548836149672288260`; valida os cargos personalizados e faz fallback pelos nomes exatos Membro/Membros, sem aceitar um ID antigo que aponte para outro cargo.
+- Migra registros antigos somente quando a chave identifica explicitamente servidor e conta Discord; cria backup antes da escrita e preserva registros sem servidor identificável.
+- Reprocessa a sincronização de apelidos depois que a hierarquia do cargo do bot muda, mantendo a exceção do proprietário do servidor.
+- Reconcilia permissões de tickets antigos ainda existentes no Discord, limitando os overwrites explícitos ao proprietário e ao bot; administradores continuam com acesso pela permissão nativa.
+- Adiciona `GET /healthz` público e mínimo, sem autenticação nem dados internos, para validar apenas a disponibilidade HTTP antes de abrir o túnel.
+- Atualiza os scripts Windows do Quick Tunnel e restauração; o restaurador detecta e preserva o estado da tarefa automática (habilitada, desabilitada ou ausente).
+- Valida a versão em todos os metadados e gera ZIP determinístico com auditoria de conteúdo; a publicação não substitui tags ou releases existentes.
 
 ## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
 

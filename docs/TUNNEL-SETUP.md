@@ -70,7 +70,7 @@ O token do Tailscale, o token de outro provedor de túnel e DKB_SECRET são cred
 
 1. Instale o Tailscale no PC que executa o BOT-ASTHEN: https://tailscale.com/download/windows
 2. Entre na sua conta Tailscale e conclua a configuração do tailnet.
-3. Inicie o BOT-ASTHEN. A rota local http://127.0.0.1:8787/health deve responder HTTP 200 com {"status":"ok"}.
+3. Inicie o BOT-ASTHEN. A rota local http://127.0.0.1:8787/healthz deve responder HTTP 200 com {"status":"ok"}.
 4. Abra o PowerShell como Administrador.
 
 ### Padronizar o nome da máquina
@@ -150,12 +150,12 @@ O Long Polling envia `wait_ms=20000`; o BOT-ASTHEN aceita esperas de até 25 seg
 
 1. Deixe o bot e o Tailscale ativos.
 2. Execute tailscale funnel status e copie a URL exibida.
-3. Abra https://SEU-ENDERECO/health no navegador. A resposta esperada é HTTP 200 com {"status":"ok"}. Essa rota confirma apenas que a API está ativa e não exige segredo.
+3. Abra https://SEU-ENDERECO/healthz no navegador. A resposta esperada é HTTP 200 com {"status":"ok"}. Essa rota confirma apenas que a API está ativa e não exige segredo.
 4. As rotas /plugin/v1 continuam exigindo o cabeçalho Authorization: Bearer com o DKB_SECRET configurado.
 5. Confirme que o segredo no bot e no plugin é idêntico.
 6. Inicie ou recarregue o Paper e confira os logs do plugin.
 
-O health check não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
+O health check confirma somente a disponibilidade HTTP; não prova que o plugin está conectado e não testa uma compra completa. A validação final exige o plugin autenticado e uma compra de teste controlada.
 
 ### O que fica disponível 24 horas?
 
@@ -255,13 +255,14 @@ O subdomínio seusite.netlify.app não substitui um domínio próprio para essa 
 
 ### Teste rápido no Windows com Quick Tunnel
 
-O repositório inclui INICIAR-TUNEL.bat.
+O repositório inclui `INICIAR-TUNEL.bat` e `windows/start-tunnel.ps1`.
 
-1. Inicie o BOT-ASTHEN.
-2. Execute INICIAR-TUNEL.bat.
-3. Copie a URL trycloudflare.com mostrada no terminal.
-4. Coloque a URL-base em bridge.poll.url no plugin.
-5. Mantenha o processo cloudflared e o bot ativos.
+1. Inicie o BOT-ASTHEN, manualmente ou pela tarefa automática.
+2. Execute `INICIAR-TUNEL.bat`. O script confere o PID do próprio bot e exige resposta HTTP 200 de `GET /healthz` antes de iniciar o túnel.
+3. Se o bot estiver desligado, a API não responder ou o `cloudflared` não iniciar, o script informa a camada que falhou e encerra com código de saída específico. As tentativas HTTP são limitadas e a espera pela URL Quick Tunnel tem limite de 30 segundos.
+4. O script detecta um `cloudflared` já apontado para a mesma porta e evita iniciar uma segunda instância.
+5. Copie a URL `trycloudflare.com` exibida e configure a URL-base em `bridge.poll.url` no plugin.
+6. Mantenha o bot e a janela do túnel ativos. Pressione `Ctrl+C` nessa janela para encerrar o processo iniciado por ela.
 
 Quando o processo do Quick Tunnel é encerrado, a URL deixa de funcionar. Ao criar outro Quick Tunnel, o endereço pode mudar e precisa ser atualizado no plugin. Use somente para testes temporários.
 

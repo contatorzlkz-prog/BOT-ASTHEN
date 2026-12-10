@@ -36,10 +36,12 @@ async function postResult(requestId, extra = {}) {
   });
 }
 
-test('health check responde sem autenticação e não expõe estado interno', async () => {
-  const response = await fetch(baseUrl + '/health');
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: 'ok' });
+test('health checks /health e /healthz respondem sem autenticação e não expõem estado interno', async () => {
+  for (const route of ['/health', '/healthz']) {
+    const response = await fetch(baseUrl + route);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ok' });
+  }
 });
 
 test('a API recusa chamadas de plugin sem a chave correta', async () => {

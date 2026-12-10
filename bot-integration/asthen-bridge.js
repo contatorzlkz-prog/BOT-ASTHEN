@@ -560,7 +560,9 @@ function startBridge(opts) {
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
-      if (req.method === 'GET' && url.pathname === '/health') {
+      // Public liveness only: no credentials, plugin state, queue, or player data.
+      // This endpoint intentionally does not update lastPluginContactAt.
+      if (req.method === 'GET' && (url.pathname === '/healthz' || url.pathname === '/health')) {
         if (!checkRateLimit(req, res, url.pathname, 'unauthenticated')) return;
         return sendJson(res, 200, { status: 'ok' });
       }

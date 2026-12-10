@@ -55,6 +55,13 @@ function buildHeaders(config, extra = {}) {
   return headers;
 }
 
+function logSlowStockOperation(label, startedAt) {
+  const elapsedMs = Date.now() - startedAt;
+  if (elapsedMs >= 500) {
+    console.warn('[Asthen Performance] Supabase ' + label + ' levou ' + elapsedMs + ' ms.');
+  }
+}
+
 async function supabaseRequest(config, path, options = {}, table = config.table) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -338,6 +345,13 @@ export async function initializeSupabaseSync(context) {
     }
 
     remoteReadReady = true;
+    if (typeof context.afterRemoteRestore === 'function') {
+      try {
+        await context.afterRemoteRestore();
+      } catch (error) {
+        console.warn('[Asthen Registro] Migração segura de registros antigos não foi aplicada:', error.message);
+      }
+    }
     if (bootstrapRetryTimer) clearTimeout(bootstrapRetryTimer);
     bootstrapRetryTimer = null;
     lastSyncedAt = rows?.[0]?.updated_at || new Date().toISOString();
@@ -440,12 +454,18 @@ export async function getWeeklyKitStock(guildId) {
     guild_id: 'eq.' + String(guildId),
     week_start: 'eq.' + weekStart
   });
-  const response = await supabaseRequest(
-    config,
-    '?' + query.toString(),
-    { method: 'GET' },
-    config.weeklyStockTable
-  );
+  const startedAt = Date.now();
+  let response;
+  try {
+    response = await supabaseRequest(
+      config,
+      '?' + query.toString(),
+      { method: 'GET' },
+      config.weeklyStockTable
+    );
+  } finally {
+    logSlowStockOperation('consulta de estoque semanal', startedAt);
+  }
   if (!response.ok) {
     lastStockCheckAt = new Date().toISOString();
     lastStockCheckError = 'Consulta do estoque: HTTP ' + response.status;
@@ -482,6 +502,7 @@ export async function reserveWeeklyKitStock({ guildId, kitId, requestId } = {}) 
   }
   const config = requireWeeklyStockConfig();
   const weekStart = getBrasiliaWeekStart();
+  const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   let response;
@@ -504,6 +525,7 @@ export async function reserveWeeklyKitStock({ guildId, kitId, requestId } = {}) 
     throw error;
   } finally {
     clearTimeout(timeout);
+    logSlowStockOperation('reserva atômica', startedAt);
   }
 
   if (!response.ok) {
@@ -535,6 +557,7 @@ export async function releaseWeeklyKitStock({ guildId, requestId } = {}) {
     throw new Error('Não foi possível liberar o estoque: servidor ou identificador da reserva ausente.');
   }
   const config = requireWeeklyStockConfig();
+  const startedAt = Date.now();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   let response;
@@ -555,6 +578,7 @@ export async function releaseWeeklyKitStock({ guildId, requestId } = {}) {
     throw error;
   } finally {
     clearTimeout(timeout);
+    logSlowStockOperation('liberação de reserva', startedAt);
   }
 
   if (!response.ok) {

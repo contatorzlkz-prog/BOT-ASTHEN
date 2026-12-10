@@ -209,3 +209,19 @@ test('todos os embeds usam o roxo da identidade visual Asthinho', () => {
   for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#753389');
   assert.equal(CONFIG.brand.color, '#753389');
 });
+
+
+test('prévia da loja não exibe a descrição comercial e mantém foto e quantidade de itens', () => {
+  const kit = {
+    ...makeKits(1)[0],
+    description: 'Texto antigo que não deve aparecer para o cliente.',
+    itemCount: 14,
+    imageUrl: 'https://cdn.example.test/kit.png'
+  };
+  const preview = makeKitPreviewEmbed(kit).toJSON();
+  assert.equal(preview.description, undefined);
+  assert.equal(preview.image.url, 'https://cdn.example.test/kit.png');
+  assert.ok(preview.fields.some(field => field.name === 'Itens no kit' && field.value.includes('14 itens')));
+  assert.ok(preview.fields.some(field => field.name === 'Preço'));
+  assert.ok(preview.fields.some(field => field.name === 'Venda'));
+});

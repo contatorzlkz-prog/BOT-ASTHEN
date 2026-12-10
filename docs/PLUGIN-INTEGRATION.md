@@ -79,14 +79,17 @@ Para permitir que uma compra seja registrada quando o jogador estiver offline, a
 
 ## 5. Contrato HTTP da Bridge atual
 
-Todas as rotas de integração usam:
+As rotas do protocolo do plugin exigem autenticação:
 
 ```http
 Authorization: Bearer <DKB_SECRET>
 ```
 
+A única exceção é o endpoint público `GET /healthz` (e o alias legado `GET /health`): ele responde somente `{"status":"ok"}`, sem expor segredos, kits, fila, tickets ou jogadores. A consulta não atualiza o horário de último contato autenticado do plugin; portanto, confirma apenas que a API HTTP está viva e **não prova que o plugin Minecraft está conectado**.
+
 | Método e rota | Uso atual |
 |---|---|
+| `GET /healthz` | Liveness HTTP pública, sem autenticação; não confirma conexão do plugin. |
 | `GET /plugin/v1/pull?limit=5&wait_ms=20000` | Plugin busca pedidos. `wait_ms` é opcional; com long polling, a Bridge aguarda até chegar um pedido ou o prazo terminar. |
 | `POST /plugin/v1/result` | Plugin envia o resultado final da entrega. |
 | `POST /plugin/v1/kits` | Plugin envia a lista sincronizada de kits, com nome, estado, quantidade de itens e dados de preço/venda. |

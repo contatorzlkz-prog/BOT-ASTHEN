@@ -4,7 +4,8 @@ import {
   getBrasiliaWeekStart,
   getNextBrasiliaSundayAt,
   getWeeklyKitStock,
-  reserveWeeklyKitStock
+  reserveWeeklyKitStock,
+  releaseWeeklyKitStock
 } from '../src/supabase.js';
 
 test('semana comercial começa domingo à meia-noite no horário de Brasília', () => {
@@ -89,6 +90,117 @@ test('reserva estoque pelo RPC com chave idempotente do ticket', async () => {
       assert.equal(requestedBody.p_request_id, 'ticket-123');
       assert.equal(result.remaining, 9);
       assert.equal(result.ok, true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+
+test('falha HTTP do Supabase na consulta de estoque é propagada e não inventa unidades', async () => {
+  await withSupabaseEnv(async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response('indisponível', { status: 503 });
+    try {
+      await assert.rejects(
+        getWeeklyKitStock('guild-1'),
+        /estoque semanal no Supabase \(HTTP 503\)/
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test('falha HTTP no RPC de reserva impede aprovação da unidade', async () => {
+  await withSupabaseEnv(async () => {
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = '';
+    globalThis.fetch = async (url, options) => {
+      requestedUrl = String(url);
+      assert.equal(options.method, 'POST');
+      return new Response('erro RPC', { status: 500 });
+    };
+    try {
+      await assert.rejects(
+        reserveWeeklyKitStock({
+          guildId: 'guild-1',
+          kitId: 'kit-1',
+          requestId: 'ticket-reserve-failure'
+        }),
+        /não conseguiu reservar o estoque \(HTTP 500\)/
+      );
+      assert.ok(requestedUrl.endsWith('/rest/v1/rpc/reserve_asthen_weekly_kit_stock'));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test('timeout de reserva mantém a operação pendente e informa que não houve aprovação', async () => {
+  await withSupabaseEnv(async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+      throw Object.assign(new Error('timeout simulado'), { name: 'AbortError' });
+    };
+    try {
+      await assert.rejects(
+        reserveWeeklyKitStock({
+          guildId: 'guild-1',
+          kitId: 'kit-1',
+          requestId: 'ticket-reserve-timeout'
+        }),
+        /pagamento não foi aprovado pelo bot/
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test('falha HTTP ao liberar estoque é reportada sem confirmar liberação', async () => {
+  await withSupabaseEnv(async () => {
+    const originalFetch = globalThis.fetch;
+    let requestedBody = null;
+    globalThis.fetch = async (url, options) => {
+      assert.ok(String(url).endsWith('/rest/v1/rpc/release_asthen_weekly_kit_stock'));
+      requestedBody = JSON.parse(options.body);
+      return new Response('erro RPC', { status: 503 });
+    };
+    try {
+      await assert.rejects(
+        releaseWeeklyKitStock({ guildId: 'guild-1', requestId: 'reservation-123' }),
+        /não conseguiu liberar a reserva \(HTTP 503\)/
+      );
+      assert.deepEqual(requestedBody, {
+        p_guild_id: 'guild-1',
+        p_request_id: 'reservation-123'
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test('liberação idempotente propaga a confirmação da função sem inventar sucesso', async () => {
+  await withSupabaseEnv(async () => {
+    const originalFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (_url, options) => {
+      calls.push(JSON.parse(options.body));
+      return new Response(JSON.stringify({ ok: true, already_released: calls.length > 1 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    };
+    try {
+      const first = await releaseWeeklyKitStock({ guildId: 'guild-1', requestId: 'reservation-123' });
+      const second = await releaseWeeklyKitStock({ guildId: 'guild-1', requestId: 'reservation-123' });
+      assert.equal(first.ok, true);
+      assert.equal(second.ok, true);
+      assert.equal(second.already_released, true);
+      assert.equal(calls.length, 2);
+      assert.deepEqual(calls[0], calls[1]);
     } finally {
       globalThis.fetch = originalFetch;
     }

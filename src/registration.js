@@ -1,8 +1,9 @@
-import { EmbedBuilder, PermissionsBitField } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, PermissionsBitField } from 'discord.js';
 import {
   findPlayerRegistrationByNick,
   getGuildConfig,
   getPlayerRegistration,
+  hasUnresolvedLegacyPlayerRegistration,
   savePlayerRegistration,
   updateGuildConfig
 } from './store.js';
@@ -14,6 +15,9 @@ const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
 const FLAGS = PermissionsBitField.Flags;
 
+// ID confirmado do cargo Membro do servidor ASTHEN.
+export const DEFAULT_MEMBER_ROLE_ID = '1548836149672288260';
+
 export function validateMinecraftNick(value) {
   const nick = String(value ?? '');
   return nick === nick.trim() && /^[A-Za-z0-9_. ]{1,32}$/.test(nick);
@@ -22,6 +26,46 @@ export function validateMinecraftNick(value) {
 const REGISTRATION_MANAGER_NAMES = new Set([
   'proprietario', 'gerhost', 'gerdiscord', 'gerserver'
 ]);
+
+function isMemberRoleName(value) {
+  return normalizeRegistrationRoleName(value).includes('membro');
+}
+
+export function findMemberRole(roles, configuredRoleId = null) {
+  const cache = roles?.cache || roles;
+  const confirmedRole = cache?.get?.(DEFAULT_MEMBER_ROLE_ID);
+  if (confirmedRole) return confirmedRole;
+
+  const configuredRole = configuredRoleId ? cache?.get?.(String(configuredRoleId)) : null;
+  if (isMemberRoleName(configuredRole?.name)) return configuredRole;
+
+  const values = typeof cache?.values === 'function' ? [...cache.values()] : Array.isArray(cache) ? cache : [];
+  return values.find(role =>
+    ['membro', 'membros'].includes(normalizeRegistrationRoleName(role?.name))
+  ) || null;
+}
+
+async function resolveMemberRole(guild, config) {
+  let role = findMemberRole(guild.roles, config.memberRoleId);
+  if (!role && typeof guild.roles?.fetch === 'function') {
+    for (const roleId of [...new Set([DEFAULT_MEMBER_ROLE_ID, config.memberRoleId].filter(Boolean).map(String))]) {
+      const fetched = await guild.roles.fetch(roleId).catch(() => null);
+      if (fetched && (roleId === DEFAULT_MEMBER_ROLE_ID || isMemberRoleName(fetched.name))) {
+        role = fetched;
+        break;
+      }
+    }
+  }
+  if (!role && typeof guild.roles?.fetch === 'function') {
+    await guild.roles.fetch().catch(() => null);
+    role = findMemberRole(guild.roles, config.memberRoleId);
+  }
+  if (role && String(config.memberRoleId || '') !== String(role.id)) {
+    updateGuildConfig(guild.id, { memberRoleId: role.id });
+    console.info('[Asthen Registro] Cargo Membro recuperado e configuração corrigida: ' + role.id);
+  }
+  return role;
+}
 
 function normalizeRegistrationRoleName(value) {
   return String(value || '')
@@ -89,10 +133,11 @@ async function updateMemberTicketVisibility(member, registered, config = getGuil
 }
 
 async function updateMemberRole(member, shouldHaveRole, config) {
-  if (!config.memberRoleId) return null;
-  const role = member.guild.roles.cache.get(config.memberRoleId)
-    || await member.guild.roles.fetch(config.memberRoleId).catch(() => null);
-  if (!role) throw new Error('O cargo de membro configurado não existe mais.');
+  const role = await resolveMemberRole(member.guild, config);
+  if (!role) {
+    throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
+      ' ou mantenha um cargo chamado Membro no servidor.');
+  }
   const hasRole = member.roles.cache.has(role.id);
   if (hasRole === shouldHaveRole) return null;
 
@@ -114,9 +159,9 @@ export async function syncMinecraftNickname(member, minecraftNick) {
     throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
   }
   if (member.nickname === nick || member.displayName === nick) return false;
-  if (member.id === member.guild.ownerId) {
-    throw new Error('O Discord não permite que o bot altere o apelido do proprietário do servidor.');
-  }
+  // The guild owner cannot have their nickname changed by bots. Treat this as an intentional skip,
+  // not a synchronization failure, so startup reconciliation does not report a permanent pending item.
+  if (member.id === member.guild.ownerId) return false;
 
   let botMember = member.guild.members.me;
   if (!botMember && typeof member.guild.members.fetchMe === 'function') {
@@ -213,9 +258,6 @@ export async function applyRegisteredIdentity(member, record = getPlayerRegistra
 
 export function validateRegistrationForMember(member, minecraftNick) {
   const config = getGuildConfig(member.guild.id);
-  if (!config.memberRoleId) {
-    throw new Error('O cargo Membro ainda não está configurado. Peça à equipe para verificar o registro.');
-  }
   const nick = String(minecraftNick ?? '');
   if (!validateMinecraftNick(nick)) {
     throw new Error('Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
@@ -283,6 +325,153 @@ export async function reconcileGuildMembers(guild) {
       (pendingDetails.length ? ': ' + pendingDetails.slice(0, 2).join(' · ') : '.') );
   }
   return { registered, pending, total: members.size };
+}
+
+
+export async function reconcileRegisteredNicknames(guild) {
+  const members = await guild.members.fetch();
+  let checked = 0;
+  let updated = 0;
+  let pending = 0;
+  for (const member of members.values()) {
+    const record = getPlayerRegistration(member.id, guild.id);
+    if (!record?.minecraft_nick || member.nickname === record.minecraft_nick
+        || member.displayName === record.minecraft_nick) continue;
+    checked += 1;
+    try {
+      if (await syncMinecraftNickname(member, record.minecraft_nick)) updated += 1;
+    } catch {
+      pending += 1;
+    }
+  }
+  return { checked, updated, pending, total: members.size };
+}
+
+export async function sweepUnregisteredMembers(guild, { execute = false } = {}) {
+  if (!guild?.id || !guild.members?.fetch) {
+    throw new Error('Não foi possível acessar os membros deste servidor.');
+  }
+
+  const config = getGuildConfig(guild.id);
+  const role = await resolveMemberRole(guild, config);
+  if (!role) {
+    throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
+      ' ou mantenha um cargo chamado Membro no servidor.');
+  }
+
+  let botMember = guild.members.me;
+  if (!botMember && typeof guild.members.fetchMe === 'function') {
+    botMember = await guild.members.fetchMe().catch(() => null);
+  }
+  if (!botMember?.permissions?.has?.(FLAGS.ManageRoles)) {
+    throw new Error('O bot precisa da permissão Gerenciar cargos para executar esta verificação.');
+  }
+  if (role.managed || !botMember.roles?.highest
+      || typeof botMember.roles.highest.comparePositionTo !== 'function'
+      || botMember.roles.highest.comparePositionTo(role) <= 0) {
+    throw new Error('Mova o cargo do bot para acima do cargo Membro antes de executar este comando.');
+  }
+
+  const members = await guild.members.fetch();
+  const targets = [];
+  const stats = {
+    total: members.size,
+    registered: 0,
+    unregistered: 0,
+    botsSkipped: 0,
+    legacySkipped: 0,
+    roleCandidates: 0,
+    dmsSent: 0,
+    dmFailures: 0,
+    rolesRemoved: 0,
+    roleRemovalFailures: 0
+  };
+
+  for (const member of members.values()) {
+    if (member.user?.bot) {
+      stats.botsSkipped += 1;
+      continue;
+    }
+
+    const record = getPlayerRegistration(member.id, guild.id);
+    if (record?.minecraft_nick && String(record.guild_id || '') === String(guild.id)) {
+      stats.registered += 1;
+      continue;
+    }
+
+    // A legacy row without guild_id cannot safely be attributed to this server.
+    // Leave that member untouched rather than treating an ambiguous record as absent.
+    if (hasUnresolvedLegacyPlayerRegistration(member.id)) {
+      stats.legacySkipped += 1;
+      continue;
+    }
+
+    targets.push(member);
+    if (member.roles?.cache?.has?.(role.id)) stats.roleCandidates += 1;
+  }
+
+  stats.unregistered = targets.length;
+  if (!execute || !targets.length) return stats;
+
+  const registrationChannel = config.registrationChannelId
+    ? guild.channels.cache.get(config.registrationChannelId)
+      || await guild.channels.fetch(config.registrationChannelId).catch(() => null)
+    : null;
+  const registrationUrl = registrationChannel
+    ? 'https://discord.com/channels/' + guild.id + '/' + registrationChannel.id
+    : null;
+
+  const reminderEmbed = new EmbedBuilder()
+    .setColor(0x753389)
+    .setTitle('Registro Minecraft pendente')
+    .setDescription(
+      'Você ainda não tem um nick Minecraft vinculado à sua conta neste servidor. ' +
+      'Conclua seu registro no canal #registro para liberar o acesso de Membro. ' +
+      'Depois de confirmar o nick, o ASTHEN sincroniza seu cadastro.'
+    )
+    .setTimestamp();
+
+  const reminderPayload = {
+    embeds: [reminderEmbed],
+    components: registrationUrl
+      ? [new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel('Abrir registro')
+          .setStyle(ButtonStyle.Link)
+          .setURL(registrationUrl)
+      )]
+      : [],
+    allowedMentions: { parse: [] }
+  };
+
+  let nextIndex = 0;
+  const workerCount = Math.min(3, targets.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < targets.length) {
+      const member = targets[nextIndex++];
+      const hasRole = member.roles?.cache?.has?.(role.id) === true;
+
+      const dmTask = Promise.resolve().then(() => member.send(reminderPayload));
+      const roleTask = hasRole
+        ? Promise.resolve().then(() => member.roles.remove(
+          role,
+          'ASTHEN: membro sem registro Minecraft confirmado'
+        ))
+        : Promise.resolve(null);
+
+      const [dmResult, roleResult] = await Promise.allSettled([dmTask, roleTask]);
+      if (dmResult.status === 'fulfilled') stats.dmsSent += 1;
+      else stats.dmFailures += 1;
+
+      if (hasRole) {
+        if (roleResult.status === 'fulfilled') stats.rolesRemoved += 1;
+        else stats.roleRemovalFailures += 1;
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  return stats;
 }
 
 export async function handleRegisteredNicknameUpdate(oldMember, newMember) {

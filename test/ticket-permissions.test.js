@@ -4,9 +4,10 @@ import { PermissionFlagsBits, ChannelType } from 'discord.js';
 import {
   getGuildConfig,
   getPendingTicketRoleCleanupId,
-  updateGuildConfig
+  updateGuildConfig,
+  saveTicket
 } from '../src/store.js';
-import { createPrivateTicket, migrateLegacyTicketPermissions } from '../src/tickets.js';
+import { createPrivateTicket, migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from '../src/tickets.js';
 
 test('ticket novo fica privado para o dono e o bot; não concede acesso a Staff', async () => {
   const guildId = '300000000000000001';
@@ -112,4 +113,70 @@ test('migração remove somente o overwrite de cargo Staff em tickets ASTHEN e p
   assert.equal(normalChannel.permissionOverwrites.cache.has(legacyRoleId), true);
   assert.equal(getPendingTicketRoleCleanupId(guildId), null);
   assert.equal(getGuildConfig(guildId).registrationBypassRoleIds.includes(legacyRoleId), false);
+});
+
+
+test('reconcilia sobrescritas antigas somente em tickets ASTHEN e evita gravação quando já estão corretas', async () => {
+  const guildId = '300000000000000201';
+  const ownerId = '300000000000000211';
+  const botId = '300000000000000212';
+  const oldStaffRoleId = '300000000000000213';
+  const ticketChannelId = '300000000000000221';
+  updateGuildConfig(guildId, { supportPanelChannelId: '300000000000000222' });
+  saveTicket({
+    channelId: ticketChannelId,
+    guildId,
+    userId: ownerId,
+    type: 'support',
+    status: 'closed',
+    createdAt: new Date().toISOString()
+  });
+
+  const cache = new Map([
+    [guildId, { id: guildId, type: 0, allow: { bitfield: 0n }, deny: { bitfield: BigInt(PermissionFlagsBits.ViewChannel) } }],
+    [ownerId, { id: ownerId, type: 1, allow: { bitfield: BigInt(PermissionFlagsBits.ViewChannel) }, deny: { bitfield: 0n } }],
+    [oldStaffRoleId, { id: oldStaffRoleId, type: 0, allow: { bitfield: BigInt(PermissionFlagsBits.ViewChannel) }, deny: { bitfield: 0n } }]
+  ]);
+  const permissionOverwrites = {
+    cache,
+    set: async (entries, reason) => {
+      calls.push({ entries, reason });
+      cache.clear();
+      for (const entry of entries) {
+        const mask = flags => (flags || []).reduce((value, flag) => value | BigInt(flag), 0n);
+        cache.set(entry.id, {
+          id: entry.id,
+          type: entry.id === guildId ? 0 : 1,
+          allow: { bitfield: mask(entry.allow) },
+          deny: { bitfield: mask(entry.deny) }
+        });
+      }
+    }
+  };
+  const calls = [];
+  const ticketChannel = { id: ticketChannelId, permissionOverwrites };
+  const ordinaryChannel = {
+    id: '300000000000000223',
+    permissionOverwrites: { set: async () => { throw new Error('canal comum não deve ser alterado'); } }
+  };
+  const guild = {
+    id: guildId,
+    roles: { everyone: { id: guildId } },
+    members: { me: { id: botId } },
+    channels: {
+      cache: new Map([[ticketChannelId, ticketChannel], [ordinaryChannel.id, ordinaryChannel]]),
+      fetch: async id => guild.channels.cache.get(id) || null
+    }
+  };
+
+  const first = await reconcileGuildTicketPermissions(guild);
+  assert.deepEqual(first, { checked: 1, updated: 1, failed: 0 });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(new Set(calls[0].entries.map(entry => entry.id)), new Set([guildId, ownerId, botId]));
+  assert.equal(cache.has(oldStaffRoleId), false);
+  assert.ok(calls[0].reason.includes('proprietário, bot e administradores'));
+
+  const second = await reconcileGuildTicketPermissions(guild);
+  assert.deepEqual(second, { checked: 1, updated: 0, failed: 0 });
+  assert.equal(calls.length, 1, 'não deve reescrever permissões que já estão corretas');
 });
