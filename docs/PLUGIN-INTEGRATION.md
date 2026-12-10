@@ -89,6 +89,7 @@ A única exceção é o endpoint público `GET /healthz` (e o alias legado `GET 
 
 | Método e rota | Uso atual |
 |---|---|
+| `GET /healthz` | Liveness HTTP pública, sem autenticação; não confirma conexão do plugin. |
 | `GET /plugin/v1/pull?limit=5&wait_ms=20000` | Plugin busca pedidos. `wait_ms` é opcional; com long polling, a Bridge aguarda até chegar um pedido ou o prazo terminar. |
 | `POST /plugin/v1/result` | Plugin envia o resultado final da entrega. |
 | `POST /plugin/v1/kits` | Plugin envia a lista sincronizada de kits, com nome, estado, quantidade de itens e dados de preço/venda. |
