@@ -2,6 +2,8 @@
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
+if not defined ASTHEN_DATA_DIR set "ASTHEN_DATA_DIR=%CD%\data"
+if not defined ASTHEN_BACKUP_DIR set "ASTHEN_BACKUP_DIR=%CD%\backups"
 title ASTHEN BOT
 where node >nul 2>nul
 if errorlevel 1 goto need_install

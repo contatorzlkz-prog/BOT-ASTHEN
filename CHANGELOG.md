@@ -1,7 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.23.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.24.
 
 # Changelog
 
+
+## 2.25.24 — 10/12/2026 · Dados compartilhados entre CMD e Central
+
+- O iniciador manual e a ASTHEN Central usam as mesmas pastas `data/` e `backups/` dentro da pasta extraída do bot.
+- Trocar entre CMD e aplicativo não separa estado, fila persistente, plugins ou backups.
+- O botão de abrir dados leva à pasta real usada pelo bot.
 
 ## 2.25.23 — 10/12/2026 · Central independente e atualização confiável
 

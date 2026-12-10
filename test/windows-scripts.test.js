@@ -98,3 +98,17 @@ test('a Central não anuncia atualização do bot sem pasta local vinculada', ()
   assert.ok(central.includes('if !is_bot_folder(&paths.bot)'));
   assert.ok(central.includes('current_version: "—".to_string()'));
 });
+
+
+test('CMD e Central compartilham data e backups na pasta extraída do bot', () => {
+  const launcher = read('INICIAR.bat');
+  const installer = read('INSTALAR.bat');
+  const central = read('desktop/src-tauri/src/main.rs');
+  assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
+  assert.ok(launcher.includes('set "ASTHEN_BACKUP_DIR=%CD%\\backups"'));
+  assert.ok(installer.includes('if not exist backups mkdir backups'));
+  assert.ok(central.includes('let data = bot.join("data");'));
+  assert.ok(central.includes('let backups = bot.join("backups");'));
+  assert.ok(central.includes('.env("ASTHEN_DATA_DIR", &paths.data)'));
+  assert.ok(central.includes('.env("ASTHEN_BACKUP_DIR", &paths.backups)'));
+});

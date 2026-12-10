@@ -434,8 +434,10 @@ fn runtime_paths(app: &AppHandle) -> Result<RuntimePaths, String> {
         .map(|value| PathBuf::from(value.trim()))
         .filter(|path| is_bot_folder(path));
     let bot = linked_bot.unwrap_or_else(|| home.join("bot"));
-    let data = home.join("data");
-    let backups = home.join("backups");
+    // CMD e Central usam os mesmos diretórios da pasta extraída do bot.
+    // Isso mantém state.json, fila, plugins e backups idênticos nos dois modos.
+    let data = bot.join("data");
+    let backups = bot.join("backups");
     let logs = home.join("logs");
     Ok(RuntimePaths {
         home, bot, data, backups,
@@ -1234,7 +1236,7 @@ fn open_bot_folder(state: State<CentralState>) -> Result<(), String> {
 #[tauri::command]
 fn open_data_folder(state: State<CentralState>) -> Result<(), String> {
     let paths = get_paths(&state.inner)?;
-    Command::new("explorer.exe").arg(paths.home).spawn().map_err(|e| e.to_string())?;
+    Command::new("explorer.exe").arg(paths.data).spawn().map_err(|e| e.to_string())?;
     Ok(())
 }
 

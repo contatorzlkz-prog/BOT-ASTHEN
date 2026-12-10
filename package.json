@@ -1,6 +1,6 @@
 {
   "name": "asthen-discord-bot",
-  "version": "2.25.23",
+  "version": "2.25.24",
   "private": false,
   "type": "module",
   "description": "Bot de Discord com atendimento privado e loja de kits.",

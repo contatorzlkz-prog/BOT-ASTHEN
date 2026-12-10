@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.23/ASTHEN-BOT-v2.25.23.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.23">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.24/ASTHEN-BOT-v2.25.24.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.24">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.23/ASTHEN-CENTRAL-v2.25.23-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.24/ASTHEN-CENTRAL-v2.25.24-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -73,7 +73,7 @@ O comando com prefixo exige **Message Content Intent** ativado no Discord Develo
 
 A ASTHEN Central é um aplicativo opcional para Windows, feito em Rust/Tauri. Ela abre em janela própria, fica na bandeja, monitora o bot, mostra logs e atualizações e pode iniciar o bot sem exibir o CMD.
 
-**O bot não depende da Central.** O `INICIAR.bat` funciona sozinho: ao executar manualmente, abre o CMD e inicia `node src/index.js`. A Central chama esse mesmo arquivo em segundo plano, usando o modo gerenciado para ocultar a janela. Os dois caminhos executam o mesmo bot.
+**O bot não depende da Central.** O `INICIAR.bat` funciona sozinho: ao executar manualmente, abre o CMD e inicia `node src/index.js`. A Central chama esse mesmo arquivo em segundo plano, usando o modo gerenciado para ocultar a janela. Os dois caminhos executam o mesmo bot e compartilham as pastas `data/` e `backups/` da extração; estado, fila e plugins não ficam separados entre CMD e aplicativo.
 
 O Node.js 22 ou superior e as dependências ficam instalados na própria máquina. `INSTALAR.bat` instala o Node.js quando necessário, executa `npm ci`, prepara o `.env` e registra a pasta local para a Central. As atualizações do bot preservam `.env`, `data/`, plugins e backups; as atualizações do aplicativo são separadas.
 
@@ -111,4 +111,4 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.23</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.24</sub></p>

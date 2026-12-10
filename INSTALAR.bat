@@ -47,6 +47,7 @@ call npm ci --no-audit --no-fund
 if errorlevel 1 goto deps_failed
 
 if not exist data mkdir data
+if not exist backups mkdir backups
 if not exist ".env" (
   > ".env" echo DISCORD_TOKEN=
   >> ".env" echo CLIENT_ID=
