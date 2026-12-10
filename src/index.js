@@ -9,7 +9,7 @@ import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
-import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
+import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions } from './tickets.js';
 
@@ -721,6 +721,17 @@ async function main() {
       await handleRegisteredNicknameUpdate(oldMember, newMember);
     } catch (error) {
       console.error('[Asthen Registro] Falha ao validar apelido atualizado de ' + newMember.id + ':', error.message);
+    }
+  });
+
+  client.on(Events.GuildRoleUpdate, async (oldRole, newRole) => {
+    const botMember = newRole.guild.members.me;
+    if (!botMember?.roles?.cache?.has?.(newRole.id) || oldRole.position === newRole.position) return;
+    try {
+      await measureSlowTask('reconciliação de apelidos após mudança de hierarquia em ' + newRole.guild.id,
+        () => reconcileRegisteredNicknames(newRole.guild));
+    } catch (error) {
+      console.error('[Asthen Registro] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
     }
   });
 
