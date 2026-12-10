@@ -8,6 +8,7 @@ test('comandos administrativos usam nomes diretos sem o grupo admin', () => {
 
   assert.deepEqual(commands.map(command => command.name), [
     'kit',
+    'cupom',
     'videos',
     'backup',
     'minecraft'
@@ -18,7 +19,9 @@ test('comandos administrativos usam nomes diretos sem o grupo admin', () => {
   assert.deepEqual(byName.get('backup').options.map(option => option.name), ['status', 'criar']);
   assert.deepEqual(byName.get('minecraft').options.map(option => option.name), ['status']);
 
-  for (const name of ['kit', 'videos', 'backup', 'minecraft']) {
+  assert.deepEqual(byName.get('cupom').options.map(option => option.name), ['criar', 'listar', 'desativar', 'historico']);
+
+  for (const name of ['kit', 'cupom', 'videos', 'backup', 'minecraft']) {
     assert.equal(byName.get(name).default_member_permissions, '8');
   }
 });
