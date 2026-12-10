@@ -67,6 +67,7 @@ import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministra
 const closingTickets = new Set();
 const orderDecisionGuard = createOrderDecisionGuard();
 const deliveryAttemptsInFlight = new Set();
+const purchaseCreationInFlight = new Set();
 const stockReleaseAttemptsInFlight = new Set();
 const pendingRegistrations = new RegistrationConfirmationRegistry({ ttlMs: 5 * 60 * 1000 });
 
@@ -96,9 +97,7 @@ function isKitPurchasable(kit) {
     && kit.manuallyUnavailable !== true
     && kit.missingFromPlugin !== true
     && kit.forSale === true
-    && kit.pluginForSale === true
-    && (isPermanentBackpackProduct(kit)
-      || !(Number.isInteger(kit.weeklyRemaining) && kit.weeklyRemaining <= 0));
+    && kit.pluginForSale === true;
 }
 
 function withWeeklyStock(kits, snapshot) {
@@ -545,15 +544,15 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
     },
     minecraftNick: player.minecraft_nick,
     platform: 'bedrock',
-    stage: 'selected',
+    stage: 'review',
     revision: randomUUID().slice(0, 8)
   };
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
   return interaction.editReply({
-    content: 'Identificação Minecraft: **' + player.minecraft_nick + '**\n' + CONFIG.shop.previewPrompt,
-    embeds: [makeKitPreviewEmbed(draft.kit)],
-    components: [makeKitPreviewControls(draft)]
+    content: 'Confira o kit e o nick Minecraft. Ao confirmar, o bot abre seu ticket privado de pagamento.',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePurchaseReviewControls(draft)]
   });
 }
 async function handleCatalogPage(interaction, requestedPage) {
@@ -677,73 +676,110 @@ async function cancelPurchase(interaction, requestedRevision) {
 
 async function confirmPurchase(interaction, requestedRevision) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (draft && draft.revision !== requestedRevision) {
-    return replyPrivate(interaction, 'Esta revisão do pedido ficou desatualizada. Confira a mensagem mais recente.');
+  if (!draft || !draft.kit) {
+    return replyPrivate(interaction, 'Não encontrei um pedido pronto para abrir. Selecione um kit no catálogo.');
+  }
+  if (draft.revision !== requestedRevision) {
+    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Confira a mensagem mais recente da loja.');
+  }
+  if (draft.stage === 'creating') {
+    return replyPrivate(interaction, 'Seu ticket já está sendo aberto. Aguarde a mensagem com o link.');
+  }
+  if (draft.stage !== 'review') {
+    return replyPrivate(interaction, 'Volte ao catálogo e selecione o kit novamente.');
   }
 
   const player = getInteractionPlayerRegistration(interaction);
   if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Seu registro Minecraft não foi encontrado. Conclua o cadastro em #registro antes de confirmar.');
-  }
-  if (!draft || !draft.kit) {
-    return replyPrivate(interaction, 'Não encontrei uma compra pronta para confirmar. Abra a loja e tente novamente.');
+    return replyPrivate(interaction, 'Seu registro Minecraft não foi encontrado. Conclua o cadastro em #registro.');
   }
 
+  const lockKey = interaction.guildId + ':' + interaction.user.id;
+  if (purchaseCreationInFlight.has(lockKey)) {
+    return replyPrivate(interaction, 'Seu pedido já está sendo processado. Aguarde o link do ticket.');
+  }
+  purchaseCreationInFlight.add(lockKey);
   draft.minecraftNick = player.minecraft_nick;
   draft.platform = 'bedrock';
-  if (draft.stage === 'creating') {
-    return replyPrivate(interaction, 'Seu pedido já está sendo criado. Aguarde alguns instantes.');
-  }
-  if (draft.stage !== 'review') {
-    return replyPrivate(interaction, 'Revise os dados do pedido antes de confirmar.');
-  }
-
-  const config = getGuildConfig(interaction.guildId);
-  const currentKit = config.kits.find(kit => kit.id === draft.kit.id);
-  if (!isKitPurchasable(currentKit)) {
-    deletePurchaseDraft(interaction.guildId, interaction.user.id);
-    return replyPrivate(interaction, 'Este kit foi removido ou está indisponível para compra.');
-  }
-
-  let currentKitWithStock = currentKit;
-  if (!isPermanentBackpackProduct(currentKit)) {
-    let stockSnapshot;
-    try {
-      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-    } catch (error) {
-      return replyPrivate(interaction, weeklyStockErrorMessage(error));
-    }
-    currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
-    if (currentKitWithStock.weeklyRemaining <= 0) {
-      return replyPrivate(interaction, 'As 10 unidades deste kit já foram reservadas nesta semana. Nenhum novo ticket foi criado; o estoque reinicia domingo às 00:00 (horário de Brasília).');
-    }
-  }
-
-  const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
-  if (existing) {
-    const channel = await fetchTextChannel(interaction.guild, existing.channelId);
-    if (channel) {
-      deletePurchaseDraft(interaction.guildId, interaction.user.id);
-      return interaction.update({
-        content: 'Você já tem um pedido em andamento. Continue no canal existente.',
-        embeds: [],
-        components: [makeChannelLinkRow(channel)]
-      });
-    }
-  }
-
-  draft.stage = 'creating';
-  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  await interaction.deferUpdate();
 
   try {
+    // Confirma o clique antes de consultar o Supabase ou criar o canal.
+    await interaction.deferUpdate();
+
+    const currentKit = getGuildConfig(interaction.guildId).kits.find(kit => kit.id === draft.kit.id);
+    if (!isKitPurchasable(currentKit)) {
+      deletePurchaseDraft(interaction.guildId, interaction.user.id);
+      return interaction.editReply({
+        content: 'Este kit não está mais disponível. Volte ao catálogo para escolher outro.',
+        embeds: [],
+        components: []
+      });
+    }
+
+    // Se o preço mudou desde a seleção, atualiza a revisão antes de abrir o pedido.
+    if (String(currentKit.price || '') !== String(draft.kit.price || '')) {
+      draft.kit = {
+        ...draft.kit,
+        ...currentKit,
+        weeklyRemaining: draft.kit.weeklyRemaining,
+        weeklyLimit: draft.kit.weeklyLimit,
+        weeklyWeekStart: draft.kit.weeklyWeekStart
+      };
+      draft.revision = randomUUID().slice(0, 8);
+      savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+      return interaction.editReply({
+        content: 'O preço mudou desde que você selecionou este kit. Confira o valor atualizado antes de abrir o ticket.',
+        embeds: [makePurchaseReviewEmbed(draft)],
+        components: [makePurchaseReviewControls(draft)]
+      });
+    }
+
+    let currentKitWithStock = currentKit;
+    if (!isPermanentBackpackProduct(currentKit)) {
+      let stockSnapshot;
+      try {
+        stockSnapshot = await getWeeklyKitStock(interaction.guildId);
+      } catch (error) {
+        return interaction.editReply({
+          content: weeklyStockErrorMessage(error) + '\n\nSeu pedido continua salvo. Tente novamente.',
+          embeds: [makePurchaseReviewEmbed(draft)],
+          components: [makePurchaseReviewControls(draft)]
+        });
+      }
+      currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
+      if (currentKitWithStock.weeklyRemaining <= 0) {
+        deletePurchaseDraft(interaction.guildId, interaction.user.id);
+        return interaction.editReply({
+          content: 'Este kit esgotou nesta semana. O estoque volta no domingo, à meia-noite (horário de Brasília).',
+          embeds: [],
+          components: []
+        });
+      }
+    }
+
+    const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
+    if (existing) {
+      const channel = await fetchTextChannel(interaction.guild, existing.channelId);
+      if (channel) {
+        deletePurchaseDraft(interaction.guildId, interaction.user.id);
+        return interaction.editReply({
+          content: 'Você já tem um pedido em andamento. Continue pelo canal abaixo.',
+          embeds: [],
+          components: [makeChannelLinkRow(channel)]
+        });
+      }
+    }
+
+    draft.stage = 'creating';
+    savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+
     const result = await createPrivateTicket({
       guild: interaction.guild,
       user: interaction.user,
       type: 'shop',
       kit: currentKitWithStock,
       minecraftNick: player.minecraft_nick,
-      platform: draft.platform
+      platform: 'bedrock'
     });
 
     if (!result.alreadyOpen) {
@@ -752,25 +788,33 @@ async function confirmPurchase(interaction, requestedRevision) {
         interaction.user,
         currentKitWithStock,
         player.minecraft_nick,
-        draft.platform
+        'bedrock'
       );
     }
 
     deletePurchaseDraft(interaction.guildId, interaction.user.id);
-    await interaction.editReply({
+    return interaction.editReply({
       content: result.alreadyOpen
-        ? 'Você já tem um pedido em andamento.'
-        : 'Ticket de pagamento criado. Envie o comprovante no canal.',
+        ? 'Você já tem um pedido em andamento. Continue pelo canal abaixo.'
+        : 'Pedido aberto. Envie o comprovante no canal de pagamento.',
       embeds: [],
       components: [makeChannelLinkRow(result.channel)]
     });
   } catch (error) {
     draft.stage = 'review';
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-    throw error;
+    console.error('[Asthen Shop] Não foi possível abrir o ticket de pagamento:', error);
+    await interaction.editReply({
+      content: 'Não consegui abrir o ticket agora. Seu pedido foi mantido; tente novamente pelo botão abaixo.',
+      embeds: [makePurchaseReviewEmbed(draft)],
+      components: [makePurchaseReviewControls(draft)]
+    }).catch(replyError => {
+      console.warn('[Asthen Shop] Não foi possível atualizar a confirmação da compra:', replyError.message);
+    });
+  } finally {
+    purchaseCreationInFlight.delete(lockKey);
   }
 }
-
 async function showPixKey(interaction) {
   const ticket = getTicket(interaction.channelId);
   if (!ticket || ticket.type !== 'shop') {
