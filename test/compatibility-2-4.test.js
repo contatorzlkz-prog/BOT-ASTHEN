@@ -107,7 +107,7 @@ test('purchase message contains Pix QR details and does not expose order id or k
   assert.ok(JSON.stringify(embed).includes('attachment://pix-keybytes.png'));
   assert.ok(!JSON.stringify(embed).includes('keybytes.a@gmail.com'));
   assert.ok(!JSON.stringify(embed).includes('request_id'));
-  assert.ok(!fields.includes('Espada, armadura'));
+  assert.ok(!JSON.stringify(embed.fields).includes('Espada, armadura'));
 });
 
 test('buyer announcement highlights the product without exposing customer data', () => {
