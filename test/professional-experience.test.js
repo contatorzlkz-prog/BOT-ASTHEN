@@ -21,7 +21,8 @@ test('anúncio público identifica o comprador sem expor nick Minecraft ou preç
   const serialized = JSON.stringify(embed);
   assert.match(embed.title, /Nova compra/);
   assert.match(embed.description, /Kit Ferro/);
-  assert.match(embed.description, /<@123456789012345678>/);\n  assert.doesNotMatch(serialized, /PlayerPrivate|99,90/);
+  assert.match(embed.description, /<@123456789012345678>/);
+  assert.doesNotMatch(serialized, /PlayerPrivate|99,90/);
 });
 
 test('controles internos são vinculados ao ticket de origem', () => {
