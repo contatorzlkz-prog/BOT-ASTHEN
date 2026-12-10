@@ -755,9 +755,9 @@ async function switchPurchaseKit(interaction, requestedRevision) {
 }
 
 
-async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform) {
+async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, coupon = null) {
   const message = await channel.send({
-    embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
+    embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform, coupon })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [makeOrderControls()],
     allowedMentions: { users: [], roles: [] }
@@ -2386,6 +2386,7 @@ async function handleTikTokCommand(interaction) {
 async function handleCommand(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use este comando dentro do servidor.');
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
+  if (interaction.commandName === 'cupom') return handleCouponCommand(interaction);
   if (interaction.commandName === 'videos') return handleTikTokCommand(interaction);
   if (interaction.commandName === 'backup') return handleBackupCommand(interaction);
   if (interaction.commandName === 'minecraft') return handleBridgeCommand(interaction);
@@ -2444,6 +2445,12 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('delivery:set-platform:')) {
       return setLegacyTicketPlatform(interaction);
     }
+    if (interaction.customId.startsWith('shop:coupon-remove:')) {
+      return removePurchaseCoupon(interaction, interaction.customId.split(':')[2]);
+    }
+    if (interaction.customId.startsWith('shop:coupon:')) {
+      return openPurchaseCouponModal(interaction, interaction.customId.split(':')[2]);
+    }
     if (interaction.customId.startsWith('shop:confirm:')) {
       return confirmPurchase(interaction, interaction.customId.split(':')[2]);
     }
@@ -2483,6 +2490,7 @@ export async function handleInteraction(interaction) {
     if (interaction.customId === 'registration:submit') return handleRegistrationSubmit(interaction);
     if (interaction.customId === 'order:release-stock:submit') return submitStockRelease(interaction);
     if (interaction.customId.startsWith('kit:edit-modal:')) return handleKitEditModal(interaction);
+    if (interaction.customId.startsWith('shop:coupon-submit:')) return applyPurchaseCoupon(interaction, interaction.customId.split(':')[2]);
   }}
 
 /**
