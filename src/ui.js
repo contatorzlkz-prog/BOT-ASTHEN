@@ -485,7 +485,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     );
   }
   if (!freeOfCharge) embed.setImage('attachment://pix-keybytes.png');
-  return embed.setFooter({ text: 'Pagamento' }).setTimestamp();
+  return embed.setTimestamp();
 }
 
 export function makeDeliveryMessage(result) {
@@ -555,7 +555,6 @@ export function makeDeliveryEmbed(result) {
       { name: 'Plataforma', value: result.platform === 'bedrock' ? 'Bedrock' : result.platform === 'java' ? 'Java' : '—', inline: true },
       { name: 'Situação', value: delivered ? 'Concluída' : pending ? 'Aguardando' : 'Em análise', inline: true }
     )
-    .setFooter({ text: 'Entrega' })
     .setTimestamp();
 }
 
