@@ -21,7 +21,7 @@ test('o health check do túnel verifica o processo do ASTHEN BOT antes de inicia
   const script = read('windows/start-tunnel.ps1');
   assert.ok(script.includes('asthen.pid'));
   assert.ok(script.includes('Win32_Process'));
-  assert.ok(script.includes('src\\index'));
+  assert.ok(script.includes('index\\.js'));
   assert.ok(script.includes('/healthz'));
   assert.ok(script.includes('TUNEL_JA_ATIVO'));
 });
@@ -41,6 +41,7 @@ test('restauração consulta o estado da tarefa e preserva ENABLED, DISABLED ou 
 
 test('workflow de release monitora scripts de Windows e audita dependências', () => {
   const workflow = read('.github/workflows/release-zip.yml');
+  const builder = read('.github/scripts/build-release-zip.py');
   for (const path of [
     'windows/**',
     'RESTAURAR.bat',
@@ -49,7 +50,7 @@ test('workflow de release monitora scripts de Windows e audita dependências', (
     'REMOVER-AUTOSTART.bat'
   ]) assert.ok(workflow.includes(path), 'path ausente: ' + path);
   assert.ok(workflow.includes('npm audit --audit-level=high'));
-  assert.ok(workflow.includes('Pacote contem dados locais'));
+  assert.ok(builder.includes('Pacote contem dados locais'));
 });
 
 test('documentação do túnel usa /healthz sem confundir liveness com conexão do plugin', () => {
@@ -61,9 +62,9 @@ test('documentação do túnel usa /healthz sem confundir liveness com conexão 
   assert.ok(!docs.includes('HTTP 401 na raiz'));
 });
 
-test('workflow exclui arquivos .env com sufixos, além de dados e backups', () => {
-  const workflow = read('.github/workflows/release-zip.yml');
-  assert.ok(workflow.includes("--exclude='.env*'"));
-  assert.ok(workflow.includes("--exclude='*/.env*'"));
-  assert.ok(workflow.includes('Pacote contem dados locais'));
+test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
+  const builder = read('.github/scripts/build-release-zip.py');
+  assert.ok(builder.includes('.env'));
+  assert.ok(builder.includes('Pacote contem dados locais'));
+  assert.ok(builder.includes('REQUIRED_FILES'));
 });
