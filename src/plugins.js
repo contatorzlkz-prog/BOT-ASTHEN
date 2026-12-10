@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
@@ -57,6 +58,8 @@ export async function loadLocalPlugins(client, {
   const root = resolvePluginRoot(dataDir);
   const plugins = listLocalPlugins({ dataDir });
   const loaded = [];
+  const botRequire = createRequire(path.resolve(process.cwd(), 'package.json'));
+  const discord = botRequire('discord.js');
 
   for (const plugin of plugins) {
     if (!plugin.enabled || !plugin.installed || plugin.invalid) continue;
@@ -75,6 +78,7 @@ export async function loadLocalPlugins(client, {
       if (!setup) throw new Error('O módulo precisa exportar setup(context).');
       await setup({
         client,
+        discord,
         logger,
         dataDir: directory,
         manifest: { id: plugin.id, name: plugin.name, version: plugin.version }
