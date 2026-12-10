@@ -296,6 +296,15 @@ export function getPlayerRegistration(discordId, guildId = null) {
   return records.length === 1 ? { ...records[0][1] } : null;
 }
 
+export function hasUnresolvedLegacyPlayerRegistration(discordId) {
+  const id = String(discordId || '').trim();
+  if (!id) return false;
+  return Object.entries(state.players).some(([key, item]) =>
+    String(item?.discord_id || (key === id ? id : '')) === id
+    && !String(item?.guild_id || '').trim()
+  );
+}
+
 export function findPlayerRegistrationByNick(minecraftNick, guildId = null) {
   const normalized = String(minecraftNick || '').trim().toLocaleLowerCase('en-US');
   if (!normalized) return null;
