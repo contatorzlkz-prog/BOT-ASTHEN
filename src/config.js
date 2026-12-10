@@ -3,11 +3,11 @@ export const CONFIG = {
     color: '#753389'
   },
   colors: {
-    neutral: '#596579',
-    info: '#536F8C',
-    success: '#2F8062',
-    pending: '#B88632',
-    danger: '#A94B4B'
+    neutral: '#626979',
+    info: '#596B83',
+    success: '#388467',
+    pending: '#B58A45',
+    danger: '#B45660'
   },
   support: {
     colors: {
