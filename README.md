@@ -3,9 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.21/ASTHEN-BOT-v2.25.21.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.21">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.22/ASTHEN-BOT-v2.25.22.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.22">
   </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.22/ASTHEN-CENTRAL-v2.25.22-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">

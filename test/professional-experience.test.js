@@ -10,7 +10,7 @@ import { CONFIG } from '../src/config.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from '../src/order-staff-panels.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from '../src/order-messages.js';
 
-test('anúncio público não revela nick, preço ou identidade do comprador', () => {
+test('anúncio público identifica o comprador sem expor nick Minecraft ou preço', () => {
   const embed = makeBuyerAnnouncement({
     userId: '123456789012345678',
     kitName: 'Kit_Ferro',
@@ -21,7 +21,7 @@ test('anúncio público não revela nick, preço ou identidade do comprador', ()
   const serialized = JSON.stringify(embed);
   assert.match(embed.title, /Nova compra/);
   assert.match(embed.description, /Kit Ferro/);
-  assert.doesNotMatch(serialized, /123456789012345678|PlayerPrivate|99,90/);
+  assert.match(embed.description, /<@123456789012345678>/);\n  assert.doesNotMatch(serialized, /PlayerPrivate|99,90/);
 });
 
 test('controles internos são vinculados ao ticket de origem', () => {

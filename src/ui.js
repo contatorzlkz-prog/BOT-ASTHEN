@@ -775,14 +775,14 @@ export function makeOrderStaffControls(
 }
 
 export function makeBuyerAnnouncement(ticket) {
+  const buyer = ticket?.userId ? '**Comprador:** <@' + String(ticket.userId) + '>\\n' : '';
   return new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
     .setTitle('Nova compra')
-    .setDescription('Kit **' + displayKitName({
+    .setDescription(buyer + 'Kit **' + displayKitName({
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
     }) + '** adquirido na loja.')
     .setFooter({ text: 'Minecraft Bedrock' })
     .setTimestamp();
 }
-
