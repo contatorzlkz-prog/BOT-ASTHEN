@@ -87,13 +87,13 @@ A loja atual é **Bedrock**. O fluxo de compra não pergunta ao cliente se desej
 
 O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e configure seu preço e disponibilidade pelo plugin. O bot recebe a lista por sincronização e a apresenta no canal `#kits`.
 
-`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). O resumo da compra mostra a descrição, o valor recebido do plugin, o nick Minecraft e a quantidade de itens cadastrados. O plugin atualmente envia somente essa quantidade, não a lista com o nome de cada item. A edição no Discord não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
+`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Para kits comuns, o resumo pode exibir a contagem de itens quando o plugin a informa; se a contagem estiver ausente, o campo é omitido. A mochila permanente é apresentada como concessão permanente, sem contagem de itens. O plugin atualmente envia somente a quantidade, não a lista com o nome de cada item. A edição no Discord não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
 
 **Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
 
 ## 6. Atendimento, tickets e pagamentos
 
-O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor, nick Minecraft, quantidade de itens e estoque. Depois de conferir, o cliente clica uma vez em **Abrir ticket de pagamento**; o bot revalida o produto e o estoque e cria o canal privado. Se o preço tiver mudado desde a seleção, o novo valor aparece antes da confirmação. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
+O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor, nick Minecraft e estoque; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. Depois de conferir, o cliente clica uma vez em **Abrir ticket de pagamento**; o bot revalida o produto e o estoque e cria o canal privado. Se o preço tiver mudado desde a seleção, o novo valor aparece antes da confirmação. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
 
 Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
 
