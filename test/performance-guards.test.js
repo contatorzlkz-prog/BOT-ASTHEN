@@ -106,7 +106,7 @@ test('tentativas repetidas de exportação reutilizam os IDs de auditoria e não
   const close = functionBlock(interactions, 'async function closeTicket(interaction)', 'async function decideOrder');
   assert.match(close, /previousExport:/);
   assert.match(close, /onProgress:/);
-  assert.match(close, /transcript-incomplete:' \+ interaction\.channelId/);
+  assert.match(close, /transcript-incomplete:' \+ channelId/);
   assert.match(transcripts, /sendOrReplaceLogMessage/);
   assert.match(transcripts, /attachmentGroupMessageIds/);
 });

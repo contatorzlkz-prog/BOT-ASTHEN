@@ -465,7 +465,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
   const freeOfCharge = totalCents === 0;
   const price = String(kit.price || '—');
   const description = freeOfCharge
-    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não é necessário fazer Pix; aguarde a confirmação do pedido.'
+    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não faça Pix; aguarde a equipe confirmar o pedido.'
     : 'Realize o pagamento via Pix e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xB88632))
