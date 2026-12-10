@@ -153,7 +153,7 @@ Referências a `/kit listar`, `/kit editar`, `/configurar` e `/outros` descrevem
 - [ ] O BOT-ASTHEN está na versão 2.25.13 e usa Node.js 22+.
 - [ ] O DiscordKitBridge instalado é 1.6.0, com Paper/Java compatíveis.
 - [ ] O bot e o plugin usam o mesmo `DKB_SECRET`.
-- [ ] A URL HTTPS aponta para a API do bot na porta 8787.
+- [ ] No mesmo PC host, `bridge.poll.url` é `http://127.0.0.1:8787`; use HTTPS/túnel somente se o plugin estiver em outra rede.
 - [ ] `long-poll.enabled` está habilitado e `http-timeout` é maior que `wait-seconds`.
 - [ ] O plugin envia os kits reais e o catálogo não depende de Kit Demonstração.
 - [ ] Uma compra de teste Bedrock aprovada chega ao servidor e o resultado aparece no ticket.
