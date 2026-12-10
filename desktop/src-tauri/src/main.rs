@@ -210,7 +210,13 @@ fn push_log(app: &AppHandle, inner: &Arc<CentralInner>, source: &str, line: &str
     }
 
     if let Ok(paths) = get_paths(inner) {
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(paths.log_file) {
+        const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
+        let rotate_to = paths.logs.join("central.previous.log");
+        if fs::metadata(&paths.log_file).map(|metadata| metadata.len() >= MAX_LOG_BYTES).unwrap_or(false) {
+            let _ = fs::remove_file(&rotate_to);
+            let _ = fs::rename(&paths.log_file, &rotate_to);
+        }
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&paths.log_file) {
             let _ = writeln!(file, "[{}] [{}] {}", entry.level.to_uppercase(), entry.source, entry.message);
         }
     }
@@ -340,6 +346,16 @@ fn sync_bot_bundle(resource_dir: &Path, paths: &RuntimePaths) -> Result<(), Stri
     if installed_version.trim() != source_version
         || !paths.bot.join("src/index.js").exists()
         || !paths.bot.join("node.exe").exists() {
+        // Remove somente pastas gerenciadas pelo pacote. .env, data, plugins,
+        // backups e logs ficam fora desse conjunto e continuam preservados.
+        for managed in ["src", "bot-integration", "node_modules"] {
+            let target = paths.bot.join(managed);
+            if target.exists() {
+                fs::remove_dir_all(&target).map_err(|error| {
+                    format!("Não foi possível atualizar a pasta gerenciada {managed}: {error}")
+                })?;
+            }
+        }
         copy_directory(&source, &paths.bot, true)?;
     }
     fs::create_dir_all(&paths.data).map_err(|e| e.to_string())?;
@@ -635,7 +651,12 @@ fn get_logs(state: State<CentralState>) -> Result<Vec<LogEntry>, String> {
 fn clear_logs(state: State<CentralState>) -> Result<(), String> {
     state.inner.logs.lock().map_err(|e| e.to_string())?.clear();
     let paths = get_paths(&state.inner)?;
-    fs::write(paths.log_file, "").map_err(|e| e.to_string())
+    fs::write(&paths.log_file, "").map_err(|e| e.to_string())?;
+    let previous = paths.logs.join("central.previous.log");
+    if previous.exists() {
+        fs::remove_file(previous).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
