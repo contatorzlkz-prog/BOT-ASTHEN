@@ -27,22 +27,33 @@ const REGISTRATION_MANAGER_NAMES = new Set([
   'proprietario', 'gerhost', 'gerdiscord', 'gerserver'
 ]);
 
+function isMemberRoleName(value) {
+  return normalizeRegistrationRoleName(value).includes('membro');
+}
+
 export function findMemberRole(roles, configuredRoleId = null) {
   const cache = roles?.cache || roles;
-  for (const roleId of [...new Set([DEFAULT_MEMBER_ROLE_ID, configuredRoleId].filter(Boolean).map(String))]) {
-    const role = cache?.get?.(roleId);
-    if (role) return role;
-  }
+  const confirmedRole = cache?.get?.(DEFAULT_MEMBER_ROLE_ID);
+  if (confirmedRole) return confirmedRole;
+
+  const configuredRole = configuredRoleId ? cache?.get?.(String(configuredRoleId)) : null;
+  if (isMemberRoleName(configuredRole?.name)) return configuredRole;
+
   const values = typeof cache?.values === 'function' ? [...cache.values()] : Array.isArray(cache) ? cache : [];
-  return values.find(role => ['membro', 'membros'].includes(normalizeRegistrationRoleName(role?.name))) || null;
+  return values.find(role =>
+    ['membro', 'membros'].includes(normalizeRegistrationRoleName(role?.name))
+  ) || null;
 }
 
 async function resolveMemberRole(guild, config) {
   let role = findMemberRole(guild.roles, config.memberRoleId);
   if (!role && typeof guild.roles?.fetch === 'function') {
     for (const roleId of [...new Set([DEFAULT_MEMBER_ROLE_ID, config.memberRoleId].filter(Boolean).map(String))]) {
-      role = await guild.roles.fetch(roleId).catch(() => null);
-      if (role) break;
+      const fetched = await guild.roles.fetch(roleId).catch(() => null);
+      if (fetched && (roleId === DEFAULT_MEMBER_ROLE_ID || isMemberRoleName(fetched.name))) {
+        role = fetched;
+        break;
+      }
     }
   }
   if (!role && typeof guild.roles?.fetch === 'function') {
@@ -247,9 +258,6 @@ export async function applyRegisteredIdentity(member, record = getPlayerRegistra
 
 export function validateRegistrationForMember(member, minecraftNick) {
   const config = getGuildConfig(member.guild.id);
-  if (!config.memberRoleId) {
-    throw new Error('O cargo Membro ainda não está configurado. Peça à equipe para verificar o registro.');
-  }
   const nick = String(minecraftNick ?? '');
   if (!validateMinecraftNick(nick)) {
     throw new Error('Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
