@@ -8,7 +8,9 @@ import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
-import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
+import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from './bridge.js';
+import { startManagerStatusPublisher } from './manager-status.js';
+import { loadLocalPlugins } from './plugins.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
@@ -711,9 +713,10 @@ async function main() {
   let shutdownPromise = null;
   let stopWeeklyShopRefresh = null;
   let stopMaintenance = null;
+  let stopManagerStatus = null;
   client.once(Events.ClientReady, async readyClient => {
-    console.log('[ASTHEN] Online · ' + readyClient.user.tag + ' · ' +
-      readyClient.guilds.cache.size + ' servidor(es).');
+    console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
+    stopManagerStatus = startManagerStatusPublisher(readyClient, getBridgeStatus);
     await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
     for (const guild of readyClient.guilds.cache.values()) {
       try {
@@ -817,6 +820,10 @@ async function main() {
     }
   });
 
+  await loadLocalPlugins(client, {
+    dataDir: process.env.ASTHEN_DATA_DIR,
+    logger: console
+  });
   await client.login(token);
 
   const shutdown = signal => {
@@ -830,6 +837,8 @@ async function main() {
       } catch (error) {
         console.error('[Asthen Bridge] Não foi possível fechar a API de integração:', error.message);
       }
+      stopManagerStatus?.();
+      stopManagerStatus = null;
       try {
         const flush = flushSupabaseSync();
         const completed = await Promise.race([
