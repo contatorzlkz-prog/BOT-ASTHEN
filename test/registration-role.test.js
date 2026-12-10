@@ -33,3 +33,11 @@ test('não escolhe cargos parecidos cujo nome não seja Membro ou Membros', () =
 
   assert.equal(findMemberRole({ cache: roles }, '1540000000000000000'), null);
 });
+
+
+test('ignora ID antigo que aponta para um cargo não relacionado a Membro', () => {
+  const staleRole = { id: '1580000000000000000', name: 'Cargo antigo' };
+  const memberRole = { id: '1590000000000000000', name: 'Membro' };
+  const roles = new Map([[staleRole.id, staleRole], [memberRole.id, memberRole]]);
+  assert.equal(findMemberRole({ cache: roles }, staleRole.id), memberRole);
+});
