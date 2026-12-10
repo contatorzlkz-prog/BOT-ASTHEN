@@ -5,6 +5,7 @@ import {
   makePurchaseReviewEmbed,
   makeShopPanel,
   makeOrderControls,
+  makeFreeOrderControls,
   makeOrderEmbed,
   makeCloseRow
 } from '../src/ui.js';
@@ -80,7 +81,7 @@ test('pedido com cupom de 100% não mostra QR Code nem botão Pix', () => {
 
   assert.match(embed.description, /Não faça Pix/);
   assert.equal(embed.image, undefined);
-  const labels = makeOrderControls({ freeOfCharge: true }).toJSON().components.map(button => button.label);
+  const labels = makeFreeOrderControls().toJSON().components.map(button => button.label);
   assert.ok(!labels.includes('Ver chave Pix'));
   assert.ok(labels.includes('Confirmar pedido gratuito'));
 });
