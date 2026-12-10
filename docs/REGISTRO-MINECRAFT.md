@@ -8,11 +8,11 @@ Antes de iniciar:
 
 1. Crie o canal de texto `#registro`. O nome pode conter emoji e separadores, desde que o texto normalizado continue sendo `registro`.
 2. Crie o cargo **Membro**. O bot prioriza o ID confirmado `1548836149672288260`; se ele não estiver disponível, aceita um cargo configurado cujo nome contenha “Membro” ou procura os nomes exatos `Membro`/`Membros`.
-3. Configure as permissões do canal manualmente:
+3. Configure as permissões de acesso inicial do canal:
    - `@everyone`: permitir **Ver canal** e permitir que o jogador use o painel.
-   - `Membro`: negar **Ver canal** em `#registro`, para que o canal desapareça depois do cadastro.
+   - Não é necessário configurar manualmente a negação para `Membro`: o ASTHEN aplica **Ver canal: Negar** ao cargo Membro somente neste canal, ID `1575653966853972029`, antes de conceder o cargo ao jogador.
 4. Ative **Server Members Intent** em Discord Developer Portal → Application → Bot → Privileged Gateway Intents.
-5. Conceda ao bot as permissões necessárias, incluindo **Ver canais**, **Enviar mensagens**, **Ler histórico de mensagens**, **Gerenciar cargos** e **Gerenciar apelidos**. O cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores cujo apelido será sincronizado.
+5. Conceda ao bot as permissões necessárias, incluindo **Ver canais**, **Enviar mensagens**, **Ler histórico de mensagens**, **Gerenciar cargos**, **Gerenciar canais** e **Gerenciar apelidos**. O cargo do bot deve estar acima de `Membro` e dos cargos dos jogadores cujo apelido será sincronizado.
 6. Crie `#logs` e restrinja-o manualmente aos administradores e ao bot; o bot publica nele o resumo dos registros e eventuais pendências.
 
 O ASTHEN detecta o canal e o cargo existentes. Ele não cria o canal, não cria o cargo e não altera as permissões globais dos canais. Se o canal ou o cargo não for localizado, confira os nomes e reinicie o bot.
@@ -24,13 +24,14 @@ O ASTHEN detecta o canal e o cargo existentes. Ele não cria o canal, não cria 
 3. Ao enviar, o bot valida o formato e verifica se o nick já está vinculado a outra conta no servidor.
 4. O bot apresenta uma prévia privada com o nick informado. O jogador precisa clicar em **Confirmar e liberar acesso**; também pode cancelar.
 5. A confirmação só pode ser usada pelo mesmo usuário e servidor. Ela expira; se isso acontecer, o jogador deve iniciar o registro novamente.
-6. Depois da confirmação final, o bot aguarda **3 segundos**, salva o vínculo e tenta sincronizar a identidade do membro:
-   - atribui o cargo `Membro`;
+6. Depois da confirmação final, o bot aguarda **3 segundos**, salva o vínculo e sincroniza a identidade do membro:
+   - aplica a negação de **Ver canal** para o cargo `Membro` somente no canal `#registro` de ID `1575653966853972029`;
+   - atribui o cargo `Membro`, fazendo o canal desaparecer da lista daquele jogador;
    - define o apelido do Discord com o nick Minecraft;
    - atualiza as permissões individuais do proprietário nos tickets ASTHEN existentes.
 7. O bot envia um registro consolidado para `#logs`.
 
-O bot não edita a permissão global de `#registro`. O desaparecimento do canal para o jogador ocorre porque o administrador configurou previamente a negação de **Ver canal** para o cargo `Membro`.
+O bot não altera permissões gerais do servidor nem de outros canais. Ele gerencia somente a negação **Ver canal** do cargo `Membro` no canal `#registro` de ID `1575653966853972029`. A configuração é idempotente: depois que a negação existe, as próximas sincronizações não fazem novas alterações.
 
 ## Persistência e Supabase
 
