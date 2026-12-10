@@ -8,7 +8,8 @@ use std::{
     fs::{self, OpenOptions},
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, ChildStdin, Command, Stdio},
+    time::Instant,
     sync::{atomic::{AtomicU64, Ordering}, Arc, Mutex},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -37,6 +38,8 @@ struct RuntimePaths {
 struct CentralInner {
     paths: Mutex<Option<RuntimePaths>>,
     child: Mutex<Option<Child>>,
+    control: Mutex<Option<ChildStdin>>,
+    system: Mutex<System>,
     logs: Mutex<VecDeque<LogEntry>>,
     sequence: AtomicU64,
 }
@@ -51,6 +54,8 @@ impl Default for CentralState {
             inner: Arc::new(CentralInner {
                 paths: Mutex::new(None),
                 child: Mutex::new(None),
+                control: Mutex::new(None),
+                system: Mutex::new(System::new()),
                 logs: Mutex::new(VecDeque::new()),
                 sequence: AtomicU64::new(1),
             }),
@@ -266,19 +271,15 @@ fn read_env_file(path: &Path) -> BTreeMap<String, String> {
 fn write_env_file(path: &Path, values: &BTreeMap<String, String>) -> Result<(), String> {
     if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
     let mut content = String::from("# Configuração local do ASTHEN Central. Não compartilhe este arquivo.\n");
-    for key in [
-        "DISCORD_TOKEN", "CLIENT_ID", "GUILD_ID", "SUPABASE_URL",
-        "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DKB_SECRET",
-        "ASTHEN_VERBOSE_PERFORMANCE",
-    ] {
-        if let Some(value) = values.get(key) {
-            if !value.is_empty() {
-                content.push_str(key);
-                content.push('=');
-                content.push_str(&env_escape(value));
-                content.push('\n');
-            }
+    // Mantém também variáveis personalizadas e variáveis de plugins que a central não conhece.
+    for (key, value) in values {
+        if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || value.is_empty() {
+            continue;
         }
+        content.push_str(key);
+        content.push('=');
+        content.push_str(&env_escape(value));
+        content.push('\n');
     }
     let temporary = path.with_extension("env.tmp");
     fs::write(&temporary, content).map_err(|e| e.to_string())?;
@@ -392,7 +393,7 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
         .env("ASTHEN_BACKUP_DIR", &paths.backups)
         .env("ASTHEN_MANAGER_MODE", "1")
         .env("ASTHEN_VERBOSE_PERFORMANCE", "0")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -404,6 +405,8 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
 
     let mut child = command.spawn().map_err(|e| format!("Não foi possível iniciar o processo do bot: {e}"))?;
     let pid = child.id();
+    let child_stdin = child.stdin.take();
+    if let Ok(mut control) = inner.control.lock() { *control = child_stdin; }
     if let Some(stdout) = child.stdout.take() {
         read_pipe(stdout, app.clone(), inner.clone(), "bot");
     }
@@ -421,13 +424,42 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
 fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), String> {
     let mut guard = inner.child.lock().map_err(|e| e.to_string())?;
     if let Some(mut child) = guard.take() {
-        let _ = child.kill();
-        let _ = child.wait();
+        if let Ok(mut control) = inner.control.lock() {
+            if let Some(mut input) = control.take() {
+                let _ = writeln!(input, "shutdown");
+                let _ = input.flush();
+            }
+        }
+
+        // Dá tempo para fechar a Bridge e persistir o Supabase antes de forçar a parada.
+        let deadline = Instant::now() + Duration::from_secs(25);
+        let mut exit_status = None;
+        while Instant::now() < deadline {
+            match child.try_wait() {
+                Ok(Some(status)) => { exit_status = Some(status); break; }
+                Ok(None) => thread::sleep(Duration::from_millis(150)),
+                Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!("Falha ao aguardar o encerramento seguro: {error}"));
+                }
+            }
+        }
+        if exit_status.is_none() {
+            let _ = child.kill();
+            exit_status = child.wait().ok();
+            push_log(app, inner, "central", "O bot excedeu o limite de encerramento; a central finalizou o processo.");
+        }
+        if let Ok(mut control) = inner.control.lock() { *control = None; }
         drop(guard);
-        push_log(app, inner, "central", "Bot encerrado pela central.");
+        push_log(app, inner, "central", "Bot encerrado com segurança.");
         notify(app, "ASTHEN Central", "O bot foi encerrado.");
+        if exit_status.is_none() {
+            return Err("O processo não confirmou o encerramento; ele foi finalizado pela central.".to_string());
+        }
         Ok(())
     } else {
+        if let Ok(mut control) = inner.control.lock() { *control = None; }
         Err("O bot já está parado.".to_string())
     }
 }
@@ -504,6 +536,7 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
                 Ok(None) => { running = true; pid = Some(child.id()); }
                 Ok(Some(status)) => {
                     *guard = None;
+                    if let Ok(mut control) = state.inner.control.lock() { *control = None; }
                     push_log(&app, &state.inner, "central", &format!("O processo do bot foi encerrado ({}).", status));
                     notify(&app, "ASTHEN Central", "O processo do bot foi encerrado.");
                 }
@@ -515,9 +548,10 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
     let mut memory_mb = None;
     let mut cpu_percent = None;
     if let Some(process_id) = pid {
-        let mut system = System::new_all();
-        system.refresh_all();
-        if let Some(process) = system.process(Pid::from_u32(process_id)) {
+        let target = Pid::from_u32(process_id);
+        let mut system = state.inner.system.lock().map_err(|e| e.to_string())?;
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[target]), true);
+        if let Some(process) = system.process(target) {
             memory_mb = Some(process.memory() as f64 / 1_048_576.0);
             cpu_percent = Some(process.cpu_usage());
         }
