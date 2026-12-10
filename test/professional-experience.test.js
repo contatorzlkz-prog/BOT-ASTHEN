@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { makeBuyerAnnouncement, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderStaffControls, makeOrderStaffPanelEmbed } from '../src/ui.js';
 import { CONFIG } from '../src/config.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from '../src/order-staff-panels.js';
-import { findOrderTicketMessage } from '../src/order-messages.js';
+import { findOrderTicketMessage, replaceOrderTicketMessage } from '../src/order-messages.js';
 
 test('anúncio público não revela nick, preço ou identidade do comprador', () => {
   const embed = makeBuyerAnnouncement({
@@ -171,4 +171,33 @@ test('resposta pública de falha não reproduz status nem detalhe técnico do pl
   });
   assert.match(message, /equipe vai conferir/);
   assert.doesNotMatch(message, /PLATFORM_MISMATCH|Floodgate|internal token/i);
+});
+
+test('edição do cartão de pagamento mantém os anexos e nunca publica uma cópia', async () => {
+  const edits = [];
+  let sends = 0;
+  const message = {
+    id: '999999999999999999',
+    channelId: '222222222222222222',
+    author: { bot: true },
+    edit: async payload => edits.push(payload)
+  };
+  const channel = {
+    messages: { fetch: async id => id === message.id ? message : new Map() },
+    send: async () => { sends += 1; }
+  };
+  await replaceOrderTicketMessage(channel, {
+    channelId: message.channelId,
+    orderMessageId: message.id
+  }, { content: 'Pagamento confirmado.', embeds: [] });
+  assert.equal(edits.length, 1);
+  assert.equal(Object.hasOwn(edits[0], 'attachments'), false);
+  assert.equal(sends, 0);
+});
+
+test('painel de registro existente é editado e as cópias antigas são removidas', () => {
+  const source = readFileSync(new URL('../src/registration.js', import.meta.url), 'utf8');
+  assert.match(source, /message\.edit\(makeRegistrationPanel\(\)\)/);
+  assert.match(source, /duplicate\.delete\(\)/);
+  assert.doesNotMatch(source, /registrationPanelVersion === REGISTRATION_PANEL_VERSION/);
 });
