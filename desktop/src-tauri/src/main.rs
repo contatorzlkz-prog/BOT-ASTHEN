@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, VecDeque},
     fs::{self, OpenOptions},
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Cursor, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     time::Instant,
@@ -21,6 +21,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent,
 };
 use tauri_plugin_notification::NotificationExt;
+use zip::ZipArchive;
 
 const REPOSITORY: &str = "contatorzlkz-prog/BOT-ASTHEN";
 const LOG_LIMIT: usize = 900;
@@ -33,12 +34,16 @@ struct RuntimePaths {
     backups: PathBuf,
     logs: PathBuf,
     log_file: PathBuf,
+    bot_path_file: PathBuf,
+    bot_link_dir: PathBuf,
 }
 
 struct CentralInner {
     paths: Mutex<Option<RuntimePaths>>,
     child: Mutex<Option<Child>>,
     control: Mutex<Option<ChildStdin>>,
+    tunnel: Mutex<Option<Child>>,
+    tunnel_url: Mutex<Option<String>>,
     system: Mutex<System>,
     logs: Mutex<VecDeque<LogEntry>>,
     sequence: AtomicU64,
@@ -55,6 +60,8 @@ impl Default for CentralState {
                 paths: Mutex::new(None),
                 child: Mutex::new(None),
                 control: Mutex::new(None),
+                tunnel: Mutex::new(None),
+                tunnel_url: Mutex::new(None),
                 system: Mutex::new(System::new()),
                 logs: Mutex::new(VecDeque::new()),
                 sequence: AtomicU64::new(1),
@@ -91,6 +98,10 @@ struct Dashboard {
     last_status_update: Option<String>,
     bot_version: String,
     manager_version: String,
+    bot_folder: String,
+    bot_folder_ready: bool,
+    cloudflare_running: bool,
+    cloudflare_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -102,6 +113,9 @@ struct SettingsView {
     supabase_url: String,
     supabase_key_configured: bool,
     bridge_secret_configured: bool,
+    dkb_host: String,
+    dkb_port: String,
+    bot_folder: String,
 }
 
 #[derive(Deserialize)]
@@ -113,6 +127,8 @@ struct SettingsInput {
     supabase_url: String,
     supabase_key: String,
     bridge_secret: String,
+    dkb_host: String,
+    dkb_port: String,
 }
 
 #[derive(Serialize)]
@@ -153,6 +169,7 @@ struct GitHubRelease {
 struct GitHubAsset {
     name: String,
     browser_download_url: String,
+    digest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -172,6 +189,34 @@ fn now_epoch() -> u64 {
 fn get_paths(inner: &CentralInner) -> Result<RuntimePaths, String> {
     inner.paths.lock().map_err(|e| e.to_string())?.clone()
         .ok_or_else(|| "A central ainda está inicializando.".to_string())
+}
+
+fn is_bot_folder(path: &Path) -> bool {
+    path.is_dir() && path.join("src").join("index.js").is_file() && path.join("package.json").is_file()
+}
+
+fn save_bot_folder_link(link_file: &Path, folder: &Path) -> Result<(), String> {
+    let parent = link_file.parent().ok_or_else(|| "Pasta de configuração local inválida.".to_string())?;
+    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let temporary = link_file.with_extension("tmp");
+    fs::write(&temporary, folder.to_string_lossy().as_bytes()).map_err(|error| error.to_string())?;
+    fs::rename(temporary, link_file).map_err(|error| error.to_string())
+}
+
+fn is_process_running(child: &mut Child) -> Result<bool, String> {
+    match child.try_wait() {
+        Ok(None) => Ok(true),
+        Ok(Some(_)) => Ok(false),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn hide_console(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
 }
 
 fn push_log(app: &AppHandle, inner: &Arc<CentralInner>, source: &str, line: &str) {
@@ -310,6 +355,9 @@ fn settings_view(paths: &RuntimePaths) -> SettingsView {
             || !get("SUPABASE_SERVICE_ROLE_KEY").is_empty()
             || !get("SUPABASE_KEY").is_empty(),
         bridge_secret_configured: !get("DKB_SECRET").is_empty(),
+        dkb_host: if get("DKB_HOST").trim().is_empty() { "127.0.0.1".to_string() } else { get("DKB_HOST") },
+        dkb_port: if get("DKB_PORT").trim().is_empty() { "8787".to_string() } else { get("DKB_PORT") },
+        bot_folder: paths.bot.to_string_lossy().to_string(),
     }
 }
 
@@ -319,7 +367,7 @@ fn copy_directory(source: &Path, destination: &Path, root_level: bool) -> Result
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if root_level && [".env", "data", "backups", "plugins", "logs"].contains(&name_str.as_ref()) {
+        if root_level && [".env", "data", "backups", "plugins", "logs", "node_modules", "cloudflared.exe"].contains(&name_str.as_ref()) {
             continue;
         }
         let from = entry.path();
@@ -366,17 +414,20 @@ fn sync_bot_bundle(resource_dir: &Path, paths: &RuntimePaths) -> Result<(), Stri
 
 fn runtime_paths(app: &AppHandle) -> Result<RuntimePaths, String> {
     let home = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    let bot = home.join("bot");
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| home.clone());
+    let bot_link_dir = local_app_data.join("ASTHEN Central");
+    let bot_path_file = bot_link_dir.join("bot-path.txt");
+    let linked_bot = fs::read_to_string(&bot_path_file).ok()
+        .map(|value| PathBuf::from(value.trim()))
+        .filter(|path| is_bot_folder(path));
+    let bot = linked_bot.unwrap_or_else(|| home.join("bot"));
     let data = home.join("data");
     let backups = home.join("backups");
     let logs = home.join("logs");
     Ok(RuntimePaths {
-        home,
-        bot,
-        data,
-        backups,
+        home, bot, data, backups,
         log_file: logs.join("central.log"),
-        logs,
+        logs, bot_path_file, bot_link_dir,
     })
 }
 
@@ -386,8 +437,9 @@ fn bundled_resource_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, String> {
     let paths = get_paths(inner)?;
-    let resources = bundled_resource_dir(app)?;
-    sync_bot_bundle(&resources, &paths)?;
+    if !is_bot_folder(&paths.bot) {
+        return Err("Vincule a pasta extraída do ASTHEN BOT e execute INSTALAR.bat antes de iniciar.".to_string());
+    }
 
     let env_path = paths.bot.join(".env");
     let vars = read_env_file(&env_path);
@@ -407,10 +459,19 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
         }
     }
 
-    let node = paths.bot.join("node.exe");
-    let mut command = Command::new(node);
-    command.arg("src/index.js")
-        .current_dir(&paths.bot)
+    let start_script = paths.bot.join("INICIAR.bat");
+    let mut command = if start_script.is_file() {
+        let mut shell = Command::new("cmd.exe");
+        shell.args(["/D", "/S", "/C", "call INICIAR.bat"]);
+        shell
+    } else {
+        let node = paths.bot.join("node.exe");
+        let executable = if node.is_file() { node } else { PathBuf::from("node.exe") };
+        let mut direct = Command::new(executable);
+        direct.arg("src/index.js");
+        direct
+    };
+    command.current_dir(&paths.bot)
         .env("ASTHEN_DATA_DIR", &paths.data)
         .env("ASTHEN_BACKUP_DIR", &paths.backups)
         .env("ASTHEN_MANAGER_MODE", "1")
@@ -419,12 +480,7 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-    }
+    hide_console(&mut command);
 
     let mut child = command.spawn().map_err(|e| format!("Não foi possível iniciar o processo do bot: {e}"))?;
     let pid = child.id();
@@ -439,7 +495,7 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
     *guard = Some(child);
     drop(guard);
 
-    push_log(app, inner, "central", "Bot iniciado pela central.");
+    push_log(app, inner, "central", "INICIAR.bat executado em segundo plano.");
     notify(app, "ASTHEN Central", "O bot Discord foi iniciado.");
     Ok(pid)
 }
@@ -574,10 +630,18 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
 
     let mut memory_mb = None;
     let mut cpu_percent = None;
-    if let Some(process_id) = pid {
-        let target = Pid::from_u32(process_id);
+    let mut display_pid = pid;
+    if let Some(wrapper_id) = pid {
+        let wrapper = Pid::from_u32(wrapper_id);
         let mut system = state.inner.system.lock().map_err(|e| e.to_string())?;
-        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[target]), true);
+        system.refresh_processes(ProcessesToUpdate::All, true);
+        let managed = system.processes().values().find(|process| {
+            process.parent() == Some(wrapper)
+                && process.name().to_string_lossy().eq_ignore_ascii_case("node.exe")
+                && process.cmd().iter().any(|arg| arg.to_string_lossy().contains("src/index.js"))
+        });
+        let target = managed.map(|process| process.pid()).unwrap_or(wrapper);
+        display_pid = Some(target.as_u32());
         if let Some(process) = system.process(target) {
             memory_mb = Some(process.memory() as f64 / 1_048_576.0);
             cpu_percent = Some(process.cpu_usage());
@@ -595,7 +659,7 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
 
     Ok(Dashboard {
         bot_running: running,
-        pid,
+        pid: display_pid,
         cpu_percent,
         memory_mb,
         discord_connected: running && discord.and_then(|v| v.get("connected")).and_then(Value::as_bool).unwrap_or(false),
@@ -609,6 +673,10 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
         last_status_update: runtime.as_ref().and_then(|v| v.get("updatedAt")).and_then(Value::as_str).map(str::to_string),
         bot_version,
         manager_version: env!("CARGO_PKG_VERSION").to_string(),
+        bot_folder: paths.bot.to_string_lossy().to_string(),
+        bot_folder_ready: is_bot_folder(&paths.bot) && paths.bot.join("INICIAR.bat").is_file(),
+        cloudflare_running: state.inner.tunnel.lock().map_err(|error| error.to_string())?.is_some(),
+        cloudflare_url: state.inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone(),
     })
 }
 
@@ -685,9 +753,42 @@ fn save_bot_settings(input: SettingsInput, state: State<CentralState>) -> Result
     let bridge_secret = input.bridge_secret.trim();
     if !bridge_secret.is_empty() { values.insert("DKB_SECRET".into(), bridge_secret.to_string()); }
 
+    let host = input.dkb_host.trim();
+    if !host.is_empty() && host != "127.0.0.1" && host != "localhost" {
+        return Err("A Bridge deve permanecer vinculada ao computador local (127.0.0.1).".to_string());
+    }
+    values.insert("DKB_HOST".into(), "127.0.0.1".to_string());
+    let port = input.dkb_port.trim().parse::<u16>()
+        .map_err(|_| "A porta da Bridge precisa ser um número entre 1 e 65535.".to_string())?;
+    if port == 0 { return Err("A porta da Bridge precisa ser um número entre 1 e 65535.".to_string()); }
+    values.insert("DKB_PORT".into(), port.to_string());
+
     values.insert("ASTHEN_VERBOSE_PERFORMANCE".into(), "0".to_string());
     write_env_file(&env_path, &values)?;
     Ok(settings_view(&paths))
+}
+
+#[tauri::command]
+fn select_bot_folder(app: AppHandle, state: State<CentralState>) -> Result<Option<String>, String> {
+    {
+        let mut child = state.inner.child.lock().map_err(|error| error.to_string())?;
+        if let Some(process) = child.as_mut() {
+            if is_process_running(process)? { return Err("Pare o bot antes de trocar a pasta vinculada.".to_string()); }
+            *child = None;
+        }
+    }
+    let Some(folder) = rfd::FileDialog::new().set_title("Selecione a pasta extraída do ASTHEN BOT").pick_folder() else {
+        return Ok(None);
+    };
+    if !is_bot_folder(&folder) || !folder.join("INICIAR.bat").is_file() || !folder.join("INSTALAR.bat").is_file() {
+        return Err("Selecione a pasta raiz que contém INSTALAR.bat, INICIAR.bat e src/index.js.".to_string());
+    }
+    let mut paths = get_paths(&state.inner)?;
+    save_bot_folder_link(&paths.bot_path_file, &folder)?;
+    paths.bot = folder.clone();
+    *state.inner.paths.lock().map_err(|error| error.to_string())? = Some(paths);
+    push_log(&app, &state.inner, "central", "Pasta do ASTHEN BOT vinculada.");
+    Ok(Some(folder.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
@@ -924,6 +1025,7 @@ fn main() {
             clear_logs,
             get_bot_settings,
             save_bot_settings,
+            select_bot_folder,
             list_plugins,
             set_plugin_enabled,
             open_plugins_folder,
@@ -942,16 +1044,10 @@ fn main() {
             fs::create_dir_all(&paths.home)?;
             fs::create_dir_all(&paths.logs)?;
             fs::create_dir_all(&paths.data)?;
-            let resources = bundled_resource_dir(app.handle()).map_err(std::io::Error::other)?;
-            let sync_result = sync_bot_bundle(&resources, &paths);
             let state = app.state::<CentralState>();
             *state.inner.paths.lock().map_err(|_| "state lock poisoned")? = Some(paths);
-            if let Err(error) = sync_result {
-                push_log(app.handle(), &state.inner, "central", &error);
-            } else {
-                push_log(app.handle(), &state.inner, "central", "Central pronta. Configure o Discord para iniciar o bot.");
-            }
-            create_tray(app)?;
+            push_log(app.handle(), &state.inner, "central", "Central pronta. Vincule a pasta extraída do ASTHEN BOT para iniciar.");
+            create_tray(app)?;            create_tray(app)?;
             Ok(())
         })
         .on_window_event(|window, event| {

@@ -19,6 +19,7 @@ echo.
 node src/index.js
 echo.
 echo O bot foi encerrado. Se apareceu um erro acima, leia a mensagem.
+if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 0
 pause
 exit /b 0
 

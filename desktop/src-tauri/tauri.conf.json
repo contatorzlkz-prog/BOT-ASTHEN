@@ -4,8 +4,7 @@
   "version": "0.1.0",
   "identifier": "br.com.asthen.central",
   "build": {
-    "frontendDist": "../ui",
-    "beforeBuildCommand": "node src-tauri/scripts/prepare.mjs"
+    "frontendDist": "../ui"
   },
   "app": {
     "withGlobalTauri": true,
@@ -37,9 +36,6 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "resources": {
-      "resources/bot": "bot"
-    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
