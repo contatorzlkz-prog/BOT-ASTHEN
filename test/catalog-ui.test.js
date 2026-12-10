@@ -70,7 +70,7 @@ test('kit esgotado informa zero unidades e reposição no domingo', () => {
 
 test('fixed shop panel is static and opens the private catalog by button', () => {
   const panel = makeShopPanel(makeKits(3));
-  assert.equal(panel.embeds[0].toJSON().title, 'Loja ASTHEN');
+  assert.equal(panel.embeds[0].toJSON().title, 'Loja');
   assert.equal(panel.components.length, 1);
   assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:catalog');
   assert.equal(panel.components[0].toJSON().components[0].type, 2);
