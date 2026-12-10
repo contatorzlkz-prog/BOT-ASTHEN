@@ -148,7 +148,7 @@ test('catálogo vazio não inventa produto e bloqueia seleção até sincronizar
   assert.equal(menu.options.length, 1);
   assert.equal(menu.options[0].label, 'Nenhum kit disponível');
   assert.equal(menu.options[0].value, 'catalog-empty');
-  assert.match(menu.options[0].description, /Aguardando sincronização/);
+  assert.match(menu.options[0].description, /loja está sendo atualizada/i);
 });
 
 

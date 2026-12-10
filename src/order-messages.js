@@ -1,3 +1,5 @@
+import { updateTicket } from './store.js';
+
 function isMissingMessage(error) {
   const code = Number(error?.code ?? error?.rawError?.code);
   return code === 10008 || code === 10003 || error?.status === 404;
