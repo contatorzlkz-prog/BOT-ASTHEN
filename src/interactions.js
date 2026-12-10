@@ -250,6 +250,115 @@ function makeKitEditModal(kit, field) {
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
+
+function couponUsageCount(coupon) {
+  return (coupon.uses || []).filter(use => use.status === 'redeemed').length;
+}
+
+function couponDisplayValue(coupon) {
+  return coupon.type === 'percent'
+    ? coupon.value + '%'
+    : formatBrlCents(coupon.value);
+}
+
+function couponExpiryLabel(coupon) {
+  if (!coupon.expiresAt) return 'sem validade';
+  return new Date(coupon.expiresAt).toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo'
+  });
+}
+
+async function handleCouponCommand(interaction) {
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente administradores podem gerenciar cupons.');
+  }
+  const action = interaction.options.getSubcommand();
+
+  if (action === 'criar') {
+    const code = interaction.options.getString('codigo', true);
+    const type = interaction.options.getString('tipo', true);
+    const rawValue = interaction.options.getNumber('valor', true);
+    const value = type === 'fixed' ? Math.round(rawValue * 100) : rawValue;
+    try {
+      const coupon = createCoupon(interaction.guildId, {
+        code,
+        type,
+        value,
+        expiresAt: interaction.options.getString('validade', false),
+        maxUses: interaction.options.getInteger('limite', false),
+        createdBy: interaction.user.id
+      });
+      return replyPrivate(interaction, [
+        '**Cupom criado**',
+        'Código: ' + coupon.code,
+        'Desconto: **' + couponDisplayValue(coupon) + '**',
+        'Validade: ' + couponExpiryLabel(coupon),
+        'Limite: ' + (coupon.maxUses === null ? 'ilimitado' : coupon.maxUses + ' utilização(ões)'),
+        'O código já pode ser aplicado no checkout.'
+      ].join('\n'));
+    } catch (error) {
+      return replyPrivate(interaction, error.message || 'Não foi possível criar o cupom.');
+    }
+  }
+
+  if (action === 'listar') {
+    const coupons = listCoupons(interaction.guildId);
+    if (!coupons.length) return replyPrivate(interaction, 'Ainda não há cupons neste servidor. Use /cupom criar para cadastrar o primeiro.');
+    const now = Date.now();
+    const lines = coupons.slice(0, 20).map(coupon => {
+      const count = couponUsageCount(coupon);
+      const expired = coupon.expiresAt && Date.parse(coupon.expiresAt) <= now;
+      const status = coupon.active !== true ? 'desativado' : expired ? 'expirado' : 'ativo';
+      const uses = coupon.maxUses === null ? count + '/∞ usos' : count + '/' + coupon.maxUses + ' usos';
+      return coupon.code + ' · ' + couponDisplayValue(coupon) +
+        ' · ' + status + ' · ' + uses + ' · ' + couponExpiryLabel(coupon);
+    });
+    return replyPrivate(interaction, '**Cupons ASTHEN · ' + coupons.length + '**\n' + lines.join('\n'));
+  }
+
+  if (action === 'desativar') {
+    let coupon;
+    try {
+      coupon = deactivateCoupon(
+        interaction.guildId,
+        interaction.options.getString('codigo', true),
+        interaction.user.id
+      );
+    } catch (error) {
+      return replyPrivate(interaction, error.message || 'Código inválido.');
+    }
+    return replyPrivate(interaction, coupon
+      ? 'Cupom ' + coupon.code + ' desativado. Os resgates anteriores continuam no histórico.'
+      : 'Não encontrei esse cupom neste servidor.');
+  }
+
+  if (action === 'historico') {
+    let uses;
+    let code;
+    try {
+      code = normalizeCouponCode(interaction.options.getString('codigo', true));
+      uses = listCouponUses(interaction.guildId, code);
+    } catch (error) {
+      return replyPrivate(interaction, error.message || 'Código inválido.');
+    }
+    if (uses === null) return replyPrivate(interaction, 'Não encontrei esse cupom neste servidor.');
+    if (!uses.length) return replyPrivate(interaction, 'O cupom ' + code + ' ainda não foi utilizado.');
+    const lines = uses.slice(0, 15).map(use => {
+      const date = use.redeemedAt
+        ? new Date(use.redeemedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+        : 'data indisponível';
+      const order = use.ticketId ? ' · <#' + use.ticketId + '>' : '';
+      return '<@' + use.userId + '> · desconto ' + formatBrlCents(use.discountCents) +
+        ' · ' + date + order;
+    });
+    return interaction.reply({
+      content: '**Histórico do cupom ' + code + ' · ' + uses.length + ' uso(s)**\n' + lines.join('\n'),
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] }
+    });
+  }
+}
+
 async function handleKitCommand(interaction) {
   if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente administradores podem configurar os kits.');
