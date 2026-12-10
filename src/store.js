@@ -264,6 +264,10 @@ export function saveStore({ syncRemote = true } = {}) {
     throw new Error('Falha ao salvar data/state.json: ' + error.message);
   }
 }
+export function getStoreDataDir() {
+  return dataDir;
+}
+
 const PLAYER_SCOPE_MIGRATION_VERSION = 'guild-scope-v1';
 
 function reportLegacyRegistrationMigration(migration) {
