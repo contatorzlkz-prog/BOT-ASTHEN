@@ -8,7 +8,7 @@ function isMissingMessage(error) {
 export function isOrderPaymentMessage(message) {
   if (!message?.author?.bot) return false;
   return (message.embeds || []).some(embed =>
-    String(embed?.title || '').startsWith('Pagamento ·')
+    String(embed?.title || '').startsWith('Pagamento')
   ) || (message.components || []).some(row =>
     (row.components || []).some(component =>
       String(component.customId || component.custom_id || '').startsWith('order:approve')
@@ -22,14 +22,20 @@ export async function findOrderTicketMessage(channel, ticket) {
   if (messageId && channel?.messages?.fetch) {
     try {
       message = await channel.messages.fetch(messageId);
-      if (!isOrderPaymentMessage(message)) message = null;
+      // O ID salvo é a identidade primária, mesmo após a mensagem mudar de estado.
+      if (!message?.author?.bot || (message.channelId && ticket?.channelId
+          && String(message.channelId) !== String(ticket.channelId))) message = null;
     } catch (error) {
       if (!isMissingMessage(error)) throw error;
     }
   }
   if (!message && channel?.messages?.fetch) {
     const recent = await channel.messages.fetch({ limit: 50 });
-    message = Array.from(recent.values()).find(isOrderPaymentMessage) || null;
+    message = Array.from(recent.values()).find(item =>
+      isOrderPaymentMessage(item)
+      && item.author?.bot === true
+      && (!item.channelId || !ticket?.channelId || String(item.channelId) === String(ticket.channelId))
+    ) || null;
     if (message?.id && ticket?.channelId && message.id !== ticket.orderMessageId) {
       updateTicket(ticket.channelId, { orderMessageId: message.id });
     }
@@ -43,12 +49,9 @@ export async function replaceOrderTicketMessage(channel, ticket, payload) {
     await message.edit({
       ...payload,
       embeds: payload.embeds || [],
-      attachments: [],
       allowedMentions: payload.allowedMentions || { users: [], roles: [] }
     });
     return message;
   }
-  const sent = await channel.send(payload);
-  if (ticket?.channelId && sent?.id) updateTicket(ticket.channelId, { orderMessageId: sent.id });
-  return sent;
+  throw new Error('O cartão original do pedido não foi encontrado. Nenhuma mensagem substituta foi criada.');
 }
