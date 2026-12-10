@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   ModalBuilder,
   MessageFlags,
+  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle
 } from 'discord.js';
@@ -11,15 +12,17 @@ import { randomUUID } from 'node:crypto';
 import {
   appendTicketHistory,
   createCoupon,
-  deactivateCoupon,
+  deleteCoupon,
   finalizeCouponUse,
   formatCouponBrlCents,
+  getCoupon,
   listCoupons,
   listCouponUses,
   normalizeCouponCode,
   previewCoupon,
   releaseCouponUse,
   reserveCouponUse,
+  resolveCouponExpiry,
   deletePurchaseDraft,
   findOpenTicket,
   getGuildConfig,
@@ -269,96 +272,407 @@ function couponExpiryLabel(coupon) {
   });
 }
 
-async function handleCouponCommand(interaction) {
-  if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente administradores podem gerenciar cupons.');
-  }
-  const action = interaction.options.getSubcommand();
+function couponUsageCount(coupon) {
+  return (coupon.uses || []).filter(use => use.status === 'redeemed').length;
+}
 
-  if (action === 'criar') {
-    const code = interaction.options.getString('codigo', true);
-    const type = interaction.options.getString('tipo', true);
-    const rawValue = interaction.options.getNumber('valor', true);
-    const value = type === 'fixed' ? Math.round(rawValue * 100) : rawValue;
-    try {
-      const coupon = createCoupon(interaction.guildId, {
-        code,
-        type,
-        value,
-        expiresAt: interaction.options.getString('validade', false),
-        maxUses: interaction.options.getInteger('limite', false),
-        createdBy: interaction.user.id
-      });
-      return replyPrivate(interaction, [
-        '**Cupom criado**',
-        'Código: ' + coupon.code,
-        'Desconto: **' + couponDisplayValue(coupon) + '**',
-        'Validade: ' + couponExpiryLabel(coupon),
-        'Limite: ' + (coupon.maxUses === null ? 'ilimitado' : coupon.maxUses + ' utilização(ões)'),
-        'O código já pode ser aplicado no checkout.'
-      ].join('\n'));
-    } catch (error) {
-      return replyPrivate(interaction, error.message || 'Não foi possível criar o cupom.');
+function couponDisplayValue(coupon) {
+  return coupon.type === 'percent'
+    ? coupon.value + '%'
+    : formatCouponBrlCents(coupon.value);
+}
+
+function couponExpiryLabel(coupon) {
+  if (!coupon.expiresAt) return 'Sem vencimento';
+  const timestamp = Math.floor(Date.parse(coupon.expiresAt) / 1000);
+  return Number.isFinite(timestamp)
+    ? '<t:' + timestamp + ':F> · <t:' + timestamp + ':R>'
+    : 'Validade inválida';
+}
+
+function couponStatusLabel(coupon, now = Date.now()) {
+  if (coupon.deletedAt) return 'excluído';
+  if (coupon.active !== true) return 'inativo';
+  if (coupon.expiresAt && Date.parse(coupon.expiresAt) <= now) return 'expirado';
+  return 'ativo';
+}
+
+function makeCouponPanelRow() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('coupon-admin:create')
+      .setLabel('Criar cupom')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId('coupon-admin:list')
+      .setLabel('Ver cupons')
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId('coupon-admin:history-list')
+      .setLabel('Histórico')
+      .setStyle(ButtonStyle.Secondary)
+  );
+}
+
+function makeCouponBackRow(customId = 'coupon-admin:back') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(customId)
+      .setLabel('Voltar')
+      .setStyle(ButtonStyle.Secondary)
+  );
+}
+
+function makeCouponSelectRow(coupons, customId, placeholder) {
+  const options = coupons.slice(0, 25).map(coupon => {
+    const uses = couponUsageCount(coupon);
+    const limit = coupon.maxUses === null || coupon.maxUses === undefined
+      ? uses + '/∞ usos'
+      : uses + '/' + coupon.maxUses + ' usos';
+    const description = couponDisplayValue(coupon) + ' · ' +
+      couponStatusLabel(coupon) + ' · ' + limit;
+    return {
+      label: coupon.code.slice(0, 100),
+      description: description.slice(0, 100),
+      value: coupon.code
+    };
+  });
+  if (!options.length) return null;
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(customId)
+    .setPlaceholder(placeholder)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(options);
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function couponPanelText() {
+  return [
+    '**Cupons da loja ASTHEN**',
+    'Crie códigos de desconto, acompanhe os usos ou exclua um cupom.',
+    '',
+    'Informe o desconto como **10%** ou **R$ 5,00**.',
+    'A validade é uma duração a partir da criação: **12h**, **7d**, **2 semanas** ou **sem prazo**.',
+    'O limite de usos é opcional.'
+  ].join('\n');
+}
+
+function couponDetailsText(coupon) {
+  const uses = couponUsageCount(coupon);
+  const limit = coupon.maxUses === null || coupon.maxUses === undefined
+    ? uses + ' · ilimitado'
+    : uses + ' de ' + coupon.maxUses;
+  return [
+    '**Cupom ' + coupon.code + '**',
+    'Desconto: **' + couponDisplayValue(coupon) + '**',
+    'Estado: ' + couponStatusLabel(coupon),
+    'Validade: ' + couponExpiryLabel(coupon),
+    'Usos: ' + limit,
+    coupon.deletedAt
+      ? 'Este código foi excluído e não pode mais ser aplicado. O histórico foi preservado.'
+      : 'Escolha uma ação abaixo.'
+  ].join('\n');
+}
+
+function makeCouponDetailRow(coupon) {
+  const buttons = [
+    new ButtonBuilder()
+      .setCustomId('coupon-admin:history:' + coupon.code)
+      .setLabel('Ver usos')
+      .setStyle(ButtonStyle.Secondary)
+  ];
+  if (!coupon.deletedAt) {
+    buttons.push(new ButtonBuilder()
+      .setCustomId('coupon-admin:delete:' + coupon.code)
+      .setLabel('Excluir cupom')
+      .setStyle(ButtonStyle.Danger));
+  }
+  buttons.push(new ButtonBuilder()
+    .setCustomId('coupon-admin:list')
+    .setLabel('Voltar')
+    .setStyle(ButtonStyle.Secondary));
+  return new ActionRowBuilder().addComponents(buttons);
+}
+
+function makeCouponCreateModal() {
+  const code = new TextInputBuilder()
+    .setCustomId('code')
+    .setLabel('Código do cupom')
+    .setPlaceholder('Ex.: ASTHEN10')
+    .setMinLength(3)
+    .setMaxLength(24)
+    .setRequired(true)
+    .setStyle(TextInputStyle.Short);
+  const discount = new TextInputBuilder()
+    .setCustomId('discount')
+    .setLabel('Desconto')
+    .setPlaceholder('10% ou R$ 5,00')
+    .setMaxLength(20)
+    .setRequired(true)
+    .setStyle(TextInputStyle.Short);
+  const duration = new TextInputBuilder()
+    .setCustomId('duration')
+    .setLabel('Validade')
+    .setPlaceholder('12h, 7d, 2 semanas ou sem prazo')
+    .setMaxLength(24)
+    .setRequired(false)
+    .setStyle(TextInputStyle.Short);
+  const limit = new TextInputBuilder()
+    .setCustomId('limit')
+    .setLabel('Limite de usos (opcional)')
+    .setPlaceholder('Ex.: 50 · deixe vazio para ilimitado')
+    .setMaxLength(10)
+    .setRequired(false)
+    .setStyle(TextInputStyle.Short);
+  return new ModalBuilder()
+    .setCustomId('coupon-admin:create-submit')
+    .setTitle('Criar cupom')
+    .addComponents(
+      new ActionRowBuilder().addComponents(code),
+      new ActionRowBuilder().addComponents(discount),
+      new ActionRowBuilder().addComponents(duration),
+      new ActionRowBuilder().addComponents(limit)
+    );
+}
+
+function parseCouponDiscountInput(input) {
+  const raw = String(input || '').trim();
+  if (/%$/.test(raw)) {
+    const percent = Number(raw.slice(0, -1).trim().replace(',', '.'));
+    if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+      throw new Error('O percentual precisa ser um número inteiro entre 1% e 100%.');
     }
+    return { type: 'percent', value: percent };
   }
+  let amount = raw.replace(/^R\$\s*/i, '').replace(/\s/g, '');
+  if (amount.includes(',')) {
+    amount = amount.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(amount)) {
+    amount = amount.replace(/\./g, '');
+  }
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) {
+    throw new Error('Use um desconto percentual (10%) ou em reais (R$ 5,00).');
+  }
+  const cents = Math.round(Number(amount) * 100);
+  if (!Number.isSafeInteger(cents) || cents < 1 || cents > 99999999) {
+    throw new Error('O valor fixo precisa estar entre R$ 0,01 e R$ 999.999,99.');
+  }
+  return { type: 'fixed', value: cents };
+}
 
-  if (action === 'listar') {
-    const coupons = listCoupons(interaction.guildId);
-    if (!coupons.length) return replyPrivate(interaction, 'Ainda não há cupons neste servidor. Use /cupom criar para cadastrar o primeiro.');
-    const now = Date.now();
-    const lines = coupons.slice(0, 20).map(coupon => {
-      const count = couponUsageCount(coupon);
-      const expired = coupon.expiresAt && Date.parse(coupon.expiresAt) <= now;
-      const status = coupon.active !== true ? 'desativado' : expired ? 'expirado' : 'ativo';
-      const uses = coupon.maxUses === null ? count + '/∞ usos' : count + '/' + coupon.maxUses + ' usos';
-      return coupon.code + ' · ' + couponDisplayValue(coupon) +
-        ' · ' + status + ' · ' + uses + ' · ' + couponExpiryLabel(coupon);
+function parseCouponLimitInput(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 1000000) {
+    throw new Error('O limite precisa ser um número inteiro entre 1 e 1.000.000.');
+  }
+  return value;
+}
+
+async function showCouponPanel(interaction, update = false) {
+  const payload = {
+    content: couponPanelText(),
+    embeds: [],
+    components: [makeCouponPanelRow()]
+  };
+  return update
+    ? interaction.update(payload)
+    : replyPrivate(interaction, payload.content, payload.components);
+}
+
+async function showCouponList(interaction, includeDeleted = false) {
+  const coupons = listCoupons(interaction.guildId, { includeDeleted });
+  const title = includeDeleted ? '**Histórico de cupons**' : '**Cupons cadastrados**';
+  if (!coupons.length) {
+    return interaction.update({
+      content: title + '\n' + (includeDeleted
+        ? 'Ainda não há histórico de cupons.'
+        : 'Nenhum cupom ativo cadastrado. Use **Criar cupom** para adicionar um.'),
+      embeds: [],
+      components: [makeCouponBackRow()]
     });
-    return replyPrivate(interaction, '**Cupons ASTHEN · ' + coupons.length + '**\n' + lines.join('\n'));
   }
+  const lines = coupons.slice(0, 15).map(coupon => {
+    const uses = couponUsageCount(coupon);
+    const max = coupon.maxUses === null || coupon.maxUses === undefined
+      ? 'ilimitado'
+      : String(coupon.maxUses);
+    return '• **' + coupon.code + '** · ' + couponDisplayValue(coupon) +
+      ' · ' + couponStatusLabel(coupon) + ' · ' + uses + '/' + max +
+      ' usos · ' + (coupon.expiresAt ? couponExpiryLabel(coupon) : 'sem validade');
+  });
+  const selectRow = makeCouponSelectRow(
+    coupons,
+    includeDeleted ? 'coupon-admin:history-select' : 'coupon-admin:manage-select',
+    includeDeleted ? 'Selecione um cupom para ver os usos' : 'Selecione um cupom para gerenciar'
+  );
+  const components = [];
+  if (selectRow) components.push(selectRow);
+  components.push(makeCouponBackRow());
+  return interaction.update({
+    content: title + ' · ' + coupons.length + '\n' + lines.join('\n'),
+    embeds: [],
+    components
+  });
+}
 
-  if (action === 'desativar') {
+async function showCouponHistory(interaction, code) {
+  let uses;
+  let normalized;
+  try {
+    normalized = normalizeCouponCode(code);
+    uses = listCouponUses(interaction.guildId, normalized);
+  } catch (error) {
+    return interaction.update({
+      content: error.message || 'Código inválido.',
+      embeds: [],
+      components: [makeCouponBackRow()]
+    });
+  }
+  if (uses === null) {
+    return interaction.update({
+      content: 'Não encontrei esse cupom neste servidor.',
+      embeds: [],
+      components: [makeCouponBackRow()]
+    });
+  }
+  const lines = uses.slice(0, 15).map(use => {
+    const date = use.redeemedAt
+      ? new Date(use.redeemedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+      : 'data indisponível';
+    const order = use.ticketId ? ' · <#' + use.ticketId + '>' : '';
+    return '<@' + use.userId + '> · desconto ' + formatCouponBrlCents(use.discountCents) +
+      ' · ' + date + order;
+  });
+  return interaction.update({
+    content: '**Histórico de ' + normalized + ' · ' + uses.length + ' uso(s)**\n' +
+      (lines.length ? lines.join('\n') : 'Este cupom ainda não foi utilizado.'),
+    embeds: [],
+    components: [makeCouponBackRow('coupon-admin:history-list-back')],
+    allowedMentions: { parse: [] }
+  });
+}
+
+async function handleCouponSelection(interaction) {
+  const code = interaction.values[0];
+  if (interaction.customId === 'coupon-admin:history-select') {
+    return showCouponHistory(interaction, code);
+  }
+  const coupon = getCoupon(interaction.guildId, code);
+  if (!coupon) {
+    return interaction.update({
+      content: 'Esse cupom não existe mais. Atualize a lista e tente novamente.',
+      embeds: [],
+      components: [makeCouponBackRow('coupon-admin:list')]
+    });
+  }
+  return interaction.update({
+    content: couponDetailsText(coupon),
+    embeds: [],
+    components: [makeCouponDetailRow(coupon)]
+  });
+}
+
+async function handleCouponAdminButton(interaction) {
+  const id = interaction.customId;
+  if (id === 'coupon-admin:create') return interaction.showModal(makeCouponCreateModal());
+  if (id === 'coupon-admin:list') return showCouponList(interaction, false);
+  if (id === 'coupon-admin:history-list' || id === 'coupon-admin:history-list-back') {
+    return showCouponList(interaction, true);
+  }
+  if (id === 'coupon-admin:back') return showCouponPanel(interaction, true);
+  if (id === 'coupon-admin:delete-cancel') return showCouponList(interaction, false);
+
+  if (id.startsWith('coupon-admin:delete-confirm:')) {
+    const code = id.slice('coupon-admin:delete-confirm:'.length);
     let coupon;
     try {
-      coupon = deactivateCoupon(
-        interaction.guildId,
-        interaction.options.getString('codigo', true),
-        interaction.user.id
-      );
+      coupon = deleteCoupon(interaction.guildId, code, interaction.user.id);
     } catch (error) {
-      return replyPrivate(interaction, error.message || 'Código inválido.');
+      return interaction.update({
+        content: error.message || 'Não foi possível excluir o cupom.',
+        embeds: [],
+        components: [makeCouponBackRow('coupon-admin:list')]
+      });
     }
-    return replyPrivate(interaction, coupon
-      ? 'Cupom ' + coupon.code + ' desativado. Os resgates anteriores continuam no histórico.'
-      : 'Não encontrei esse cupom neste servidor.');
+    return interaction.update({
+      content: coupon
+        ? '**Cupom excluído.** ' + coupon.code +
+          ' não pode mais ser aplicado. Os resgates anteriores foram preservados no histórico.'
+        : 'Não encontrei esse cupom neste servidor.',
+      embeds: [],
+      components: [makeCouponBackRow('coupon-admin:list')]
+    });
   }
-
-  if (action === 'historico') {
-    let uses;
-    let code;
-    try {
-      code = normalizeCouponCode(interaction.options.getString('codigo', true));
-      uses = listCouponUses(interaction.guildId, code);
-    } catch (error) {
-      return replyPrivate(interaction, error.message || 'Código inválido.');
+  if (id.startsWith('coupon-admin:delete:')) {
+    const code = id.slice('coupon-admin:delete:'.length);
+    const coupon = getCoupon(interaction.guildId, code);
+    if (!coupon || coupon.deletedAt) {
+      return interaction.update({
+        content: 'Esse cupom não está disponível para exclusão.',
+        embeds: [],
+        components: [makeCouponBackRow('coupon-admin:list')]
+      });
     }
-    if (uses === null) return replyPrivate(interaction, 'Não encontrei esse cupom neste servidor.');
-    if (!uses.length) return replyPrivate(interaction, 'O cupom ' + code + ' ainda não foi utilizado.');
-    const lines = uses.slice(0, 15).map(use => {
-      const date = use.redeemedAt
-        ? new Date(use.redeemedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-        : 'data indisponível';
-      const order = use.ticketId ? ' · <#' + use.ticketId + '>' : '';
-      return '<@' + use.userId + '> · desconto ' + formatCouponBrlCents(use.discountCents) +
-        ' · ' + date + order;
+    return interaction.update({
+      content: '**Excluir o cupom ' + coupon.code + '?**\nEle deixará de funcionar imediatamente. O histórico dos usos será preservado.',
+      embeds: [],
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('coupon-admin:delete-confirm:' + coupon.code)
+          .setLabel('Confirmar exclusão')
+          .setStyle(ButtonStyle.Danger),
+        new ButtonBuilder()
+          .setCustomId('coupon-admin:delete-cancel')
+          .setLabel('Cancelar')
+          .setStyle(ButtonStyle.Secondary)
+      )]
     });
-    return interaction.reply({
-      content: '**Histórico do cupom ' + code + ' · ' + uses.length + ' uso(s)**\n' + lines.join('\n'),
-      flags: MessageFlags.Ephemeral,
-      allowedMentions: { parse: [] }
+  }
+  if (id.startsWith('coupon-admin:history:')) {
+    return showCouponHistory(interaction, id.slice('coupon-admin:history:'.length));
+  }
+  if (id === 'coupon-admin:history-back') return showCouponPanel(interaction, true);
+  return replyPrivate(interaction, 'Esta ação de cupom não é mais válida.');
+}
+
+async function handleCouponCreateSubmit(interaction) {
+  const code = interaction.fields.getTextInputValue('code');
+  const discountInput = interaction.fields.getTextInputValue('discount');
+  const duration = interaction.fields.getTextInputValue('duration');
+  const limitInput = interaction.fields.getTextInputValue('limit');
+  try {
+    const discount = parseCouponDiscountInput(discountInput);
+    const coupon = createCoupon(interaction.guildId, {
+      code,
+      ...discount,
+      expiresAt: resolveCouponExpiry(duration),
+      maxUses: parseCouponLimitInput(limitInput),
+      createdBy: interaction.user.id
     });
+    return replyPrivate(interaction, [
+      '**Cupom criado com sucesso**',
+      'Código: **' + coupon.code + '**',
+      'Desconto: **' + couponDisplayValue(coupon) + '**',
+      'Validade: ' + couponExpiryLabel(coupon),
+      'Limite: ' + (coupon.maxUses === null ? 'ilimitado' : coupon.maxUses + ' usos'),
+      '',
+      'O cupom já pode ser usado na loja.'
+    ].join('\n'), [makeCouponBackRow()]);
+  } catch (error) {
+    return replyPrivate(interaction, error.message || 'Não foi possível criar o cupom.', [makeCouponBackRow()]);
   }
 }
+
+async function handleCouponCommand(interaction) {
+  if (!isAdministrator(interaction)) {
+    return replyPrivate(interaction, 'Somente membros com a permissão Administrador no Discord podem gerenciar cupons.');
+  }
+  return showCouponPanel(interaction);
+}
+
 
 async function handleKitCommand(interaction) {
   if (!isAdministrator(interaction)) {
@@ -2401,6 +2715,7 @@ export async function handleInteraction(interaction) {
   if (interaction.isChatInputCommand()) return handleCommand(interaction);
 
   if (interaction.isButton()) {
+    if (interaction.customId.startsWith('coupon-admin:')) return handleCouponAdminButton(interaction);
     if (interaction.customId.startsWith('registration:confirm:')) {
       return handleRegistrationConfirmation(interaction, interaction.customId.split(':').at(-1));
     }
@@ -2474,6 +2789,10 @@ export async function handleInteraction(interaction) {
     }
   }
 
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith('coupon-admin:')) {
+    return handleCouponSelection(interaction);
+  }
+
   if (interaction.isStringSelectMenu() && interaction.customId === 'support:select') {
     return openSupportTicket(interaction, interaction.values[0]);
   }
@@ -2489,6 +2808,7 @@ export async function handleInteraction(interaction) {
   }
 
   if (interaction.isModalSubmit()) {
+    if (interaction.customId === 'coupon-admin:create-submit') return handleCouponCreateSubmit(interaction);
     if (interaction.customId === 'registration:submit') return handleRegistrationSubmit(interaction);
     if (interaction.customId === 'order:release-stock:submit') return submitStockRelease(interaction);
     if (interaction.customId.startsWith('kit:edit-modal:')) return handleKitEditModal(interaction);
