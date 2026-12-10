@@ -20,6 +20,8 @@ const ADMIN_BUTTON_PREFIXES = [
 const ADMIN_SELECT_IDS = new Set(['kit:edit-select', 'coupon-admin:manage-select', 'coupon-admin:history-select']);
 const ADMIN_SELECT_PREFIXES = ['kit:edit-field:'];
 
+// memberPermissions is Discord's effective permission set for the member,
+// including Administrator granted by any assigned role in the server.
 export function hasAdministratorPermission(interaction) {
   return Boolean(interaction?.memberPermissions?.has?.(PermissionFlagsBits.Administrator));
 }
