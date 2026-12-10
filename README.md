@@ -65,7 +65,6 @@
   <summary><strong>Documentação e suporte</strong></summary>
 
   - [Guia de operação e restauração](docs/GUIA.md)
-  - [Configuração do Discord e permissões](docs/GUIA.md#configuracao-manual-do-discord)
   - [Registro de jogadores](docs/REGISTRO-MINECRAFT.md)
   - [Integração BOT ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md)
   - [Túneis HTTPS — somente para hosts separados](docs/TUNNEL-SETUP.md)
