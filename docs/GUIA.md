@@ -1,4 +1,4 @@
-# Guia operacional do ASTHEN BOT 2.25.16
+# Guia operacional do ASTHEN BOT 2.25.18
 
 Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md). Para bot e servidor Paper no mesmo PC host, use a conexão local; o guia de túnel HTTPS é apenas uma alternativa para redes separadas.
 
@@ -67,7 +67,7 @@ O comando pode ser usado em qualquer canal do servidor, mas exige `Administrator
 
 ## 4. Comandos do Discord
 
-O código registra **cinco comandos de topo**. Eles têm a permissão padrão `Administrator` e os handlers conferem novamente essa permissão durante o processamento.
+O código registra **cinco comandos de topo**. Os comandos administrativos usam a permissão efetiva `Administrator` do Discord: qualquer cargo que tenha essa permissão ativada nas configurações do próprio cargo pode utilizá-los.
 
 | Comando | Descrição |
 |---|---|
@@ -76,8 +76,7 @@ O código registra **cinco comandos de topo**. Eles têm a permissão padrão `A
 | `/backup status` | Lista backups e verifica integridade. |
 | `/backup criar` | Cria e verifica um backup manual. |
 | `/minecraft status` | Mostra API/Bridge, conexão do plugin, fila, catálogo e saúde do Supabase. |
-| `/cupom criar` | Cria um cupom percentual (1–100%) ou fixo em reais, com validade ISO 8601 e limite de usos opcionais. |
-| `/cupom listar` | Lista códigos, tipo de desconto, validade, estado e total de usos. |
+| `/cupom` | Abre o painel privado para criar, consultar, ver o histórico e excluir cupons. O desconto aceita `10%` ou `R$ 5,00`; a validade aceita duração (`12h`, `7d`, `2 semanas`) ou `sem prazo`. |
 | `/cupom desativar codigo:<código>` | Desativa o código e preserva o histórico. |
 | `/cupom historico codigo:<código>` | Lista resgates, cliente, valor abatido, data e ticket. |
 
