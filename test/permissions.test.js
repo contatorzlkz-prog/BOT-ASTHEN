@@ -41,16 +41,17 @@ test('Staff legado e ManageGuild não autorizam operações administrativas', ()
 
 test('todas as operações administrativas passam pelo gate Administrator', () => {
   const cases = [
-    ...['kit', 'videos', 'backup', 'minecraft'].map(commandName => ({
+    ...['kit', 'cupom', 'videos', 'backup', 'minecraft'].map(commandName => ({
       isChatInputCommand: () => true, commandName
     })),
     ...['ticket:close', 'order:approve', 'order:reject', 'order:release-stock',
       'delivery:set-platform:legacy', 'delivery:retry:same', 'kit:admin-page:edit:0',
-      'kit:store-delete:confirm:kit', 'kit:store-delete:cancel:kit']
+      'kit:store-delete:confirm:kit', 'kit:store-delete:cancel:kit',
+      'coupon-admin:create', 'coupon-admin:list', 'coupon-admin:delete:ASTHEN10']
       .map(customId => ({ isButton: () => true, customId })),
-    ...['kit:edit-select', 'kit:edit-field:kit']
+    ...['kit:edit-select', 'kit:edit-field:kit', 'coupon-admin:manage-select', 'coupon-admin:history-select']
       .map(customId => ({ isStringSelectMenu: () => true, customId })),
-    ...['order:release-stock:submit', 'kit:edit-modal:displayName:kit']
+    ...['order:release-stock:submit', 'kit:edit-modal:displayName:kit', 'coupon-admin:create-submit']
       .map(customId => ({ isModalSubmit: () => true, customId }))
   ];
   for (const interaction of cases) {
