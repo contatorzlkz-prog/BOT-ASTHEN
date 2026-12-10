@@ -1,5 +1,5 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { appendTicketHistory, findOpenTicket, getGuildConfig, getPendingTicketRoleCleanupId, completeTicketRoleCleanup, saveTicket, updateTicket } from './store.js';
+import { appendTicketHistory, findOpenTicket, getGuildConfig, getPendingTicketRoleCleanupId, completeTicketRoleCleanup, listTickets, saveTicket, updateTicket } from './store.js';
 import { CONFIG } from './config.js';
 import { runWithKeyedLock } from './keyed-lock.js';
 import { ticketOwnerId } from './permissions.js';
@@ -165,6 +165,116 @@ export async function migrateLegacyTicketPermissions(guild) {
   }
   if (!errors.length) completeTicketRoleCleanup(guild.id, roleId);
   return { pending: errors.length > 0, roleId, scanned: tickets.length, removed, errors };
+}
+
+/**
+ * Reconcile only channels that are still present and have a persisted ASTHEN ticket.
+ * Administrators keep access through Discord's native Administrator permission;
+ * explicit overwrites are limited to @everyone, the ticket owner and the bot.
+ */
+export async function reconcileGuildTicketPermissions(guild) {
+  if (!guild?.id) return { checked: 0, updated: 0, failed: 0 };
+  const botMember = guild.members?.me
+    || (typeof guild.members?.fetchMe === 'function'
+      ? await guild.members.fetchMe().catch(() => null)
+      : null);
+  if (!botMember?.id) return { checked: 0, updated: 0, failed: 0 };
+
+  const tickets = listTickets().filter(ticket =>
+    ticket.guildId === guild.id && ticket.channelId && ticket.userId
+  );
+  let checked = 0;
+  let updated = 0;
+  let failed = 0;
+
+  const bitfield = flags => flags.reduce((value, flag) => value | BigInt(flag), 0n);
+  const expected = ticket => new Map([
+    [guild.roles.everyone.id, {
+      allow: 0n,
+      deny: bitfield([PermissionFlagsBits.ViewChannel])
+    }],
+    [ticket.userId, {
+      allow: bitfield([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks
+      ]),
+      deny: 0n
+    }],
+    [botMember.id, {
+      allow: bitfield([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory,
+        PermissionFlagsBits.AttachFiles,
+        PermissionFlagsBits.EmbedLinks,
+        PermissionFlagsBits.ManageChannels
+      ]),
+      deny: 0n
+    }]
+  ]);
+
+  for (const ticket of tickets) {
+    checked += 1;
+    const channel = guild.channels.cache.get(ticket.channelId)
+      || await guild.channels.fetch(ticket.channelId).catch(() => null);
+    if (!channel?.permissionOverwrites?.set) continue;
+
+    const wanted = expected(ticket);
+    const cache = channel.permissionOverwrites.cache;
+    const alreadyCorrect = cache?.size === wanted.size
+      && [...wanted.entries()].every(([id, values]) => {
+        const overwrite = cache.get(id);
+        if (!overwrite) return false;
+        try {
+          return BigInt(overwrite.allow?.bitfield ?? 0n) === values.allow
+            && BigInt(overwrite.deny?.bitfield ?? 0n) === values.deny
+            && overwrite.type === (id === guild.roles.everyone.id ? 0 : 1);
+        } catch {
+          return false;
+        }
+      });
+    if (alreadyCorrect) continue;
+
+    try {
+      await channel.permissionOverwrites.set([
+        {
+          id: guild.roles.everyone.id,
+          deny: [PermissionFlagsBits.ViewChannel]
+        },
+        {
+          id: ticket.userId,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.EmbedLinks
+          ]
+        },
+        {
+          id: botMember.id,
+          allow: [
+            PermissionFlagsBits.ViewChannel,
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
+            PermissionFlagsBits.AttachFiles,
+            PermissionFlagsBits.EmbedLinks,
+            PermissionFlagsBits.ManageChannels
+          ]
+        }
+      ], 'ASTHEN: restringir ticket ao proprietário, bot e administradores Discord');
+      updated += 1;
+    } catch (error) {
+      failed += 1;
+      console.warn('[Asthen Tickets] Não foi possível reconciliar as permissões do ticket ' +
+        ticket.channelId + ': ' + error.message);
+    }
+  }
+
+  return { checked, updated, failed };
 }
 
 export async function archiveAndDeleteTicket({
