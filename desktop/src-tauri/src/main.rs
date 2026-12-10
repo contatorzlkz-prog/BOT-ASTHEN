@@ -1,0 +1,886 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    fs::{self, OpenOptions},
+    io::{BufRead, BufReader, Write},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{atomic::{AtomicU64, Ordering}, Arc, Mutex},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use sysinfo::{Pid, System};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent,
+};
+use tauri_plugin_notification::NotificationExt;
+
+const REPOSITORY: &str = "contatorzlkz-prog/BOT-ASTHEN";
+const LOG_LIMIT: usize = 900;
+
+#[derive(Clone)]
+struct RuntimePaths {
+    home: PathBuf,
+    bot: PathBuf,
+    data: PathBuf,
+    backups: PathBuf,
+    logs: PathBuf,
+    log_file: PathBuf,
+}
+
+struct CentralInner {
+    paths: Mutex<Option<RuntimePaths>>,
+    child: Mutex<Option<Child>>,
+    logs: Mutex<VecDeque<LogEntry>>,
+    sequence: AtomicU64,
+}
+
+struct CentralState {
+    inner: Arc<CentralInner>,
+}
+
+impl Default for CentralState {
+    fn default() -> Self {
+        Self {
+            inner: Arc::new(CentralInner {
+                paths: Mutex::new(None),
+                child: Mutex::new(None),
+                logs: Mutex::new(VecDeque::new()),
+                sequence: AtomicU64::new(1),
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LogEntry {
+    id: u64,
+    timestamp: u64,
+    level: String,
+    source: String,
+    message: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Dashboard {
+    bot_running: bool,
+    pid: Option<u32>,
+    cpu_percent: Option<f32>,
+    memory_mb: Option<f64>,
+    discord_connected: bool,
+    discord_user: Option<String>,
+    guild_count: u64,
+    bridge_running: bool,
+    plugin_online: bool,
+    pending_jobs: u64,
+    kit_count: u64,
+    last_plugin_contact: Option<String>,
+    last_status_update: Option<String>,
+    bot_version: String,
+    manager_version: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsView {
+    token_configured: bool,
+    client_id: String,
+    guild_id: String,
+    supabase_url: String,
+    supabase_key_configured: bool,
+    bridge_secret_configured: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SettingsInput {
+    discord_token: String,
+    client_id: String,
+    guild_id: String,
+    supabase_url: String,
+    supabase_key: String,
+    bridge_secret: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginInfo {
+    id: String,
+    name: String,
+    version: String,
+    description: String,
+    enabled: bool,
+    installed: bool,
+    invalid: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    available: bool,
+    current_version: String,
+    latest_version: Option<String>,
+    title: Option<String>,
+    notes: Option<String>,
+    asset_url: Option<String>,
+    checksum_url: Option<String>,
+    release_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GitHubRelease {
+    tag_name: String,
+    name: Option<String>,
+    body: Option<String>,
+    html_url: Option<String>,
+    assets: Vec<GitHubAsset>,
+}
+
+#[derive(Deserialize)]
+struct GitHubAsset {
+    name: String,
+    browser_download_url: String,
+}
+
+#[derive(Deserialize)]
+struct PluginManifest {
+    id: Option<String>,
+    name: Option<String>,
+    version: Option<String>,
+    description: Option<String>,
+    main: Option<String>,
+    enabled: Option<bool>,
+}
+
+fn now_epoch() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+
+fn get_paths(inner: &CentralInner) -> Result<RuntimePaths, String> {
+    inner.paths.lock().map_err(|e| e.to_string())?.clone()
+        .ok_or_else(|| "A central ainda está inicializando.".to_string())
+}
+
+fn push_log(app: &AppHandle, inner: &Arc<CentralInner>, source: &str, line: &str) {
+    let message = line.trim();
+    if message.is_empty() { return; }
+
+    let lower = message.to_lowercase();
+    let level = if source == "stderr" || lower.contains(" erro") || lower.contains("falha")
+        || lower.contains("error") || lower.contains("crítico") {
+        "error"
+    } else if lower.contains("warn") || lower.contains("atenção") || lower.contains("pendente") {
+        "warning"
+    } else if lower.contains("online") || lower.contains("iniciado") || lower.contains("encerrado") {
+        "success"
+    } else {
+        "info"
+    };
+
+    let entry = LogEntry {
+        id: inner.sequence.fetch_add(1, Ordering::Relaxed),
+        timestamp: now_epoch(),
+        level: level.to_string(),
+        source: source.to_string(),
+        message: message.chars().take(1400).collect(),
+    };
+
+    if let Ok(mut buffer) = inner.logs.lock() {
+        buffer.push_back(entry.clone());
+        while buffer.len() > LOG_LIMIT { buffer.pop_front(); }
+    }
+
+    if let Ok(paths) = get_paths(inner) {
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(paths.log_file) {
+            let _ = writeln!(file, "[{}] [{}] {}", entry.level.to_uppercase(), entry.source, entry.message);
+        }
+    }
+    let _ = app.emit("central-log", entry.clone());
+
+    if level == "error" && (lower.contains("login") || lower.contains("token")
+        || lower.contains("fatal") || lower.contains("inicializa")) {
+        notify(app, "ASTHEN precisa de atenção", &entry.message);
+    }
+}
+
+fn read_pipe<R: std::io::Read + Send + 'static>(
+    reader: R,
+    app: AppHandle,
+    inner: Arc<CentralInner>,
+    source: &'static str,
+) {
+    thread::spawn(move || {
+        let reader = BufReader::new(reader);
+        for line in reader.lines() {
+            match line {
+                Ok(value) => push_log(&app, &inner, source, &value),
+                Err(_) => break,
+            }
+        }
+    });
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn env_escape(value: &str) -> String {
+    let clean = value.replace('\r', "").replace('\n', "");
+    format!("\"{}\"", clean.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn parse_env(contents: &str) -> BTreeMap<String, String> {
+    let mut values = BTreeMap::new();
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') { continue; }
+        let Some((key, value)) = trimmed.split_once('=') else { continue; };
+        let key = key.trim();
+        if key.is_empty() { continue; }
+        let mut value = value.trim().to_string();
+        if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+            value = value[1..value.len() - 1]
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\")
+                .replace("\\n", "\n");
+        } else if value.len() >= 2 && value.starts_with('\'') && value.ends_with('\'') {
+            value = value[1..value.len() - 1].to_string();
+        }
+        values.insert(key.to_string(), value);
+    }
+    values
+}
+
+fn read_env_file(path: &Path) -> BTreeMap<String, String> {
+    fs::read_to_string(path).map(|text| parse_env(&text)).unwrap_or_default()
+}
+
+fn write_env_file(path: &Path, values: &BTreeMap<String, String>) -> Result<(), String> {
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    let mut content = String::from("# Configuração local do ASTHEN Central. Não compartilhe este arquivo.\n");
+    for key in [
+        "DISCORD_TOKEN", "CLIENT_ID", "GUILD_ID", "SUPABASE_URL",
+        "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DKB_SECRET",
+        "ASTHEN_VERBOSE_PERFORMANCE",
+    ] {
+        if let Some(value) = values.get(key) {
+            if !value.is_empty() {
+                content.push_str(key);
+                content.push('=');
+                content.push_str(&env_escape(value));
+                content.push('\n');
+            }
+        }
+    }
+    let temporary = path.with_extension("env.tmp");
+    fs::write(&temporary, content).map_err(|e| e.to_string())?;
+    fs::rename(temporary, path).map_err(|e| e.to_string())
+}
+
+fn settings_view(paths: &RuntimePaths) -> SettingsView {
+    let values = read_env_file(&paths.bot.join(".env"));
+    let get = |key: &str| values.get(key).cloned().unwrap_or_default();
+    SettingsView {
+        token_configured: !get("DISCORD_TOKEN").trim().is_empty(),
+        client_id: get("CLIENT_ID"),
+        guild_id: get("GUILD_ID"),
+        supabase_url: get("SUPABASE_URL"),
+        supabase_key_configured: !get("SUPABASE_SECRET_KEY").is_empty()
+            || !get("SUPABASE_SERVICE_ROLE_KEY").is_empty()
+            || !get("SUPABASE_KEY").is_empty(),
+        bridge_secret_configured: !get("DKB_SECRET").is_empty(),
+    }
+}
+
+fn copy_directory(source: &Path, destination: &Path, root_level: bool) -> Result<(), String> {
+    fs::create_dir_all(destination).map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(source).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if root_level && [".env", "data", "backups", "plugins", "logs"].contains(&name_str.as_ref()) {
+            continue;
+        }
+        let from = entry.path();
+        let to = destination.join(&name);
+        if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            copy_directory(&from, &to, false)?;
+        } else {
+            if let Some(parent) = to.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+            fs::copy(from, to).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn sync_bot_bundle(resource_dir: &Path, paths: &RuntimePaths) -> Result<(), String> {
+    let source = resource_dir.join("bot");
+    let source_version = fs::read_to_string(source.join("VERSION.txt"))
+        .map_err(|_| "Os arquivos do bot não foram incluídos neste instalador.".to_string())?
+        .trim().to_string();
+    if !source.join("node.exe").exists() {
+        return Err("O Node.js local não foi encontrado no pacote da central.".to_string());
+    }
+    let installed_version = fs::read_to_string(paths.bot.join("VERSION.txt")).unwrap_or_default();
+    if installed_version.trim() != source_version || !paths.bot.join("src/index.js").exists() {
+        copy_directory(&source, &paths.bot, true)?;
+    }
+    fs::create_dir_all(&paths.data).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&paths.backups).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&paths.logs).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn runtime_paths(app: &AppHandle) -> Result<RuntimePaths, String> {
+    let home = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let bot = home.join("bot");
+    let data = home.join("data");
+    let backups = home.join("backups");
+    let logs = home.join("logs");
+    Ok(RuntimePaths {
+        home,
+        bot,
+        data,
+        backups,
+        log_file: logs.join("central.log"),
+        logs,
+    })
+}
+
+fn bundled_resource_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().resource_dir().map_err(|e| e.to_string())
+}
+
+fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, String> {
+    let paths = get_paths(inner)?;
+    let resources = bundled_resource_dir(app)?;
+    sync_bot_bundle(&resources, &paths)?;
+
+    let env_path = paths.bot.join(".env");
+    let vars = read_env_file(&env_path);
+    if vars.get("DISCORD_TOKEN").map(|v| v.trim().is_empty()).unwrap_or(true) {
+        return Err("Informe o token do bot na aba Configurações antes de iniciar.".to_string());
+    }
+    if vars.get("CLIENT_ID").map(|v| v.trim().is_empty()).unwrap_or(true) {
+        return Err("Informe o ID da aplicação Discord antes de iniciar.".to_string());
+    }
+
+    let mut guard = inner.child.lock().map_err(|e| e.to_string())?;
+    if let Some(child) = guard.as_mut() {
+        match child.try_wait() {
+            Ok(None) => return Err("O bot já está em execução.".to_string()),
+            Ok(Some(_)) => { *guard = None; }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+
+    let node = paths.bot.join("node.exe");
+    let mut command = Command::new(node);
+    command.arg("src/index.js")
+        .current_dir(&paths.bot)
+        .env("ASTHEN_DATA_DIR", &paths.data)
+        .env("ASTHEN_BACKUP_DIR", &paths.backups)
+        .env("ASTHEN_MANAGER_MODE", "1")
+        .env("ASTHEN_VERBOSE_PERFORMANCE", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+
+    let mut child = command.spawn().map_err(|e| format!("Não foi possível iniciar o processo do bot: {e}"))?;
+    let pid = child.id();
+    if let Some(stdout) = child.stdout.take() {
+        read_pipe(stdout, app.clone(), inner.clone(), "bot");
+    }
+    if let Some(stderr) = child.stderr.take() {
+        read_pipe(stderr, app.clone(), inner.clone(), "stderr");
+    }
+    *guard = Some(child);
+    drop(guard);
+
+    push_log(app, inner, "central", "Bot iniciado pela central.");
+    notify(app, "ASTHEN Central", "O bot Discord foi iniciado.");
+    Ok(pid)
+}
+
+fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), String> {
+    let mut guard = inner.child.lock().map_err(|e| e.to_string())?;
+    if let Some(mut child) = guard.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+        drop(guard);
+        push_log(app, inner, "central", "Bot encerrado pela central.");
+        notify(app, "ASTHEN Central", "O bot foi encerrado.");
+        Ok(())
+    } else {
+        Err("O bot já está parado.".to_string())
+    }
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn create_tray(app: &tauri::App) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", "Abrir ASTHEN Central", true, None::<&str>)?;
+    let start = MenuItem::with_id(app, "start", "Iniciar bot", true, None::<&str>)?;
+    let stop = MenuItem::with_id(app, "stop", "Parar bot", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Sair completamente", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &start, &stop, &quit])?;
+
+    TrayIconBuilder::new()
+        .tooltip("ASTHEN Central")
+        .icon(app.default_window_icon().ok_or_else(|| tauri::Error::AssetNotFound("icons/icon.ico".into()))?.clone())
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| {
+            match event.id().as_ref() {
+                "show" => show_main_window(app),
+                "start" => {
+                    if let Some(state) = app.try_state::<CentralState>() {
+                        if let Err(error) = start_bot_inner(app, &state.inner) {
+                            notify(app, "ASTHEN Central", &error);
+                        }
+                    }
+                }
+                "stop" => {
+                    if let Some(state) = app.try_state::<CentralState>() {
+                        if let Err(error) = stop_bot_inner(app, &state.inner) {
+                            notify(app, "ASTHEN Central", &error);
+                        }
+                    }
+                }
+                "quit" => {
+                    if let Some(state) = app.try_state::<CentralState>() {
+                        let _ = stop_bot_inner(app, &state.inner);
+                    }
+                    app.exit(0);
+                }
+                _ => {}
+            }
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event {
+                show_main_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard, String> {
+    let paths = get_paths(&state.inner)?;
+    let mut pid = None;
+    let mut running = false;
+    {
+        let mut guard = state.inner.child.lock().map_err(|e| e.to_string())?;
+        if let Some(child) = guard.as_mut() {
+            match child.try_wait() {
+                Ok(None) => { running = true; pid = Some(child.id()); }
+                Ok(Some(status)) => {
+                    *guard = None;
+                    push_log(&app, &state.inner, "central", &format!("O processo do bot foi encerrado ({}).", status));
+                    notify(&app, "ASTHEN Central", "O processo do bot foi encerrado.");
+                }
+                Err(error) => push_log(&app, &state.inner, "stderr", &format!("Não foi possível consultar o processo: {error}")),
+            }
+        }
+    }
+
+    let mut memory_mb = None;
+    let mut cpu_percent = None;
+    if let Some(process_id) = pid {
+        let mut system = System::new_all();
+        system.refresh_all();
+        if let Some(process) = system.process(Pid::from_u32(process_id)) {
+            memory_mb = Some(process.memory() as f64 / 1_048_576.0);
+            cpu_percent = Some(process.cpu_usage());
+        }
+    }
+
+    let status_file = paths.data.join("runtime-status.json");
+    let runtime: Option<Value> = fs::read_to_string(status_file).ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let discord = runtime.as_ref().and_then(|v| v.get("discord"));
+    let minecraft = runtime.as_ref().and_then(|v| v.get("minecraft"));
+
+    let bot_version = fs::read_to_string(paths.bot.join("VERSION.txt"))
+        .unwrap_or_else(|_| "—".to_string()).trim().to_string();
+
+    Ok(Dashboard {
+        bot_running: running,
+        pid,
+        cpu_percent,
+        memory_mb,
+        discord_connected: running && discord.and_then(|v| v.get("connected")).and_then(Value::as_bool).unwrap_or(false),
+        discord_user: discord.and_then(|v| v.get("username")).and_then(Value::as_str).map(str::to_string),
+        guild_count: discord.and_then(|v| v.get("guildCount")).and_then(Value::as_u64).unwrap_or(0),
+        bridge_running: running && minecraft.and_then(|v| v.get("apiRunning")).and_then(Value::as_bool).unwrap_or(false),
+        plugin_online: running && minecraft.and_then(|v| v.get("pluginOnline")).and_then(Value::as_bool).unwrap_or(false),
+        pending_jobs: minecraft.and_then(|v| v.get("pending")).and_then(Value::as_u64).unwrap_or(0),
+        kit_count: minecraft.and_then(|v| v.get("kitCount")).and_then(Value::as_u64).unwrap_or(0),
+        last_plugin_contact: minecraft.and_then(|v| v.get("lastContactAt")).and_then(Value::as_str).map(str::to_string),
+        last_status_update: runtime.as_ref().and_then(|v| v.get("updatedAt")).and_then(Value::as_str).map(str::to_string),
+        bot_version,
+        manager_version: env!("CARGO_PKG_VERSION").to_string(),
+    })
+}
+
+#[tauri::command]
+fn start_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
+    start_bot_inner(&app, &state.inner)
+}
+
+#[tauri::command]
+fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
+    stop_bot_inner(&app, &state.inner)
+}
+
+#[tauri::command]
+fn restart_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
+    let _ = stop_bot_inner(&app, &state.inner);
+    thread::sleep(Duration::from_millis(350));
+    start_bot_inner(&app, &state.inner)
+}
+
+#[tauri::command]
+fn get_logs(state: State<CentralState>) -> Result<Vec<LogEntry>, String> {
+    let logs = state.inner.logs.lock().map_err(|e| e.to_string())?;
+    Ok(logs.iter().cloned().collect())
+}
+
+#[tauri::command]
+fn clear_logs(state: State<CentralState>) -> Result<(), String> {
+    state.inner.logs.lock().map_err(|e| e.to_string())?.clear();
+    let paths = get_paths(&state.inner)?;
+    fs::write(paths.log_file, "").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_bot_settings(state: State<CentralState>) -> Result<SettingsView, String> {
+    Ok(settings_view(&get_paths(&state.inner)?))
+}
+
+#[tauri::command]
+fn save_bot_settings(input: SettingsInput, state: State<CentralState>) -> Result<SettingsView, String> {
+    let paths = get_paths(&state.inner)?;
+    let env_path = paths.bot.join(".env");
+    let mut values = read_env_file(&env_path);
+
+    let token = input.discord_token.trim();
+    if !token.is_empty() { values.insert("DISCORD_TOKEN".into(), token.to_string()); }
+    let client_id = input.client_id.trim();
+    if !client_id.is_empty() { values.insert("CLIENT_ID".into(), client_id.to_string()); }
+    values.insert("GUILD_ID".into(), input.guild_id.trim().to_string());
+    values.insert("SUPABASE_URL".into(), input.supabase_url.trim().to_string());
+
+    let supabase_key = input.supabase_key.trim();
+    if !supabase_key.is_empty() {
+        values.insert("SUPABASE_SECRET_KEY".into(), supabase_key.to_string());
+        values.insert("SUPABASE_SERVICE_ROLE_KEY".into(), supabase_key.to_string());
+    }
+    let bridge_secret = input.bridge_secret.trim();
+    if !bridge_secret.is_empty() { values.insert("DKB_SECRET".into(), bridge_secret.to_string()); }
+
+    values.insert("ASTHEN_VERBOSE_PERFORMANCE".into(), "0".to_string());
+    write_env_file(&env_path, &values)?;
+    Ok(settings_view(&paths))
+}
+
+#[tauri::command]
+fn list_plugins(state: State<CentralState>) -> Result<Vec<PluginInfo>, String> {
+    let paths = get_paths(&state.inner)?;
+    let root = paths.data.join("plugins");
+    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let mut output = Vec::new();
+    for item in fs::read_dir(&root).map_err(|e| e.to_string())? {
+        let item = item.map_err(|e| e.to_string())?;
+        if !item.file_type().map_err(|e| e.to_string())?.is_dir() { continue; }
+        let folder = item.file_name().to_string_lossy().to_string();
+        if folder.is_empty() || !folder.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) { continue; }
+        let dir = item.path();
+        let manifest_path = dir.join("plugin.json");
+        match fs::read_to_string(&manifest_path)
+            .ok().and_then(|text| serde_json::from_str::<PluginManifest>(&text).ok()) {
+            Some(manifest) if manifest.id.as_deref() == Some(folder.as_str()) => {
+                let main = manifest.main.unwrap_or_else(|| "index.js".to_string());
+                let entry = dir.join(&main);
+                let valid_path = entry.canonicalize().ok()
+                    .zip(dir.canonicalize().ok())
+                    .map(|(e, d)| e.starts_with(d))
+                    .unwrap_or(false);
+                output.push(PluginInfo {
+                    id: folder,
+                    name: manifest.name.unwrap_or_else(|| "Plugin".to_string()),
+                    version: manifest.version.unwrap_or_else(|| "0.0.0".to_string()),
+                    description: manifest.description.unwrap_or_default(),
+                    enabled: manifest.enabled.unwrap_or(false),
+                    installed: valid_path && entry.is_file(),
+                    invalid: !valid_path,
+                });
+            }
+            _ => output.push(PluginInfo {
+                id: folder.clone(), name: folder, version: "—".into(),
+                description: "Manifesto plugin.json inválido.".into(),
+                enabled: false, installed: false, invalid: true,
+            }),
+        }
+    }
+    output.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    Ok(output)
+}
+
+#[tauri::command]
+fn set_plugin_enabled(plugin_id: String, enabled: bool, state: State<CentralState>) -> Result<(), String> {
+    if plugin_id.is_empty() || !plugin_id.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) {
+        return Err("Identificador de plugin inválido.".to_string());
+    }
+    let paths = get_paths(&state.inner)?;
+    let manifest_path = paths.data.join("plugins").join(&plugin_id).join("plugin.json");
+    let mut manifest: Value = serde_json::from_str(&fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    if manifest.get("id").and_then(Value::as_str) != Some(plugin_id.as_str()) {
+        return Err("O identificador do manifesto não corresponde à pasta.".to_string());
+    }
+    manifest["enabled"] = Value::Bool(enabled);
+    fs::write(&manifest_path, serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_plugins_folder(state: State<CentralState>) -> Result<(), String> {
+    let paths = get_paths(&state.inner)?;
+    let folder = paths.data.join("plugins");
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    Command::new("explorer.exe").arg(folder).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_bot_folder(state: State<CentralState>) -> Result<(), String> {
+    let paths = get_paths(&state.inner)?;
+    Command::new("explorer.exe").arg(paths.bot).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn open_data_folder(state: State<CentralState>) -> Result<(), String> {
+    let paths = get_paths(&state.inner)?;
+    Command::new("explorer.exe").arg(paths.home).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn notify_user(app: AppHandle, title: String, body: String) {
+    notify(&app, &title, &body);
+}
+
+#[tauri::command]
+fn check_updates() -> Result<UpdateInfo, String> {
+    let current_version = env!("CARGO_PKG_VERSION").to_string();
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("ASTHEN-Central-Updater")
+        .timeout(Duration::from_secs(20))
+        .build().map_err(|e| e.to_string())?;
+    let releases: Vec<GitHubRelease> = client
+        .get(format!("https://api.github.com/repos/{REPOSITORY}/releases?per_page=50"))
+        .header("Accept", "application/vnd.github+json")
+        .send().map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?
+        .json().map_err(|e| e.to_string())?;
+
+    let current = semver::Version::parse(&current_version).map_err(|e| e.to_string())?;
+    let latest = releases.into_iter()
+        .filter_map(|release| {
+            let version = release.tag_name.strip_prefix("central-v")?;
+            let parsed = semver::Version::parse(version).ok()?;
+            Some((parsed, release))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0));
+
+    if let Some((version, release)) = latest {
+        let exe = release.assets.iter().find(|asset| {
+            asset.name.ends_with("-setup.exe") && asset.name.starts_with("ASTHEN-CENTRAL-v")
+        });
+        if let Some(asset) = exe {
+            let checksum_name = format!("{}.sha256", asset.name);
+            let checksum = release.assets.iter().find(|item| item.name == checksum_name);
+            if let Some(checksum) = checksum {
+                return Ok(UpdateInfo {
+                    available: version > current,
+                    current_version,
+                    latest_version: Some(version.to_string()),
+                    title: release.name,
+                    notes: release.body,
+                    asset_url: Some(asset.browser_download_url.clone()),
+                    checksum_url: Some(checksum.browser_download_url.clone()),
+                    release_url: release.html_url,
+                });
+            }
+        }
+    }
+
+    Ok(UpdateInfo {
+        available: false,
+        current_version,
+        latest_version: None,
+        title: None,
+        notes: None,
+        asset_url: None,
+        checksum_url: None,
+        release_url: None,
+    })
+}
+
+#[tauri::command]
+fn install_update(app: AppHandle, asset_url: String, checksum_url: String) -> Result<(), String> {
+    let prefix = format!("https://github.com/{REPOSITORY}/releases/download/");
+    if !asset_url.starts_with(&prefix) || !checksum_url.starts_with(&prefix) {
+        return Err("O instalador não pertence a uma release do repositório oficial.".to_string());
+    }
+
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("ASTHEN-Central-Updater")
+        .timeout(Duration::from_secs(180))
+        .build().map_err(|e| e.to_string())?;
+    let bytes = client.get(&asset_url).send().map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?
+        .bytes().map_err(|e| e.to_string())?;
+    let checksum = client.get(&checksum_url).send().map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?
+        .text().map_err(|e| e.to_string())?;
+    let expected = checksum.split_whitespace().next().unwrap_or("").to_lowercase();
+    let actual = hex::encode(Sha256::digest(&bytes));
+    if expected.len() != 64 || expected != actual {
+        return Err("A verificação SHA-256 do instalador falhou. A atualização foi cancelada.".to_string());
+    }
+
+    let installer = std::env::temp_dir().join("ASTHEN-CENTRAL-update.exe");
+    fs::write(&installer, &bytes).map_err(|e| e.to_string())?;
+    let mut command = Command::new(&installer);
+    command.arg("/S").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    command.spawn().map_err(|e| e.to_string())?;
+    let app_handle = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(800));
+        app_handle.exit(0);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn minimize_window(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_maximize(window: WebviewWindow) -> Result<(), String> {
+    if window.is_maximized().map_err(|e| e.to_string())? {
+        window.unmaximize().map_err(|e| e.to_string())
+    } else {
+        window.maximize().map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn hide_window(window: WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle, state: State<CentralState>) {
+    let _ = stop_bot_inner(&app, &state.inner);
+    app.exit(0);
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .manage(CentralState::default())
+        .invoke_handler(tauri::generate_handler![
+            get_dashboard,
+            start_bot,
+            stop_bot,
+            restart_bot,
+            get_logs,
+            clear_logs,
+            get_bot_settings,
+            save_bot_settings,
+            list_plugins,
+            set_plugin_enabled,
+            open_plugins_folder,
+            open_bot_folder,
+            open_data_folder,
+            notify_user,
+            check_updates,
+            install_update,
+            minimize_window,
+            toggle_maximize,
+            hide_window,
+            quit_app
+        ])
+        .setup(|app| {
+            let paths = runtime_paths(app.handle()).map_err(std::io::Error::other)?;
+            fs::create_dir_all(&paths.home)?;
+            fs::create_dir_all(&paths.logs)?;
+            fs::create_dir_all(&paths.data)?;
+            let resources = bundled_resource_dir(app.handle()).map_err(std::io::Error::other)?;
+            let sync_result = sync_bot_bundle(&resources, &paths);
+            let state = app.state::<CentralState>();
+            *state.inner.paths.lock().map_err(|_| "state lock poisoned")? = Some(paths);
+            if let Err(error) = sync_result {
+                push_log(app.handle(), &state.inner, "central", &error);
+            } else {
+                push_log(app.handle(), &state.inner, "central", "Central pronta. Configure o Discord para iniciar o bot.");
+            }
+            create_tray(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("Não foi possível inicializar o ASTHEN Central");
+
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(state) = handle.try_state::<CentralState>() {
+                let mut guard = state.inner.child.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(mut child) = guard.take() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+            }
+        }
+    });
+}
