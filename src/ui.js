@@ -69,7 +69,7 @@ const supportTitles = {
   geral: 'Outro assunto'
 };
 
-const supportColor = kind => hexToInt(CONFIG.support.colors[kind], brandColor());
+const supportColor = () => hexToInt(CONFIG.colors.neutral, 0x596579);
 
 function displayKitName(kit) {
   const value = String(kit?.displayName || kit?.name || 'Kit');
@@ -99,15 +99,12 @@ export function makeRegistrationPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Registro Minecraft')
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
     .setDescription(
-      'Libere seu acesso ao servidor vinculando seu Discord ao seu nick Minecraft.\n\n' +
-      '**Como funciona**\n' +
-      '1. Clique em Registrar Minecraft e informe seu nick.\n' +
-      '2. Confira o nick e confirme novamente.\n' +
-      '3. Aguarde 3 segundos para receber o cargo Membro.\n\n' +
-      'Quando o cargo for aplicado, este canal ficará oculto automaticamente para você. ' +
-      'O canal não será apagado: ele continuará disponível para quem ainda precisa se registrar.'
-    );
+      'Vincule seu Discord ao nick Minecraft para liberar o acesso ao servidor.\n\n' +
+      'Informe seu nick, confira os dados e confirme. Após a validação, o cargo Membro será liberado e este canal ficará oculto para você.'
+    )
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' });
   const button = new ButtonBuilder()
     .setCustomId('registration:open')
     .setLabel('Registrar Minecraft')
@@ -119,6 +116,7 @@ export function makeSupportPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Atendimento')
+    .setFooter({ text: 'ASTHEN · Atendimento' })
     .setDescription(
       'Escolha o assunto. Um canal privado será aberto para você conversar com a equipe.\n\n' +
       'Conte o que aconteceu e envie imagens ou mensagens de erro quando forem úteis.'
@@ -143,6 +141,7 @@ export function makeShopPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Loja ASTHEN')
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
     .setDescription(
       CONFIG.shop.panelDescription
     );
@@ -322,7 +321,7 @@ export function makeKitPreviewEmbed(kit) {
   const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const embed = new EmbedBuilder()
-    .setColor(brandColor())
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
     .setTitle(displayKitName(kit))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
@@ -376,7 +375,7 @@ export function makeKitPreviewControls(draft) {
 export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
   const descriptions = CONFIG.support.descriptions;
   return new EmbedBuilder()
-    .setColor(supportColor(kind))
+    .setColor(supportColor())
     .setTitle(supportTitles[kind] || 'Atendimento')
     .setDescription(
       '**Solicitante:** <@' + user.id + '>' +
@@ -384,6 +383,7 @@ export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
       normalizeVisibleText(descriptions[kind] || descriptions.outros || 'Descreva o assunto para a equipe.') +
       '\n\nEnvie aqui os detalhes e imagens que ajudem a equipe.'
     )
+    .setFooter({ text: 'ASTHEN · Atendimento' })
     .setTimestamp();
 }
 
@@ -408,7 +408,7 @@ export function makePurchaseReviewEmbed(draft) {
   fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true });
 
   const embed = new EmbedBuilder()
-    .setColor(brandColor())
+    .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
     .setTitle('Resumo do pedido')
     .setDescription(
       (kitDescription ? kitDescription.slice(0, 850) + '\n\n' : '') +
@@ -461,106 +461,108 @@ export function makePlatformControls(draft) {
 
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = null }) {
-  const backpack = isPermanentBackpackProduct(kit);
   const totalCents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
+  const freeOfCharge = totalCents === 0;
   const price = String(kit.price || '—');
-  const description = totalCents === 0
-    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu todo o valor. Não faça Pix; aguarde a equipe confirmar o pedido.'
-    : backpack
-      ? 'Pague **' + price + '** via Pix e envie o comprovante neste ticket. O servidor verifica se o jogador já possui a mochila.'
-      : 'Pague **' + price + '** via Pix e envie o comprovante neste ticket. A equipe confirma após conferir o pagamento.';
+  const description = freeOfCharge
+    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não é necessário fazer Pix; aguarde a confirmação do pedido.'
+    : 'Realize o pagamento via Pix e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
-    .setColor(brandColor())
+    .setColor(hexToInt(CONFIG.colors.pending, 0xB88632))
     .setTitle('Pagamento · ' + displayKitName(kit))
     .setDescription(description)
-    .addFields({
-      name: 'Nick Minecraft',
-      value: String(minecraftNick || 'Não cadastrado'),
-      inline: true
-    });
+    .addFields(
+      { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
+      { name: 'Nick Minecraft', value: String(minecraftNick || 'Não cadastrado'), inline: true }
+    );
   if (coupon) {
     embed.addFields(
-      { name: 'Preço original', value: moneyFromCents(coupon.originalPriceCents), inline: true },
       { name: 'Cupom', value: String(coupon.code), inline: true },
       { name: 'Desconto', value: '-' + moneyFromCents(coupon.discountCents), inline: true },
-      { name: 'Total', value: moneyFromCents(coupon.finalPriceCents), inline: true }
+      { name: 'Valor original', value: moneyFromCents(coupon.originalPriceCents), inline: true }
     );
   }
-  if (totalCents !== 0) embed.setImage('attachment://pix-keybytes.png');
-  return embed.setTimestamp();
+  if (!freeOfCharge) embed.setImage('attachment://pix-keybytes.png');
+  return embed.setFooter({ text: 'ASTHEN · Pagamento' }).setTimestamp();
 }
+
 export function makeDeliveryMessage(result) {
   const status = String(result.status || 'UNKNOWN');
   const kit = displayKitName({ displayName: result.kitDisplayName || result.kit, name: result.kit || 'Kit' });
   const player = normalizeVisibleText(result.player || 'jogador');
   const mention = result.userId ? '<@' + result.userId + '> ' : '';
+
   if (status === 'ALREADY_OWNED' && isPermanentBackpackProduct(result)) {
-    return mention + '❌ Sua compra da mochila foi cancelada: **' + player + '** já possui uma mochila permanente. Nenhuma nova mochila foi concedida. A equipe foi avisada para verificar o reembolso Pix.';
+    return mention + 'Sua compra da mochila foi cancelada: **' + player +
+      '** já possui uma mochila permanente. Nenhuma nova concessão foi feita. A equipe foi avisada para verificar o reembolso Pix.';
   }
   if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status) && isPermanentBackpackProduct(result)) {
-    return mention + '✅ A mochila permanente foi ativada para **' + player + '** no servidor.';
+    return mention + 'A mochila permanente foi ativada para **' + player + '** no servidor.';
   }
-  if (status === 'KIT_DELIVERED' || status === 'SUCCESS' || status === 'OK') {
-    return mention + '✅ Kit **' + kit + '** entregue para **' + player + '** no Minecraft.';
+  if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)) {
+    return mention + 'O kit **' + kit + '** foi entregue para **' + player + '** no Minecraft.';
   }
   if (status === 'PENDING' && isPermanentBackpackProduct(result)) {
-    return mention + '🕒 A concessão da mochila permanente está pendente no servidor. A equipe foi avisada; não é necessário liberar espaço no inventário nem usar /dk claim.';
+    return mention + 'A ativação da Mochila está em processamento. A equipe acompanha a confirmação; não é necessário fazer outra compra.';
   }
   if (status === 'KIT_PENDING' || status === 'PENDING') {
     return mention + (result.pendingReason === 'offline'
-      ? '🕒 O kit **' + kit + '** foi reservado. Ele será entregue quando **' + player + '** entrar no servidor.'
-      : '🕒 O kit **' + kit + '** ficou guardado. Libere um espaço no inventário e use /dk claim para receber.');
+      ? 'O kit **' + kit + '** ficou reservado e será entregue quando **' + player + '** entrar no servidor.'
+      : 'O kit **' + kit + '** está guardado para retirada. Libere espaço no inventário e use **/dk claim** para recebê-lo.');
   }
-  const detail = normalizeVisibleText(result.message || 'A equipe precisa verificar a integração e o servidor.');
-  return mention + '⚠️ Não foi possível entregar **' + kit + '** para **' + player + '**. ' + detail + ' (status: ' + status + ').';
+
+  const messages = {
+    PLAYER_OFFLINE: 'O jogador está offline e a entrega não pôde ser concluída. A equipe vai verificar a próxima tentativa.',
+    PLATFORM_MISMATCH: 'Não foi possível validar a conexão do jogador. A equipe vai conferir o acesso ao servidor.',
+    PLATFORM_UNVERIFIABLE: 'A conta não pôde ser validada pelo servidor. A equipe foi avisada.',
+    KIT_NOT_FOUND: 'O kit não está disponível no servidor neste momento. A equipe foi avisada.',
+    KIT_DISABLED: 'Este kit está temporariamente indisponível para entrega. A equipe foi avisada.',
+    INVENTORY_FULL: 'O inventário não tem espaço suficiente para receber o kit. A equipe vai verificar o pedido.',
+    DELIVERY_DISABLED: 'A entrega automática está temporariamente indisponível. A equipe vai verificar o servidor.',
+    KIT_CORRUPT: 'O servidor encontrou um problema ao preparar o kit. A equipe foi avisada.',
+    BACKPACK_UNAVAILABLE: 'A Mochila não pôde ser ativada neste momento. A equipe vai verificar a disponibilidade e orientar você.',
+    INVALID_REQUEST: 'O servidor não aceitou os dados desta entrega. A equipe vai revisar o pedido.'
+  };
+  return mention + (messages[status] ||
+    'Não foi possível confirmar a entrega de **' + kit + '**. Seu pedido continua registrado e a equipe foi avisada. Não faça outra compra.');
 }
 
 export function makeDeliveryEmbed(result) {
   const status = String(result.status || 'UNKNOWN');
-  const delivered = status === 'KIT_DELIVERED';
-  const pending = status === 'KIT_PENDING';
+  const delivered = ['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status);
+  const pending = ['KIT_PENDING', 'PENDING'].includes(status);
   const offlinePending = pending && result.pendingReason === 'offline';
+  const color = delivered ? CONFIG.colors.success : pending ? CONFIG.colors.pending : CONFIG.colors.danger;
+  const title = delivered ? 'Entrega confirmada'
+    : offlinePending ? 'Aguardando o jogador entrar'
+      : pending ? 'Entrega pendente'
+        : 'Entrega precisa de revisão';
   return new EmbedBuilder()
-    .setColor(brandColor())
-    .setTitle(
-      delivered ? 'Kit entregue no Minecraft'
-        : offlinePending ? 'Kit reservado até o jogador entrar'
-          : pending ? 'Kit guardado para retirada'
-            : 'Resultado da entrega'
-    )
+    .setColor(hexToInt(color, 0x596579))
+    .setTitle(title)
     .setDescription(
-      String(result.message || (delivered
-        ? 'O plugin confirmou a entrega do kit.'
-        : pending
-          ? 'O plugin guardou o kit completo como pendente.'
-          : 'O plugin não confirmou a entrega. Confira o resultado e tente novamente quando necessário.')) +
-      (delivered
-        ? '\n\nO kit foi entregue dentro de uma Shulker Box.'
-        : offlinePending
-          ? '\n\nO servidor tentará entregar automaticamente quando o jogador entrar.'
-          : pending
-            ? '\n\nO jogador deve liberar espaço no inventário e usar /dk claim para receber a Shulker Box.'
-            : '')
+      String(result.message || 'O resultado foi registrado. Consulte o histórico da solicitação para os detalhes técnicos.') +
+      (delivered ? '\n\nO servidor confirmou a entrega.'
+        : offlinePending ? '\n\nA entrega será retomada quando o jogador entrar.'
+          : pending ? '\n\nO kit permanece reservado no servidor.'
+            : '\n\nO pedido foi preservado para análise da equipe.')
     )
     .addFields(
       { name: 'Jogador', value: String(result.player || '—'), inline: true },
       { name: 'Kit', value: String(result.kit || '—'), inline: true },
       { name: 'Plataforma', value: result.platform === 'bedrock' ? 'Bedrock' : result.platform === 'java' ? 'Java' : '—', inline: true },
-      { name: 'Status', value: status, inline: true }
+      { name: 'Status interno', value: status, inline: true }
     )
+    .setFooter({ text: 'ASTHEN · Diagnóstico interno' })
     .setTimestamp();
 }
 
-export function makeDeliveryRetryControls(mode = 'same') {
+export function makeDeliveryRetryControls(mode = 'same', ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('delivery:retry:' + mode)
+      .setCustomId('delivery:retry:' + mode + (ticketId ? ':' + ticketId : ''))
       .setLabel(mode === 'new' ? 'Criar nova tentativa' : 'Tentar novamente')
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId('ticket:close')
-      .setLabel('Fechar')
-      .setStyle(ButtonStyle.Secondary)
+      .setStyle(ButtonStyle.Primary)
   );
 }
 
@@ -577,66 +579,66 @@ export function makeDeliveryPlatformControls() {
   );
 }
 
-export function makeOrderControls() {
+export function makePixCopyControls() {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('ticket:close')
-      .setLabel('Fechar ticket')
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('order:approve')
-      .setLabel('Aprovar pagamento')
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId('order:reject')
-      .setLabel('Recusar pedido')
-      .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('pix:copy')
       .setLabel('Ver chave Pix')
-      .setStyle(ButtonStyle.Primary)
+      .setStyle(ButtonStyle.Secondary)
   );
 }
 
-export function makeFreeOrderControls() {
+export function makeOrderControls(ticketId = '') {
+  const suffix = ticketId ? ':' + ticketId : '';
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('ticket:close')
-      .setLabel('Fechar ticket')
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('order:approve')
-      .setLabel('Confirmar pedido gratuito')
+      .setCustomId('order:approve' + suffix)
+      .setLabel('Aprovar pagamento')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
-      .setCustomId('order:reject')
+      .setCustomId('order:reject' + suffix)
       .setLabel('Recusar pedido')
       .setStyle(ButtonStyle.Danger)
   );
 }
-export function makeApprovedOrderControls() {
+
+export function makeFreeOrderControls(ticketId = '') {
+  const suffix = ticketId ? ':' + ticketId : '';
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('order:release-stock')
+      .setCustomId('order:approve' + suffix)
+      .setLabel('Confirmar pedido gratuito')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId('order:reject' + suffix)
+      .setLabel('Recusar pedido')
+      .setStyle(ButtonStyle.Danger)
+  );
+}
+
+export function makeApprovedOrderControls(ticketId = '') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('order:release-stock' + (ticketId ? ':' + ticketId : ''))
       .setLabel('Registrar cancelamento/estorno')
       .setStyle(ButtonStyle.Danger)
   );
 }
 
 /** Staff-only: marks a pending kit as delivered after the team checked it in-game (plugin update was lost). */
-export function makeManualDeliveryControls() {
+export function makeManualDeliveryControls(ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('delivery:confirm-manual')
+      .setCustomId('delivery:confirm-manual' + (ticketId ? ':' + ticketId : ''))
       .setLabel('Confirmar entrega manual')
       .setStyle(ButtonStyle.Success)
   );
 }
 
-export function makeManualDeliveryConfirmRow() {
+export function makeManualDeliveryConfirmRow(ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('delivery:confirm-manual:yes')
+      .setCustomId('delivery:confirm-manual:yes' + (ticketId ? ':' + ticketId : ''))
       .setLabel('Sim, o kit foi recebido no jogo')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
@@ -646,10 +648,10 @@ export function makeManualDeliveryConfirmRow() {
   );
 }
 
-export function makeCloseRow() {
+export function makeCloseRow(ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('ticket:close')
+      .setCustomId('ticket:close' + (ticketId ? ':' + ticketId : ''))
       .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary)
   );
@@ -670,7 +672,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
   const released = decision === 'refunded';
   const alreadyOwned = decision === 'already_owned';
   return new EmbedBuilder()
-    .setColor(brandColor())
+     .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
         : alreadyOwned ? 'Mochila já possuída · compra cancelada'
@@ -696,22 +698,80 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
         inline: false
       }] : [])
     )
+    .setFooter({ text: 'ASTHEN · Registro interno' })
     .setTimestamp();
 }
 
-export function makeBuyerAnnouncement(ticket) {
-  const embed = new EmbedBuilder()
-    .setColor(brandColor())
-    .setTitle('Compra confirmada')
-    .setDescription(
-      '<@' + ticket.userId + '> comprou **' + displayKitName({ displayName: ticket.kitDisplayName, name: ticket.kitName || 'Kit' }) + '**.'
-    )
+export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '') {
+  const palette = state === 'delivered' ? CONFIG.colors.success
+    : state === 'pending' || state === 'pending-delivery' ? CONFIG.colors.pending
+      : state === 'failed' || state === 'cancelled' || state === 'rejected' ? CONFIG.colors.danger
+        : CONFIG.colors.info;
+  const statusLabels = {
+    pending: 'Aguardando análise',
+    approved: 'Pagamento confirmado',
+    processing: 'Entrega em processamento',
+    rejected: 'Pedido recusado',
+    cancelled: 'Pedido cancelado',
+    closed_without_result: 'Encerrado sem decisão',
+    'pending-delivery': 'Entrega pendente',
+    delivered: 'Entrega concluída',
+    failed: 'Precisa de atenção',
+    closed: 'Atendimento encerrado'
+  };
+  return new EmbedBuilder()
+    .setColor(hexToInt(palette, 0x596579))
+    .setTitle('Pedido · ' + displayKitName({ displayName: ticket.kitDisplayName, name: ticket.kitName || 'Kit' }))
+    .setDescription(detail || statusLabels[state] || 'Pedido registrado para acompanhamento da equipe.')
     .addFields(
+      { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
       { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
-      { name: 'Nick', value: String(ticket.minecraftNick || '—'), inline: true },
-      { name: 'Edição', value: 'Bedrock', inline: true }
+      { name: 'Nick Minecraft', value: String(ticket.minecraftNick || '—'), inline: true },
+      { name: 'Pagamento', value: statusLabels[ticket.orderStatus] || String(ticket.orderStatus || 'Pendente'), inline: true },
+      { name: 'Entrega', value: statusLabels[state] || state, inline: true },
+      ...(ticket.couponCode ? [{ name: 'Cupom', value: String(ticket.couponCode), inline: true }] : [])
     )
+    .setFooter({ text: 'ASTHEN · Painel interno' })
     .setTimestamp();
-  return embed;
+}
+
+export function makeOrderStaffControls(ticketId, state = 'pending', freeOfCharge = false, retryMode = 'new', canReleaseStock = false) {
+  if (state === 'pending') {
+    return [freeOfCharge ? makeFreeOrderControls(ticketId) : makeOrderControls(ticketId)];
+  }
+  if (state === 'pending-delivery') {
+    return [makeManualDeliveryControls(ticketId)];
+  }
+  if (state === 'failed') {
+    return [
+      makeDeliveryRetryControls(retryMode, ticketId),
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])
+    ];
+  }
+  if (state === 'approved' || state === 'processing') {
+    return [];
+  }
+  if (state === 'delivered') {
+    return [
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
+      makeCloseRow(ticketId)
+    ];
+  }
+  if (state === 'rejected' || state === 'cancelled' || state === 'closed') {
+    return [makeCloseRow(ticketId)];
+  }
+  return [];
+}
+
+export function makeBuyerAnnouncement(ticket) {
+  return new EmbedBuilder()
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
+    .setTitle('Nova compra no ASTHEN')
+    .setDescription('Kit **' + displayKitName({
+      displayName: ticket.kitDisplayName,
+      name: ticket.kitName || 'Kit'
+    }) + '** adquirido na loja.')
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
+    .setTimestamp();
 }
 

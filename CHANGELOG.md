@@ -1,7 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.18.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.19.
 
 
 # Changelog
+
+## 2.25.19 — 10/12/2026 · Experiência profissional e painéis internos
+
+- Estabelece uma paleta semântica: roxo para identidade, cinza-azulado para informação, verde para conclusão, âmbar para pendências e vermelho para falhas.
+- Separa o cartão de pagamento do painel interno: o comprador vê apenas pagamento, Pix e atualizações; aprovação, recusa, reentrega, cancelamento e fechamento ficam em #logs.
+- Vincula cada ação administrativa ao ID do pedido, permitindo que a equipe opere o painel de #logs sem depender do canal onde o botão foi exibido.
+- Recupera painéis internos de pedidos abertos na inicialização e suspende o pagamento quando não é possível publicar o painel da equipe.
+- Converte respostas de entrega para linguagem clara, preservando status e detalhes técnicos apenas no contexto interno.
+- Reduz anúncios em #compradores ao nome do kit, sem divulgar nick Minecraft, valor ou menção do cliente.
+- Apresenta /minecraft status e /backup em painéis organizados, com indicadores, integridade e diagnóstico separado.
 
 ## 2.25.18 — 10/12/2026 · Gestão simplificada de cupons e checkout
 

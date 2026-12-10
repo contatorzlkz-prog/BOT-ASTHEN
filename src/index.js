@@ -3,10 +3,10 @@ import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, Permissio
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
-import { makeCloseRow, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
+import { handleInteraction, recoverApprovedDeliveries, recoverPendingOrderPanels, refreshOrderStaffPanel } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
@@ -441,13 +441,15 @@ async function retryPendingDeliveryNotification(client, channelId) {
   const channel = await findTicketChannel(client, ticket);
   if (!channel?.send) return;
 
+  const status = String(ticket.deliveryStatus || 'UNKNOWN');
   const result = {
-    status: String(ticket.deliveryStatus || 'UNKNOWN'),
+    status,
     message: String(ticket.deliveryResponse || 'O plugin respondeu à solicitação.'),
     player: ticket.minecraftNick,
     platform: ticket.platform,
     kit: ticket.kitDisplayName || ticket.kitName,
-    pendingReason: ['KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus) && /offline/i.test(String(ticket.deliveryResponse || ''))
+    kitDisplayName: ticket.kitDisplayName,
+    pendingReason: ['KIT_PENDING', 'PENDING'].includes(status) && /offline/i.test(String(ticket.deliveryResponse || ''))
       ? 'offline'
       : 'inventory'
   };
@@ -457,15 +459,25 @@ async function retryPendingDeliveryNotification(client, channelId) {
     'KIT_CORRUPT', 'INVALID_REQUEST', 'BACKPACK_UNAVAILABLE'
   ]);
   const bridgeJob = getBridgeJob(ticket.deliveryRequestId || '');
-  const pluginFinalTimeout = ticket.deliveryStatus === 'TIMEOUT'
+  const pluginFinalTimeout = status === 'TIMEOUT'
     && (ticket.deliveryPluginFinal === true || bridgeJob?.result?.status === 'TIMEOUT');
-  const canRetryWithNewRequest = retryableFinalFailures.has(ticket.deliveryStatus) || pluginFinalTimeout;
-  const canRetryWithSameRequest = ticket.deliveryStatus === 'WAITING'
-    || (ticket.deliveryStatus === 'TIMEOUT' && Boolean(bridgeJob) && !bridgeJob.result);
-  const retryMode = canRetryWithNewRequest ? 'new' : canRetryWithSameRequest ? 'same' : null;
+  const canRetryWithNewRequest = retryableFinalFailures.has(status) || pluginFinalTimeout;
+  const canRetryWithSameRequest = status === 'WAITING'
+    || (status === 'TIMEOUT' && Boolean(bridgeJob) && !bridgeJob.result);
+  const retryMode = canRetryWithNewRequest ? 'new' : 'same';
+  const staffState = ticket.orderStatus === 'cancelled'
+    ? 'cancelled'
+    : ['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)
+      ? 'delivered'
+      : ['KIT_PENDING', 'PENDING'].includes(status)
+        ? 'pending-delivery'
+        : canRetryWithNewRequest || canRetryWithSameRequest
+          ? 'failed'
+          : 'processing';
+
   await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({ ...result, userId: ticket.userId }),
-    components: retryMode ? [makeDeliveryRetryControls(retryMode)] : [makeCloseRow()],
+    components: [],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -473,6 +485,20 @@ async function retryPendingDeliveryNotification(client, channelId) {
     deliveryResultNotificationSent: true,
     deliveryNotificationError: null
   });
+  const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
+  await refreshOrderStaffPanel(channel.guild, current, {
+    state: staffState,
+    retryMode,
+    detail: staffState === 'delivered'
+      ? 'O servidor confirmou a entrega.'
+      : staffState === 'pending-delivery'
+        ? 'O kit permanece reservado no servidor. Acompanhe a atualização antes de encerrar.'
+        : staffState === 'cancelled'
+          ? 'O jogador já possui a Mochila permanente. A compra foi cancelada e o reembolso precisa ser conferido.'
+          : staffState === 'failed'
+            ? 'A entrega precisa de revisão. Consulte o resultado técnico e escolha a próxima ação.'
+            : 'A entrega ainda aguarda reconciliação. O pedido foi preservado.'
+  }).catch(error => console.error('[Asthen Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
 }
 
 async function handleBridgeDeliveryUpdate(client, event) {
@@ -511,10 +537,15 @@ async function handleBridgeDeliveryUpdate(client, event) {
     at: update.updated_at || new Date().toISOString()
   });
 
-  if (alreadySent) return;
   const channel = await findTicketChannel(client, ticket);
   if (!channel?.send) return;
+  const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
+  await refreshOrderStaffPanel(channel.guild, current, {
+    state: 'delivered',
+    detail: 'O Minecraft confirmou a entrega após a retirada da pendência.'
+  }).catch(error => console.error('[Asthen Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
 
+  if (alreadySent) return;
   await replaceOrderTicketMessage(channel, ticket, {
     content: makeDeliveryMessage({
       status: 'KIT_DELIVERED',
@@ -523,7 +554,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
       kitDisplayName: ticket.kitDisplayName,
       kit: ticket.kitName
     }),
-    components: [makeCloseRow()],
+    components: [],
     allowedMentions: { users: [ticket.userId], roles: [] }
   });
   updateTicket(ticket.channelId, {
@@ -714,6 +745,7 @@ async function main() {
     stopMaintenance = startMaintenance(readyClient);
     await measureSlowTask('recuperação de notificações pendentes', () => retryPendingTicketNotifications(readyClient));
     if (bridgeServer) await measureSlowTask('recuperação de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
+    await measureSlowTask('recuperação dos painéis internos de pedidos', () => recoverPendingOrderPanels(readyClient));
   });
 
   client.on(Events.GuildMemberAdd, async member => {

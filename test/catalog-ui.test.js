@@ -195,40 +195,50 @@ test('quantidade ausente é omitida sem mensagem técnica na prévia e no checko
 });
 
 
-test('todos os embeds usam o roxo da identidade visual Asthinho', () => {
-  const expected = 0x753389;
+test('embeds usam cores semânticas sem perder a identidade ASTHEN', () => {
   const kit = {
     id: 'kit-purple', name: 'Kit_Purple', displayName: 'Kit Purple',
     description: 'Descrição', price: 'R$ 10,00', priceCents: 1000,
     enabled: true, pluginEnabled: true, pluginForSale: true, forSale: true,
     weeklyRemaining: 5, weeklyLimit: 10
   };
-  const draft = { kit, minecraftNick: 'Player_MC' };
+  const user = { id: '123456789012345678', username: 'Player' };
   const ticket = {
-    userId: '123456789012345678', kitName: 'Kit Purple',
+    userId: user.id, kitName: 'Kit Purple',
     kitDisplayName: 'Kit Purple', kitPrice: 'R$ 10,00',
     minecraftNick: 'Player_MC', channelId: '234567890123456789'
   };
-  const user = { id: ticket.userId, username: 'Player' };
-  const embeds = [
-    makeRegistrationPanel().embeds[0], makeSupportPanel().embeds[0],
-    makeShopPanel().embeds[0], makeKitPreviewEmbed(kit),
-    makeSupportTicketEmbed('outros', user), makePurchaseReviewEmbed(draft),
-    makeOrderEmbed({ userId: user.id, kit, minecraftNick: draft.minecraftNick, platform: 'bedrock' }),
-    makeBuyerAnnouncement(ticket),
-    makeDeliveryEmbed({ status: 'KIT_DELIVERED', message: 'Entregue', player: 'Player_MC', kit: 'Kit Purple' }),
-    makeDeliveryEmbed({ status: 'KIT_PENDING', message: 'Pendente', player: 'Player_MC', kit: 'Kit Purple' }),
-    makeDeliveryEmbed({ status: 'FAILED', message: 'Falhou', player: 'Player_MC', kit: 'Kit Purple' }),
-    makeOrderLogEmbed({ ticket, decision: 'approved', staffUser: 'Administrador' }),
-    makeOrderLogEmbed({ ticket, decision: 'refunded', staffUser: 'Administrador' }),
-    makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: 'Administrador' }),
-    makeOrderLogEmbed({ ticket, decision: 'rejected', staffUser: 'Administrador' })
-  ];
-  for (const embed of embeds) assert.equal(embed.toJSON().color, expected);
-  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#753389');
+  const colors = {
+    brand: 0x753389,
+    neutral: Number.parseInt(CONFIG.colors.neutral.slice(1), 16),
+    info: Number.parseInt(CONFIG.colors.info.slice(1), 16),
+    success: Number.parseInt(CONFIG.colors.success.slice(1), 16),
+    pending: Number.parseInt(CONFIG.colors.pending.slice(1), 16),
+    danger: Number.parseInt(CONFIG.colors.danger.slice(1), 16)
+  };
+  const registration = makeRegistrationPanel().embeds[0].toJSON();
+  const shop = makeShopPanel().embeds[0].toJSON();
+  const support = makeSupportTicketEmbed('outros', user).toJSON();
+  const checkout = makePurchaseReviewEmbed({ kit, minecraftNick: 'Player_MC' }).toJSON();
+  const payment = makeOrderEmbed({ userId: user.id, kit, minecraftNick: 'Player_MC', platform: 'bedrock' }).toJSON();
+  const announcement = makeBuyerAnnouncement(ticket).toJSON();
+  const delivered = makeDeliveryEmbed({ status: 'KIT_DELIVERED', message: 'Entregue', player: 'Player_MC', kit: 'Kit Purple' }).toJSON();
+  const pending = makeDeliveryEmbed({ status: 'KIT_PENDING', message: 'Pendente', player: 'Player_MC', kit: 'Kit Purple' }).toJSON();
+  const failed = makeDeliveryEmbed({ status: 'FAILED', message: 'Falhou', player: 'Player_MC', kit: 'Kit Purple' }).toJSON();
+
+  assert.equal(registration.color, colors.brand);
+  assert.equal(shop.color, colors.brand);
+  assert.equal(support.color, colors.neutral);
+  assert.equal(checkout.color, colors.info);
+  assert.equal(payment.color, colors.pending);
+  assert.equal(announcement.color, colors.neutral);
+  assert.equal(delivered.color, colors.success);
+  assert.equal(pending.color, colors.pending);
+  assert.equal(failed.color, colors.danger);
+  assert.ok(new Set([registration.color, support.color, checkout.color, payment.color, delivered.color, failed.color]).size >= 5);
+  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), CONFIG.colors.neutral);
   assert.equal(CONFIG.brand.color, '#753389');
 });
-
 
 test('prévia da loja não exibe a descrição comercial e mantém foto e quantidade de itens', () => {
   const kit = {

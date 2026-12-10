@@ -9,6 +9,10 @@ const ADMIN_BUTTON_IDS = new Set([
   'delivery:confirm-manual'
 ]);
 const ADMIN_BUTTON_PREFIXES = [
+  'ticket:close:',
+  'order:approve:',
+  'order:reject:',
+  'order:release-stock:',
   'kit:admin-page:edit:',
   'kit:store-delete:confirm:',
   'kit:store-delete:cancel:',
@@ -41,6 +45,7 @@ export function requiresAdministrator(interaction) {
   if (interaction?.isModalSubmit?.()) {
     const id = String(interaction.customId || '');
     return id === 'order:release-stock:submit'
+      || id.startsWith('order:release-stock:submit:')
       || id.startsWith('kit:edit-modal:')
       || id === 'coupon-admin:create-submit';
   }

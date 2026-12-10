@@ -2,17 +2,24 @@ export const CONFIG = {
   brand: {
     color: '#753389'
   },
+  colors: {
+    neutral: '#596579',
+    info: '#536F8C',
+    success: '#2F8062',
+    pending: '#B88632',
+    danger: '#A94B4B'
+  },
   support: {
     colors: {
-      compras: '#753389',
-      servidor: '#753389',
-      bugs: '#753389',
-      denuncias: '#753389',
-      outros: '#753389',
-      bug: '#753389',
-      hack: '#753389',
-      duvida: '#753389',
-      geral: '#753389'
+      compras: '#596579',
+      servidor: '#596579',
+      bugs: '#596579',
+      denuncias: '#596579',
+      outros: '#596579',
+      bug: '#596579',
+      hack: '#596579',
+      duvida: '#596579',
+      geral: '#596579'
     },
     descriptions: {
       compras: 'Dúvida sobre um kit ou pagamento? Informe o nome do produto ou o número do pedido. Envie comprovantes somente neste canal privado.',

@@ -6,6 +6,7 @@ import {
   makeShopPanel,
   makeOrderControls,
   makeFreeOrderControls,
+  makePixCopyControls,
   makeOrderEmbed,
   makeCloseRow
 } from '../src/ui.js';
@@ -54,9 +55,9 @@ test('painel da loja e botões do ticket usam ações claras', () => {
   assert.equal(shopButton.label, 'Abrir catálogo');
 
   const orderButtons = makeOrderControls().toJSON().components;
-  assert.deepEqual(orderButtons.map(button => button.label), [
-    'Fechar ticket', 'Aprovar pagamento', 'Recusar pedido', 'Ver chave Pix'
-  ]);
+  assert.deepEqual(orderButtons.map(button => button.label), ['Aprovar pagamento', 'Recusar pedido']);
+  assert.equal(makePixCopyControls().toJSON().components[0].label, 'Ver chave Pix');
+  assert.equal(makeOrderControls('234567890123456789').toJSON().components[0].custom_id, 'order:approve:234567890123456789');
   assert.equal(makeCloseRow().toJSON().components[0].label, 'Fechar ticket');
 });
 
