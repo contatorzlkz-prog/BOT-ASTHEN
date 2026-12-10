@@ -5,7 +5,7 @@
   "identifier": "br.com.asthen.central",
   "build": {
     "frontendDist": "../ui",
-    "beforeBuildCommand": "node desktop/src-tauri/scripts/prepare.mjs"
+    "beforeBuildCommand": "node src-tauri/scripts/prepare.mjs"
   },
   "app": {
     "withGlobalTauri": true,
