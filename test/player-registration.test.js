@@ -90,10 +90,26 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
   const members = new Map();
   const role = { id: DEFAULT_MEMBER_ROLE_ID, name: 'Membro', managed: false };
   updateGuildConfig(guildId, { memberRoleId: DEFAULT_MEMBER_ROLE_ID });
+  const registrationOverwriteCache = new Map([[role.id, {
+    deny: { has: () => true }
+  }]]);
+  const registrationChannel = {
+    id: REGISTRATION_CHANNEL_ID,
+    guildId,
+    isTextBased: () => true,
+    permissionOverwrites: {
+      cache: registrationOverwriteCache,
+      edit: async (roleId, permissions) => {
+        registrationOverwriteCache.set(String(roleId), {
+          deny: { has: () => permissions.ViewChannel === false }
+        });
+      }
+    }
+  };
   const guild = {
     id: guildId,
     roles: { cache: new Map([[role.id, role]]) },
-    channels: { cache: new Map() },
+    channels: { cache: new Map([[REGISTRATION_CHANNEL_ID, registrationChannel]]) },
     members: { fetch: async () => members }
   };
   const makeMember = id => ({
