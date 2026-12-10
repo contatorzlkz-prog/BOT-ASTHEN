@@ -479,7 +479,7 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn create_tray(app: &tauri::App) -> tauri::Result<()> {
+fn create_tray<R: tauri::Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Abrir ASTHEN Central", true, None::<&str>)?;
     let start = MenuItem::with_id(app, "start", "Iniciar bot", true, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", "Parar bot", true, None::<&str>)?;
