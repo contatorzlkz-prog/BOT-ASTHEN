@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
@@ -9,16 +9,103 @@ import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, recoverApprovedDeliveries } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
-import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate } from './registration.js';
+import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions } from './tickets.js';
 
 let releaseRuntimeLock = null;
+const unregisteredSweepConfirmations = new Map();
+const unregisteredSweepsInProgress = new Set();
+const UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS = 2 * 60 * 1000;
 
 function assertRuntime() {
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 22) {
     throw new Error(`Node.js ${process.versions.node} não é compatível. Instale Node.js 22 ou mais recente (recomendado: 26 LTS).`);
+  }
+}
+
+
+function isGuildAdministrator(message) {
+  return message.author?.id === message.guild?.ownerId
+    || message.member?.permissions?.has?.(PermissionFlagsBits.Administrator) === true;
+}
+
+async function sendUnregisteredSweepMessage(message, content) {
+  try {
+    await message.reply({
+      content,
+      allowedMentions: { repliedUser: false, parse: [] }
+    });
+  } catch (error) {
+    console.warn('[Asthen Registro] Não foi possível responder ao comando +desregistrados:', error.message);
+  }
+}
+
+async function handleUnregisteredSweepMessage(message) {
+  if (!message.guild || message.author?.bot) return;
+  const command = String(message.content || '').trim().toLocaleLowerCase('pt-BR');
+  if (command !== '+desregistrados' && command !== '+desregistrados confirmar') return;
+
+  if (!isGuildAdministrator(message)) {
+    await sendUnregisteredSweepMessage(message, 'Este comando exige a permissão **Administrator** do Discord.');
+    return;
+  }
+
+  const guildId = message.guild.id;
+  const key = guildId + ':' + message.author.id;
+
+  if (unregisteredSweepsInProgress.has(guildId)) {
+    await sendUnregisteredSweepMessage(message, 'Já existe uma verificação em andamento neste servidor. Aguarde ela terminar.');
+    return;
+  }
+
+  if (command === '+desregistrados') {
+    try {
+      const stats = await sweepUnregisteredMembers(message.guild);
+      unregisteredSweepConfirmations.set(key, { createdAt: Date.now() });
+      await sendUnregisteredSweepMessage(message,
+        '**Prévia da verificação de registro**\n' +
+        '• Membros não registrados: **' + stats.unregistered + '**\n' +
+        '• Com cargo Membro que seria removido: **' + stats.roleCandidates + '**\n' +
+        '• Registros confirmados preservados: **' + stats.registered + '**\n' +
+        '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n' +
+        '• Contas de bot ignoradas: **' + stats.botsSkipped + '**\n\n' +
+        'A verificação inclui também administradores e o proprietário do servidor quando não possuem registro confirmado.\n' +
+        '**Nenhuma DM foi enviada e nenhum cargo foi alterado nesta prévia.**\n\n' +
+        'Para executar, envie +desregistrados confirmar em até 2 minutos. A ação apenas remove o cargo Membro; ninguém será expulso ou banido.'
+      );
+    } catch (error) {
+      await sendUnregisteredSweepMessage(message, 'Não foi possível preparar a prévia: ' + String(error.message || 'erro desconhecido'));
+    }
+    return;
+  }
+
+  const pending = unregisteredSweepConfirmations.get(key);
+  if (!pending || Date.now() - pending.createdAt > UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS) {
+    unregisteredSweepConfirmations.delete(key);
+    await sendUnregisteredSweepMessage(message, 'A prévia não existe ou expirou. Execute +desregistrados primeiro.');
+    return;
+  }
+
+  unregisteredSweepConfirmations.delete(key);
+  unregisteredSweepsInProgress.add(guildId);
+  try {
+    const stats = await sweepUnregisteredMembers(message.guild, { execute: true });
+    await sendUnregisteredSweepMessage(message,
+      '**Verificação concluída**\n' +
+      '• Membros não registrados identificados: **' + stats.unregistered + '**\n' +
+      '• DMs enviadas: **' + stats.dmsSent + '**\n' +
+      '• DMs não entregues: **' + stats.dmFailures + '**\n' +
+      '• Cargos Membro removidos: **' + stats.rolesRemoved + '**\n' +
+      '• Falhas ao remover cargo: **' + stats.roleRemovalFailures + '**\n' +
+      '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n\n' +
+      'A ação não expulsa nem bane ninguém. Quem estiver sem registro pode se cadastrar em #registro.'
+    );
+  } catch (error) {
+    await sendUnregisteredSweepMessage(message, 'A execução foi interrompida: ' + String(error.message || 'erro desconhecido'));
+  } finally {
+    unregisteredSweepsInProgress.delete(guildId);
   }
 }
 
@@ -583,7 +670,12 @@ async function main() {
     await rest.put(Routes.applicationCommands(clientId), { body });
   }
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+  const client = new Client({ intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ] });
   let bridgeServer = null;
   let shutdownPromise = null;
   let stopWeeklyShopRefresh = null;
@@ -629,6 +721,14 @@ async function main() {
       await handleRegisteredNicknameUpdate(oldMember, newMember);
     } catch (error) {
       console.error('[Asthen Registro] Falha ao validar apelido atualizado de ' + newMember.id + ':', error.message);
+    }
+  });
+
+  client.on(Events.MessageCreate, async message => {
+    try {
+      await handleUnregisteredSweepMessage(message);
+    } catch (error) {
+      console.error('[Asthen Registro] Falha no comando +desregistrados:', error);
     }
   });
 
