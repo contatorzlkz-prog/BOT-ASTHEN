@@ -486,9 +486,8 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
       { name: 'Total', value: moneyFromCents(coupon.finalPriceCents), inline: true }
     );
   }
-  return embed
-    .setImage('attachment://pix-keybytes.png')
-    .setTimestamp();
+  if (totalCents !== 0) embed.setImage('attachment://pix-keybytes.png');
+  return embed.setTimestamp();
 }
 export function makeDeliveryMessage(result) {
   const status = String(result.status || 'UNKNOWN');
@@ -578,27 +577,31 @@ export function makeDeliveryPlatformControls() {
   );
 }
 
-export function makeOrderControls() {
-  return new ActionRowBuilder().addComponents(
+export function makeOrderControls({ freeOfCharge = false } = {}) {
+  const buttons = [
     new ButtonBuilder()
       .setCustomId('ticket:close')
       .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('order:approve')
-      .setLabel('Aprovar pagamento')
+      .setLabel(freeOfCharge ? 'Confirmar pedido gratuito' : 'Aprovar pagamento')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('order:reject')
       .setLabel('Recusar pedido')
-      .setStyle(ButtonStyle.Danger),
-    new ButtonBuilder()
-      .setCustomId('pix:copy')
-      .setLabel('Ver chave Pix')
-      .setStyle(ButtonStyle.Primary)
-  );
+      .setStyle(ButtonStyle.Danger)
+  ];
+  if (!freeOfCharge) {
+    buttons.push(
+      new ButtonBuilder()
+        .setCustomId('pix:copy')
+        .setLabel('Ver chave Pix')
+        .setStyle(ButtonStyle.Primary)
+    );
+  }
+  return new ActionRowBuilder().addComponents(buttons);
 }
-
 export function makeApprovedOrderControls() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
