@@ -15,6 +15,9 @@ const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
 const FLAGS = PermissionsBitField.Flags;
 
+// Canal #registro que deve ficar oculto para quem recebe o cargo Membro.
+export const REGISTRATION_CHANNEL_ID = '1575653966853972029';
+
 // ID confirmado do cargo Membro do servidor ASTHEN.
 export const DEFAULT_MEMBER_ROLE_ID = '1548836149672288260';
 
@@ -132,14 +135,59 @@ async function updateMemberTicketVisibility(member, registered, config = getGuil
   return { updated, failed };
 }
 
+export async function ensureRegistrationChannelHiddenForMemberRole(guild, role) {
+  if (!guild?.id || !role?.id) {
+    throw new Error('Servidor e cargo Membro são obrigatórios para ocultar o canal de registro.');
+  }
+
+  let channel = guild.channels?.cache?.get?.(REGISTRATION_CHANNEL_ID) || null;
+  if (!channel && typeof guild.channels?.fetch === 'function') {
+    channel = await guild.channels.fetch(REGISTRATION_CHANNEL_ID).catch(() => null);
+  }
+  if (!channel) {
+    throw new Error('Não encontrei o canal #registro com ID ' + REGISTRATION_CHANNEL_ID + '.');
+  }
+  if (String(channel.guildId || channel.guild?.id || guild.id) !== String(guild.id)) {
+    throw new Error('O canal configurado para registro não pertence a este servidor.');
+  }
+  if (typeof channel.isTextBased === 'function' && !channel.isTextBased()) {
+    throw new Error('O canal configurado para registro não é um canal de texto.');
+  }
+  if (typeof channel.permissionOverwrites?.edit !== 'function') {
+    throw new Error('Não foi possível editar as permissões do canal #registro.');
+  }
+
+  const existing = channel.permissionOverwrites.cache?.get?.(String(role.id));
+  if (existing?.deny?.has?.(FLAGS.ViewChannel)) return false;
+
+  await channel.permissionOverwrites.edit(
+    role.id,
+    { ViewChannel: false },
+    'ASTHEN: ocultar #registro para jogadores com o cargo Membro'
+  );
+  return true;
+}
+
 async function updateMemberRole(member, shouldHaveRole, config) {
   const role = await resolveMemberRole(member.guild, config);
   if (!role) {
     throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
       ' ou mantenha um cargo chamado Membro no servidor.');
   }
+
+  // Prepara a negação de visualização antes de conceder o cargo, evitando
+  // que o jogador receba Membro e continue vendo #registro.
+  let visibilityError = null;
+  if (shouldHaveRole) {
+    try {
+      await ensureRegistrationChannelHiddenForMemberRole(member.guild, role);
+    } catch (error) {
+      visibilityError = error;
+    }
+  }
+
   const hasRole = member.roles.cache.has(role.id);
-  if (hasRole === shouldHaveRole) return null;
+  if (hasRole === shouldHaveRole) return { role, visibilityError };
 
   const botMember = member.guild.members.me;
   if (!botMember?.permissions?.has?.(FLAGS.ManageRoles)) {
@@ -150,9 +198,8 @@ async function updateMemberRole(member, shouldHaveRole, config) {
   }
   if (shouldHaveRole) await member.roles.add(role, 'ASTHEN: jogador Minecraft registrado');
   else await member.roles.remove(role, 'ASTHEN: jogador ainda não registrado');
-  return role;
+  return { role, visibilityError };
 }
-
 export async function syncMinecraftNickname(member, minecraftNick) {
   const nick = String(minecraftNick ?? '');
   if (!validateMinecraftNick(nick)) {
@@ -240,8 +287,11 @@ export async function applyRegisteredIdentity(member, record = getPlayerRegistra
   let memberRoleReady = memberCanBypassRegistration(member, config);
   if (!memberRoleReady) {
     try {
-      await updateMemberRole(member, true, config);
+      const roleSync = await updateMemberRole(member, true, config);
       memberRoleReady = true;
+      if (roleSync?.visibilityError) {
+        errors.push('canal #registro: ' + roleSync.visibilityError.message);
+      }
     } catch (error) {
       errors.push('cargo Membro: ' + error.message);
     }
