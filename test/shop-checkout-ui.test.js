@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  makePurchaseReviewControls,
+  makePurchaseReviewEmbed,
+  makeShopPanel,
+  makeOrderControls,
+  makeCloseRow
+} from '../src/ui.js';
+
+test('checkout da loja tem uma única ação de confirmação', () => {
+  const row = makePurchaseReviewControls({ revision: 'rev12345' });
+  const buttons = row.toJSON().components;
+
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons.filter(button => button.custom_id.startsWith('shop:confirm:')).length, 1);
+  assert.equal(buttons[0].label, 'Abrir ticket de pagamento');
+  assert.equal(buttons[1].label, 'Escolher outro kit');
+  assert.equal(buttons[2].label, 'Cancelar compra');
+});
+
+test('resumo da compra mostra descrição, preço, nick e quantidade de itens', () => {
+  const embed = makePurchaseReviewEmbed({
+    minecraftNick: 'JogadorBedrock',
+    kit: {
+      id: 'kit-ferro',
+      name: 'Kit_Ferro',
+      displayName: 'Kit Ferro',
+      price: 'R$ 12,90',
+      description: 'Equipamento inicial para começar no servidor.',
+      itemCount: 14,
+      weeklyRemaining: 7,
+      weeklyLimit: 10
+    }
+  }).toJSON();
+
+  assert.equal(embed.title, 'Resumo do pedido');
+  assert.match(embed.description, /Equipamento inicial/);
+  assert.match(embed.description, /ticket privado/);
+  const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
+  assert.equal(fields.Kit, 'Kit Ferro');
+  assert.equal(fields.Valor, 'R$ 12,90');
+  assert.equal(fields['Nick Minecraft'], 'JogadorBedrock');
+  assert.equal(fields.Itens, '14 itens');
+  assert.match(fields['Estoque semanal'], /7\/10 disponíveis/);
+});
+
+test('painel da loja e botões do ticket usam ações claras', () => {
+  const shopPanel = makeShopPanel();
+  const shopButton = shopPanel.components[0].components[0].toJSON();
+  assert.equal(shopButton.label, 'Abrir catálogo');
+
+  const orderButtons = makeOrderControls().toJSON().components;
+  assert.deepEqual(orderButtons.map(button => button.label), [
+    'Fechar ticket', 'Aprovar pagamento', 'Recusar pedido', 'Ver chave Pix'
+  ]);
+  assert.equal(makeCloseRow().toJSON().components[0].label, 'Fechar ticket');
+});
