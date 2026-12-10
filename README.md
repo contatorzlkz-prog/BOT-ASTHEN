@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.17/ASTHEN-BOT-v2.25.17.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.17">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.18/ASTHEN-BOT-v2.25.18.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.18">
   </a>
 </p>
 
@@ -100,4 +100,4 @@ Guias mantidos neste repositório: [operação e restauração](docs/GUIA.md), [
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.17</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.18</sub></p>
