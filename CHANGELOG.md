@@ -1,7 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.19.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.20.
 
 
 # Changelog
+
+## 2.25.20 — 10/12/2026 · Identificação de painéis e acabamento de mensagens
+
+- A inicialização agora identifica e atualiza painéis de pedidos existentes pelo ID salvo, marcador do pedido ou link do ticket; não publica substitutos automaticamente.
+- A criação de painel novo acontece somente ao abrir um pedido novo e procura antes por uma mensagem já criada para evitar duplicação.
+- A recuperação do cartão Pix edita apenas a mensagem original encontrada; não cria outro cartão se o original estiver ausente.
+- O cartão Pix só é reativado quando havia sido suspenso e o painel interno volta a ser identificado; inicializações normais não reeditam nem reanexam o QR.
+- O painel interno recebe um identificador de pedido no rodapé, facilitando sua identificação e auditoria.
+- Melhora a paleta dos logs de pedido, a chamada da DM de registro e a clareza dos textos de catálogo/estoque para jogadores.
+- Erros de consulta de estoque continuam no console, mas o comprador recebe uma orientação simples sem caminhos internos do Supabase.
 
 ## 2.25.19 — 10/12/2026 · Experiência profissional e painéis internos
 

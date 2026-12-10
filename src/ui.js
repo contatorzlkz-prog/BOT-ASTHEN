@@ -99,7 +99,6 @@ export function makeRegistrationPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Registro Minecraft')
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
     .setDescription(
       'Vincule seu Discord ao nick Minecraft para liberar o acesso ao servidor.\n\n' +
       'Informe seu nick, confira os dados e confirme. Após a validação, o cargo Membro será liberado e este canal ficará oculto para você.'
@@ -169,7 +168,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
   if (!listed.length) {
     menu.setDisabled(true).addOptions({
       label: 'Nenhum kit disponível',
-      description: 'Aguardando sincronização do DiscordKitBridge.',
+      description: 'A loja está sendo atualizada. Tente novamente em instantes.',
       value: 'catalog-empty'
     });
     return new ActionRowBuilder().addComponents(menu);
@@ -195,9 +194,9 @@ export function makeCatalogMenu(kits = [], page = 0) {
           : kit.manuallyUnavailable
             ? 'Indisponível pela equipe'
             : kit.pluginEnabled === false || kit.enabled === false
-              ? 'Desativado no servidor'
+              ? 'Indisponível no servidor'
               : kit.pluginForSale !== true
-                ? (kit.priceCents ? 'Venda desativada no plugin' : 'Preço ainda não definido no Minecraft')
+                ? (kit.priceCents ? 'Venda pausada' : 'Preço indisponível')
                 : priceDescription + (stockDescription ? ' · ' + stockDescription : '');
       return {
         label: (soldOut ? 'Esgotado · ' : available ? '' : 'Indisponível · ')
@@ -324,7 +323,7 @@ export function makeKitPreviewEmbed(kit) {
     .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
     .setTitle(displayKitName(kit))
     .addFields(
-      { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
+      { name: 'Preço', value: String(kit.price || 'Preço indisponível no momento'), inline: true },
       { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
     );
 
@@ -334,8 +333,8 @@ export function makeKitPreviewEmbed(kit) {
     embed.addFields({
       name: 'Itens no kit',
       value: String(kit.itemCount) + (kit.itemCount === 1
-        ? ' item cadastrado no Minecraft.'
-        : ' itens cadastrados no Minecraft.'),
+        ? ' item incluído no kit.'
+        : ' itens incluídos no kit.'),
       inline: false
     });
   }
@@ -414,7 +413,9 @@ export function makePurchaseReviewEmbed(draft) {
       (kitDescription ? kitDescription.slice(0, 850) + '\n\n' : '') +
       CONFIG.shop.reviewDescription
     )
-    .addFields(fields);
+    .addFields(fields)
+    .setFooter({ text: 'ASTHEN · Loja' })
+    .setTimestamp();
 
   if (!permanentBackpack && hasItemCount) {
     embed.addFields({
@@ -671,8 +672,11 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
   const approved = decision === 'approved';
   const released = decision === 'refunded';
   const alreadyOwned = decision === 'already_owned';
+  const color = approved ? CONFIG.colors.success
+    : closed ? CONFIG.colors.neutral
+      : CONFIG.colors.danger;
   return new EmbedBuilder()
-     .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
+    .setColor(hexToInt(color, 0x536F8C))
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
         : alreadyOwned ? 'Mochila já possuída · compra cancelada'
@@ -680,7 +684,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
             : 'Pedido recusado')
     .addFields(
       { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
-      { name: 'Kit', value: String(ticket.kitName || '—'), inline: true },
+      { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
       { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
       { name: 'Nick Minecraft', value: String(ticket.minecraftNick || '—'), inline: true },
       { name: 'Edição', value: 'Bedrock', inline: true },
@@ -731,7 +735,7 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
       { name: 'Entrega', value: statusLabels[state] || state, inline: true },
       ...(ticket.couponCode ? [{ name: 'Cupom', value: String(ticket.couponCode), inline: true }] : [])
     )
-    .setFooter({ text: 'ASTHEN · Painel interno' })
+    .setFooter({ text: 'ASTHEN · Painel interno · Pedido ' + String(ticket.channelId || 'sem ID') })
     .setTimestamp();
 }
 

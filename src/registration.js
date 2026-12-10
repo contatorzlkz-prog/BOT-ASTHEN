@@ -475,10 +475,9 @@ export async function sweepUnregisteredMembers(guild, { execute = false } = {}) 
     .setColor(0x753389)
     .setTitle('Registro Minecraft pendente')
     .setDescription(
-      'Você ainda não tem um nick Minecraft vinculado à sua conta neste servidor. ' +
-      'Conclua seu registro no canal #registro para liberar o acesso de Membro. ' +
-      'Depois de confirmar o nick, o ASTHEN sincroniza seu cadastro.'
+      'Falta vincular seu nick Minecraft. Abra #registro, confirme seu nick e conclua o cadastro para liberar o acesso de Membro.'
     )
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
     .setTimestamp();
 
   const reminderPayload = {

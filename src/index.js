@@ -6,7 +6,7 @@ import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } fro
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { handleInteraction, recoverApprovedDeliveries, recoverPendingOrderPanels, refreshOrderStaffPanel } from './interactions.js';
+import { handleInteraction, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, startBridge } from './bridge.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
@@ -744,8 +744,8 @@ async function main() {
     stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
     stopMaintenance = startMaintenance(readyClient);
     await measureSlowTask('recuperação de notificações pendentes', () => retryPendingTicketNotifications(readyClient));
-    if (bridgeServer) await measureSlowTask('recuperação de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
-    await measureSlowTask('recuperação dos painéis internos de pedidos', () => recoverPendingOrderPanels(readyClient));
+    await measureSlowTask('identificação dos painéis internos de pedidos', () => synchronizeOpenOrderStaffPanels(readyClient));
+    if (bridgeServer) await measureSlowTask('retomada de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
   });
 
   client.on(Events.GuildMemberAdd, async member => {

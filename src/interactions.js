@@ -77,7 +77,8 @@ import { registerPlayerForMember, validateMinecraftNick, validateRegistrationFor
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
-import { replaceOrderTicketMessage } from './order-messages.js';
+import { findOrderTicketMessage, replaceOrderTicketMessage } from './order-messages.js';
+import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from './order-staff-panels.js';
 import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
 import { RegistrationConfirmationRegistry } from './registration-pending.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
@@ -163,7 +164,7 @@ async function withCurrentStock(guildId, kits) {
 
 function catalogPromptText(kits) {
   if (!kits.length) {
-    return 'Nenhum kit está disponível no momento. A loja será atualizada quando o DiscordKitBridge sincronizar produtos.';
+    return 'Nenhum kit está disponível no momento. A loja está sendo atualizada; tente novamente em instantes.';
   }
   const hasWeeklyKits = kits.some(kit =>
     !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
@@ -178,8 +179,8 @@ function catalogPromptText(kits) {
 }
 
 function weeklyStockErrorMessage(error) {
-  return 'A loja não conseguiu consultar o estoque semanal no Supabase. Verifique a configuração do banco e execute supabase/SETUP.sql. ' +
-    (error?.message ? 'Detalhe: ' + String(error.message).slice(0, 220) : '');
+  console.error('[Asthen Stock] Não foi possível consultar o estoque semanal:', error);
+  return 'Não consegui confirmar o estoque deste kit agora. Tente novamente em instantes; seu pedido não foi concluído.';
 }
 
 function replyPrivate(interaction, content, components = [], embeds = []) {
@@ -214,17 +215,35 @@ function getActionTicketChannelId(interaction) {
   return /^\d{17,20}$/.test(candidate) ? candidate : interaction?.channelId;
 }
 
-export async function refreshOrderStaffPanel(guild, ticket, {
+async function findExistingOrderStaffPanel(logsChannel, ticket) {
+  if (ticket.staffPanelMessageId && logsChannel.messages?.fetch) {
+    try {
+      const saved = await logsChannel.messages.fetch(ticket.staffPanelMessageId);
+      if (isStoredOrderStaffPanelMessage(saved, ticket)) {
+        return { message: saved, duplicateCount: 1 };
+      }
+    } catch (error) {
+      const code = Number(error?.code ?? error?.rawError?.code);
+      if (code !== 10008 && code !== 10003 && error?.status !== 404) throw error;
+    }
+  }
+
+  if (!logsChannel.messages?.fetch) return { message: null, duplicateCount: 0 };
+  const recent = await logsChannel.messages.fetch({ limit: 100 });
+  const matches = Array.from(recent.values()).filter(message => isOrderStaffPanelMessage(message, ticket));
+  if (matches.length > 1) {
+    console.warn('[Asthen Orders] Foram encontrados ' + matches.length +
+      ' painéis do mesmo pedido em #logs; somente o painel identificado será atualizado (' +
+      ticket.channelId + ').');
+  }
+  return { message: matches[0] || null, duplicateCount: matches.length };
+}
+
+async function makeOrderStaffPanelPayload(guild, ticket, {
   state = 'pending',
   detail = '',
   retryMode = 'new'
 } = {}) {
-  const config = getGuildConfig(ticket.guildId || guild.id);
-  const logsChannel = await fetchTextChannel(guild, config.logsChannelId);
-  if (!logsChannel) {
-    console.error('[Asthen Orders] #logs não está disponível para atualizar o painel do pedido ' + ticket.channelId + '.');
-    return false;
-  }
   const ticketChannel = await fetchTextChannel(guild, ticket.channelId);
   const freeOfCharge = Number(ticket.kitPriceCents) === 0;
   const deliveryStatus = String(ticket.deliveryStatus || '');
@@ -241,32 +260,61 @@ export async function refreshOrderStaffPanel(guild, ticket, {
     || finalDeliveryFailures.has(deliveryStatus)
     || pluginFinalTimeout
   );
-  const components = [
-    ...makeOrderStaffControls(ticket.channelId, state, freeOfCharge, retryMode, canReleaseStock),
-    ...(ticketChannel ? [makeChannelLinkRow(ticketChannel)] : [])
-  ];
-  const payload = {
+  return {
     embeds: [makeOrderStaffPanelEmbed(ticket, state, detail)],
-    components,
+    components: [
+      ...makeOrderStaffControls(ticket.channelId, state, freeOfCharge, retryMode, canReleaseStock),
+      ...(ticketChannel ? [makeChannelLinkRow(ticketChannel)] : [])
+    ],
     allowedMentions: { users: [], roles: [] }
   };
-  let message = null;
-  if (ticket.staffPanelMessageId && logsChannel.messages?.fetch) {
-    try {
-      message = await logsChannel.messages.fetch(ticket.staffPanelMessageId);
-    } catch (error) {
-      const code = Number(error?.code ?? error?.rawError?.code);
-      if (code !== 10008 && code !== 10003 && error?.status !== 404) throw error;
-    }
+}
+
+async function findOrderStaffPanelContext(guild, ticket) {
+  const config = getGuildConfig(ticket.guildId || guild.id);
+  const logsChannel = await fetchTextChannel(guild, config.logsChannelId);
+  if (!logsChannel) {
+    console.error('[Asthen Orders] #logs não está disponível para identificar o painel do pedido ' + ticket.channelId + '.');
+    return null;
   }
-  if (message) await message.edit(payload);
-  else message = await logsChannel.send(payload);
-  if (message?.id && message.id !== ticket.staffPanelMessageId) {
-    updateTicket(ticket.channelId, { staffPanelMessageId: message.id });
+  return { logsChannel, ...(await findExistingOrderStaffPanel(logsChannel, ticket)) };
+}
+
+export async function refreshOrderStaffPanel(guild, ticket, options = {}) {
+  const context = await findOrderStaffPanelContext(guild, ticket);
+  if (!context) {
+    updateTicket(ticket.channelId, { staffPanelMissing: true });
+    return false;
   }
+  if (!context.message) {
+    updateTicket(ticket.channelId, { staffPanelMissing: true });
+    console.warn('[Asthen Orders] O painel existente do pedido ' + ticket.channelId +
+      ' não foi encontrado. Nenhuma cópia será criada durante a atualização.');
+    return false;
+  }
+  await context.message.edit(await makeOrderStaffPanelPayload(guild, ticket, options));
+  updateTicket(ticket.channelId, {
+    staffPanelMessageId: context.message.id,
+    staffPanelMissing: false
+  });
   return true;
 }
 
+async function ensureOrderStaffPanel(guild, ticket, options = {}) {
+  const context = await findOrderStaffPanelContext(guild, ticket);
+  if (!context) return false;
+  const payload = await makeOrderStaffPanelPayload(guild, ticket, options);
+  // Usado somente na abertura de um pedido novo. A busca anterior torna a
+  // criação idempotente caso o processo repita a mesma operação.
+  const message = context.message || await context.logsChannel.send(payload);
+  if (context.message) await message.edit(payload);
+  updateTicket(ticket.channelId, {
+    staffPanelMessageId: message.id,
+    staffPanelMissing: false,
+    staffPanelPending: false
+  });
+  return true;
+}
 
 async function refreshPublishedShopPanel(guild, guildId) {
   const config = getGuildConfig(guildId);
@@ -1128,7 +1176,7 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
   const ticket = getTicket(channel.id);
   let panelCreated = false;
   try {
-    panelCreated = await refreshOrderStaffPanel(guild, ticket, {
+    panelCreated = await ensureOrderStaffPanel(guild, ticket, {
       state: 'pending',
       detail: 'Novo pedido recebido. Confira o pagamento no ticket antes de aprovar.'
     });
@@ -2903,14 +2951,14 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:coupon-submit:')) return applyPurchaseCoupon(interaction, interaction.customId.split(':')[2]);
   }}
 
-/**
- * Reattaches to durable bridge jobs after a bot restart. If a crash occurred
- * after the ticket was marked QUEUED but before the job was persisted, it
- * recreates the job using the same deterministic request_id.
- */
+// Reativa o cartão de pagamento original depois que o painel existente da equipe
+// foi identificado. A rotina de inicialização nunca publica um segundo cartão.
 async function restoreBuyerPaymentCard(guild, ticket) {
   const channel = await fetchTextChannel(guild, ticket.channelId);
   if (!channel) throw new Error('Canal do pedido indisponível.');
+  const message = await findOrderTicketMessage(channel, ticket);
+  if (!message) throw new Error('O cartão de pagamento original não foi encontrado; nenhuma mensagem nova foi criada.');
+
   const freeOfCharge = Number(ticket.kitPriceCents) === 0;
   const kit = {
     name: ticket.kitName || 'Kit',
@@ -2924,7 +2972,7 @@ async function restoreBuyerPaymentCard(guild, ticket) {
     discountCents: ticket.couponDiscountCents,
     finalPriceCents: ticket.kitPriceCents
   } : null;
-  const payload = {
+  await message.edit({
     content: '',
     embeds: [makeOrderEmbed({
       userId: ticket.userId,
@@ -2937,53 +2985,38 @@ async function restoreBuyerPaymentCard(guild, ticket) {
     attachments: [],
     components: freeOfCharge ? [] : [makePixCopyControls()],
     allowedMentions: { users: [], roles: [] }
-  };
-  let message = null;
-  if (ticket.orderMessageId && channel.messages?.fetch) {
-    try {
-      message = await channel.messages.fetch(ticket.orderMessageId);
-    } catch (error) {
-      const code = Number(error?.code ?? error?.rawError?.code);
-      if (code !== 10008 && code !== 10003 && error?.status !== 404) throw error;
-    }
-  }
-  if (message) await message.edit(payload);
-  else message = await channel.send(payload);
-  updateTicket(ticket.channelId, {
-    orderMessageId: message.id,
-    staffPanelPending: false
   });
+  updateTicket(ticket.channelId, { orderMessageId: message.id, staffPanelPending: false });
   return true;
 }
 
 async function suspendBuyerPaymentCard(guild, ticket) {
   const channel = await fetchTextChannel(guild, ticket.channelId);
-  if (!channel || !ticket.orderMessageId || !channel.messages?.fetch) return false;
-  let message = null;
-  try {
-    message = await channel.messages.fetch(ticket.orderMessageId);
-  } catch (error) {
-    const code = Number(error?.code ?? error?.rawError?.code);
-    if (code !== 10008 && code !== 10003 && error?.status !== 404) throw error;
-  }
+  if (!channel) return false;
+  const message = await findOrderTicketMessage(channel, ticket);
   if (!message) return false;
-  await message.edit({
-    content: 'Este pedido está aguardando a equipe. **Não faça o Pix até o painel de análise ser restabelecido.**',
-    embeds: [],
-    attachments: [],
-    components: [],
-    allowedMentions: { users: [], roles: [] }
-  });
-  updateTicket(ticket.channelId, { staffPanelPending: true });
+  const alreadySuspended = String(message.content || '').includes('Não faça o Pix')
+    && !(message.embeds || []).length
+    && !(message.components || []).length;
+  if (!alreadySuspended) {
+    await message.edit({
+      content: 'Este pedido está aguardando a equipe. **Não faça o Pix até o painel de análise ser restabelecido.**',
+      embeds: [],
+      attachments: [],
+      components: [],
+      allowedMentions: { users: [], roles: [] }
+    });
+  }
+  updateTicket(ticket.channelId, { orderMessageId: message.id, staffPanelPending: true });
   return true;
 }
 
-export async function recoverPendingOrderPanels(client) {
+export async function synchronizeOpenOrderStaffPanels(client) {
   const candidates = listTickets().filter(ticket =>
     ticket.type === 'shop' && ticket.status === 'open' &&
     ['pending', 'approved'].includes(ticket.orderStatus)
   );
-  let restored = 0;
+  let updated = 0;
   for (const ticket of candidates) {
     const guild = client.guilds.cache.get(ticket.guildId)
       ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
@@ -3016,27 +3049,27 @@ export async function recoverPendingOrderPanels(client) {
       }
     }
     try {
-      const refreshed = await refreshOrderStaffPanel(guild, ticket, { state, detail, retryMode });
-      if (refreshed) {
-        restored += 1;
-        if (ticket.orderStatus === 'pending') {
+      const panelUpdated = await refreshOrderStaffPanel(guild, ticket, { state, detail, retryMode });
+      if (panelUpdated) {
+        updated += 1;
+        if (ticket.orderStatus === 'pending' && ticket.staffPanelPending === true) {
           await restoreBuyerPaymentCard(guild, ticket);
-        } else if (ticket.staffPanelPending) {
+        } else if (ticket.orderStatus === 'approved' && ticket.staffPanelPending === true) {
           updateTicket(ticket.channelId, { staffPanelPending: false });
         }
-      } else if (ticket.orderStatus === 'pending') {
+      } else if (ticket.orderStatus === 'pending' && ticket.staffPanelPending !== true) {
         await suspendBuyerPaymentCard(guild, ticket);
       }
     } catch (error) {
-      console.warn('[Asthen Orders] Não foi possível recuperar o painel do pedido ' + ticket.channelId + ': ' + error.message);
-      if (ticket.orderStatus === 'pending') {
+      console.warn('[Asthen Orders] Não foi possível identificar/atualizar o painel do pedido ' + ticket.channelId + ': ' + error.message);
+      if (ticket.orderStatus === 'pending' && ticket.staffPanelPending !== true) {
         await suspendBuyerPaymentCard(guild, ticket).catch(suspendError => {
           console.error('[Asthen Orders] Não foi possível suspender o cartão Pix do pedido ' + ticket.channelId + ':', suspendError.message);
         });
       }
     }
   }
-  return { checked: candidates.length, restored };
+  return { checked: candidates.length, updated };
 }
 
 export async function recoverApprovedDeliveries(client) {
