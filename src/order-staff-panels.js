@@ -7,9 +7,12 @@ function hasOrderPanelTitle(message) {
 
 export function isOrderStaffPanelMessage(message, ticket) {
   if (!hasOrderPanelTitle(message) || !ticket?.channelId || !ticket?.guildId) return false;
-  const expectedFooter = 'ASTHEN · Painel interno · Pedido ' + ticket.channelId;
+  const expectedFooters = new Set([
+    'Pedido ' + ticket.channelId,
+    'ASTHEN · Painel interno · Pedido ' + ticket.channelId
+  ]);
   const hasIdentityFooter = (message.embeds || []).some(embed =>
-    String(embed?.footer?.text || '') === expectedFooter
+    expectedFooters.has(String(embed?.footer?.text || ''))
   );
   if (hasIdentityFooter) return true;
   const expectedUrl = 'https://discord.com/channels/' + ticket.guildId + '/' + ticket.channelId;
