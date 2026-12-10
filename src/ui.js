@@ -577,30 +577,42 @@ export function makeDeliveryPlatformControls() {
   );
 }
 
-export function makeOrderControls({ freeOfCharge = false } = {}) {
-  const buttons = [
+export function makeOrderControls() {
+  return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close')
       .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('order:approve')
-      .setLabel(freeOfCharge ? 'Confirmar pedido gratuito' : 'Aprovar pagamento')
+      .setLabel('Aprovar pagamento')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId('order:reject')
+      .setLabel('Recusar pedido')
+      .setStyle(ButtonStyle.Danger),
+    new ButtonBuilder()
+      .setCustomId('pix:copy')
+      .setLabel('Ver chave Pix')
+      .setStyle(ButtonStyle.Primary)
+  );
+}
+
+export function makeFreeOrderControls() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('ticket:close')
+      .setLabel('Fechar ticket')
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId('order:approve')
+      .setLabel('Confirmar pedido gratuito')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('order:reject')
       .setLabel('Recusar pedido')
       .setStyle(ButtonStyle.Danger)
-  ];
-  if (!freeOfCharge) {
-    buttons.push(
-      new ButtonBuilder()
-        .setCustomId('pix:copy')
-        .setLabel('Ver chave Pix')
-        .setStyle(ButtonStyle.Primary)
-    );
-  }
-  return new ActionRowBuilder().addComponents(buttons);
+  );
 }
 export function makeApprovedOrderControls() {
   return new ActionRowBuilder().addComponents(
