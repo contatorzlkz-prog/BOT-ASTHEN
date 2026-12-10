@@ -13,7 +13,7 @@ import {
   createCoupon,
   deactivateCoupon,
   finalizeCouponUse,
-  formatBrlCents,
+  formatCouponBrlCents,
   listCoupons,
   listCouponUses,
   normalizeCouponCode,
@@ -258,7 +258,7 @@ function couponUsageCount(coupon) {
 function couponDisplayValue(coupon) {
   return coupon.type === 'percent'
     ? coupon.value + '%'
-    : formatBrlCents(coupon.value);
+    : formatCouponBrlCents(coupon.value);
 }
 
 function couponExpiryLabel(coupon) {
@@ -348,7 +348,7 @@ async function handleCouponCommand(interaction) {
         ? new Date(use.redeemedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
         : 'data indisponível';
       const order = use.ticketId ? ' · <#' + use.ticketId + '>' : '';
-      return '<@' + use.userId + '> · desconto ' + formatBrlCents(use.discountCents) +
+      return '<@' + use.userId + '> · desconto ' + formatCouponBrlCents(use.discountCents) +
         ' · ' + date + order;
     });
     return interaction.reply({
@@ -854,7 +854,7 @@ async function applyPurchaseCoupon(interaction, requestedRevision) {
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
     content: 'Cupom ' + preview.code + ' aplicado. Desconto de ' +
-      formatBrlCents(preview.discountCents) + ' no pedido.',
+      formatCouponBrlCents(preview.discountCents) + ' no pedido.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
@@ -1029,7 +1029,7 @@ async function confirmPurchase(interaction, requestedRevision) {
       orderKit = {
         ...currentKitWithStock,
         priceCents: couponReservation.finalPriceCents,
-        price: formatBrlCents(couponReservation.finalPriceCents)
+        price: formatCouponBrlCents(couponReservation.finalPriceCents)
       };
     }
 
