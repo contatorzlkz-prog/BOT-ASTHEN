@@ -5,6 +5,7 @@ import {
   makePurchaseReviewEmbed,
   makeShopPanel,
   makeOrderControls,
+  makeOrderEmbed,
   makeCloseRow
 } from '../src/ui.js';
 
@@ -56,4 +57,30 @@ test('painel da loja e botões do ticket usam ações claras', () => {
     'Fechar ticket', 'Aprovar pagamento', 'Recusar pedido', 'Ver chave Pix'
   ]);
   assert.equal(makeCloseRow().toJSON().components[0].label, 'Fechar ticket');
+});
+
+
+test('pedido com cupom de 100% não mostra QR Code nem botão Pix', () => {
+  const embed = makeOrderEmbed({
+    userId: '123456789012345678',
+    kit: {
+      name: 'Kit_Ferro',
+      displayName: 'Kit Ferro',
+      price: 'R$ 0,00',
+      priceCents: 0
+    },
+    minecraftNick: 'JogadorBedrock',
+    coupon: {
+      code: 'GRATIS',
+      originalPriceCents: 1290,
+      discountCents: 1290,
+      finalPriceCents: 0
+    }
+  }).toJSON();
+
+  assert.match(embed.description, /Não faça Pix/);
+  assert.equal(embed.image, undefined);
+  const labels = makeOrderControls({ freeOfCharge: true }).toJSON().components.map(button => button.label);
+  assert.ok(!labels.includes('Ver chave Pix'));
+  assert.ok(labels.includes('Confirmar pedido gratuito'));
 });
