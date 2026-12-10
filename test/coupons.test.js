@@ -4,11 +4,14 @@ import { randomUUID } from 'node:crypto';
 import {
   createCoupon,
   deactivateCoupon,
+  deleteCoupon,
   finalizeCouponUse,
   listCouponUses,
   previewCoupon,
   releaseCouponUse,
-  reserveCouponUse
+  reserveCouponUse,
+  resolveCouponExpiry,
+  listCoupons
 } from '../src/store.js';
 import { mergeSnapshots } from '../src/supabase.js';
 
@@ -100,6 +103,37 @@ test('cupom expirado não pode ser aplicado e pode ser desativado sem apagar uso
   assert.equal(deactivated.active, false);
   assert.equal(listCouponUses(guild, 'OLD10').length, 1);
   assert.equal(previewCoupon(guild, 'OLD10', 'player-2', 5000).ok, false);
+});
+
+
+test('validade usa duração a partir do horário de criação, sem exigir fuso ou data manual', () => {
+  const createdAt = Date.parse('2026-12-10T18:00:00.000Z');
+  assert.equal(
+    resolveCouponExpiry('7d', createdAt),
+    new Date(createdAt + 7 * 24 * 60 * 60 * 1000).toISOString()
+  );
+  assert.equal(
+    resolveCouponExpiry('2 semanas', createdAt),
+    new Date(createdAt + 14 * 24 * 60 * 60 * 1000).toISOString()
+  );
+  assert.equal(resolveCouponExpiry('sem prazo', createdAt), null);
+  assert.throws(() => resolveCouponExpiry('amanhã', createdAt), /Use uma duração/);
+});
+
+test('excluir cupom impede novos usos e mantém o histórico anterior', () => {
+  const guild = guildId();
+  createCoupon(guild, { code: 'EXCLUIR10', type: 'percent', value: 10 });
+  const reserved = reserveCouponUse(guild, 'EXCLUIR10', 'player-1', 5000);
+  assert.equal(reserved.ok, true);
+  assert.equal(finalizeCouponUse(guild, 'EXCLUIR10', reserved.reservationId, 'ticket-789'), true);
+
+  const deleted = deleteCoupon(guild, 'excluir10', 'admin');
+  assert.equal(deleted.deletedBy, 'admin');
+  assert.ok(deleted.deletedAt);
+  assert.equal(listCoupons(guild).length, 0);
+  assert.equal(listCoupons(guild, { includeDeleted: true }).length, 1);
+  assert.equal(listCouponUses(guild, 'EXCLUIR10').length, 1);
+  assert.equal(previewCoupon(guild, 'EXCLUIR10', 'player-2', 5000).ok, false);
 });
 
 test('snapshot do Supabase mescla o histórico de usos por identificador único', () => {
