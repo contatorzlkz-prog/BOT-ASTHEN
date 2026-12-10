@@ -194,8 +194,8 @@ async function measureInteractionStage(label, task, thresholdMs = 500) {
     return await task();
   } finally {
     const elapsedMs = Date.now() - startedAt;
-    if (elapsedMs >= thresholdMs) {
-      console.warn('[Asthen Performance] Etapa ' + label + ' levou ' + elapsedMs + ' ms.');
+    if (process.env.ASTHEN_VERBOSE_PERFORMANCE === '1' && elapsedMs >= thresholdMs) {
+      console.info('[Performance] ' + label + ': ' + elapsedMs + ' ms.');
     }
   }
 }
@@ -1791,7 +1791,7 @@ async function decideOrder(interaction, decision) {
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
       try {
-        reservation = await measureInteractionStage('reserva do estoque', () => reserveWeeklyKitStock({
+        reservation = await measureInteractionStage('reserva atômica de estoque no Supabase', () => reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
           kitId: ticket.kitId,
           requestId: reservationId
