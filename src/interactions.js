@@ -2254,21 +2254,15 @@ async function submitStockReleaseInternal(interaction) {
   await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
   const ticketChannel = await fetchTextChannel(interaction.guild, channelId);
   if (ticketChannel) {
-    await ticketChannel.send({
-      content: '<@' + ticket.userId + '> O cancelamento foi registrado pela equipe e a reserva semanal do kit foi liberada.',
+    await replaceOrderTicketMessage(ticketChannel, updated, {
+      content: '<@' + ticket.userId + '> O pedido foi cancelado e a reserva semanal do kit foi liberada pela equipe.',
+      embeds: [],
+      attachments: [],
+      components: [],
       allowedMentions: { users: [ticket.userId], roles: [] }
-    }).catch(error => console.error('[Asthen Stock] Reserva liberada, mas a notificação no ticket não foi publicada:', error));
-  }
-
-  try {
-    const config = getGuildConfig(interaction.guildId);
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (logsChannel) await logsChannel.send({
-      embeds: [makeOrderLogEmbed({ ticket: { ...updated, stockReleaseReason: reason }, decision: 'refunded', staffUser: interaction.user })],
-      allowedMentions: { users: [], roles: [] }
+    }).catch(error => {
+      console.warn('[Asthen Stock] Não foi possível atualizar o cartão original do pedido:', error.message);
     });
-  } catch (error) {
-    console.error('[Asthen Stock] Reserva liberada, mas o log do estorno não foi publicado:', error);
   }
   await refreshOrderStaffPanel(interaction.guild, updated, { state: 'cancelled', detail: 'Cancelamento/estorno registrado por ' + interaction.user.username + '.' });
   return interaction.editReply(
