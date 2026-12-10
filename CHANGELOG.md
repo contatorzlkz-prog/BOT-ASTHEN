@@ -1,7 +1,18 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.15.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.16.
 
 
 # Changelog
+
+## 2.25.16 — 10/12/2026 · Sistema de cupons
+
+- Adiciona `/cupom criar`, `/cupom listar`, `/cupom desativar` e `/cupom historico`, restritos à permissão nativa `Administrator`.
+- Permite descontos percentuais (1–100%) e valores fixos em reais; o total é limitado a zero e pode ser totalmente coberto por um cupom.
+- Adiciona o botão **Aplicar cupom** no checkout, com resumo do valor original, código, desconto e total atualizado; permite remover o código antes de abrir o pedido.
+- Valida código, servidor, estado ativo, validade ISO 8601 com fuso explícito, limite total e uso único por jogador.
+- Reserva o uso durante a criação do ticket por até 15 minutos; libera a reserva quando o ticket não é criado e finaliza o resgate quando o pedido é aberto.
+- Registra o código e o desconto no ticket, nos logs administrativos e no histórico consultável do cupom.
+- Sincroniza os cupons e seus resgates no snapshot existente `asthen_bot_state`; não requer tabela ou migração SQL adicional.
+- Em pedidos cobertos integralmente, remove QR Code e opção Pix; a equipe recebe o botão **Confirmar pedido gratuito**.
 
 ## 2.25.15 — 10/12/2026 · Apresentação da mochila
 

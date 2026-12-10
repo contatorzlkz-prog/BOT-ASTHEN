@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.14/ASTHEN-BOT-v2.25.14.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.14">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.16/ASTHEN-BOT-v2.25.16.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.16">
   </a>
 </p>
 
@@ -16,7 +16,7 @@
 
 ## ASTHEN BOT
 
-Atendimento, loja de kits Bedrock e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge**, enquanto tickets privados organizam pagamentos, suporte e histórico dos pedidos.
+Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge**, enquanto tickets privados organizam pagamentos, suporte e histórico dos pedidos.
 
 A identidade visual usa azul-marinho, azul elétrico, ciano e prata — seguindo a direção visual da KeyBytes.
 
@@ -51,6 +51,10 @@ Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também v
 | `/backup status` | Lista os backups disponíveis e verifica a integridade dos arquivos. |
 | `/backup criar` | Cria um backup manual do estado do bot. |
 | `/minecraft status` | Exibe o estado da API/Bridge, último contato do plugin, fila de entregas, kits sincronizados e Supabase. |
+| `/cupom criar codigo:<código> tipo:<percent/fixed> valor:<valor> [validade] [limite]` | Cria desconto percentual ou fixo em reais, com validade e limite opcionais. |
+| `/cupom listar` | Lista os cupons do servidor, estado e utilizações. |
+| `/cupom desativar codigo:<código>` | Desativa um cupom sem apagar o histórico. |
+| `/cupom historico codigo:<código>` | Mostra quem utilizou o cupom, o desconto, a data e o ticket. |
 
 ### Verificação de jogadores
 
@@ -59,7 +63,7 @@ Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também v
 | `+desregistrados` | Mostra uma prévia dos membros sem registro Minecraft confirmado. Não altera cargos. |
 | `+desregistrados confirmar` | Confirma a prévia do mesmo administrador, válida por dois minutos. Envia uma DM e remove somente o cargo `Membro` de quem não possui registro confirmado. Não expulsa nem bane. |
 
-O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A mesma permissão **Administrator** protege as ações feitas pelos botões e menus: aprovar ou recusar compras, fechar tickets, liberar estoque e recuperar entregas. Não existe cargo Staff.
+O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A permissão **Administrator** também protege a gestão de cupons, as aprovações de pedidos, o fechamento de tickets, a liberação de estoque e a recuperação de entregas. Não existe cargo Staff.
 
 ## Instalação no Windows
 
@@ -96,4 +100,4 @@ Guias mantidos neste repositório: [operação e restauração](docs/GUIA.md), [
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.14</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.16</sub></p>

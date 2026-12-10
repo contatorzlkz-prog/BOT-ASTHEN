@@ -1,4 +1,4 @@
-# Guia operacional do ASTHEN BOT 2.25.13
+# Guia operacional do ASTHEN BOT 2.25.16
 
 Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md). Para bot e servidor Paper no mesmo PC host, use a conexão local; o guia de túnel HTTPS é apenas uma alternativa para redes separadas.
 
@@ -67,7 +67,7 @@ O comando pode ser usado em qualquer canal do servidor, mas exige `Administrator
 
 ## 4. Comandos do Discord
 
-O código registra **quatro comandos de topo**. Eles têm a permissão padrão `Administrator` e os handlers conferem novamente essa permissão durante o processamento.
+O código registra **cinco comandos de topo**. Eles têm a permissão padrão `Administrator` e os handlers conferem novamente essa permissão durante o processamento.
 
 | Comando | Descrição |
 |---|---|
@@ -76,10 +76,14 @@ O código registra **quatro comandos de topo**. Eles têm a permissão padrão `
 | `/backup status` | Lista backups e verifica integridade. |
 | `/backup criar` | Cria e verifica um backup manual. |
 | `/minecraft status` | Mostra API/Bridge, conexão do plugin, fila, catálogo e saúde do Supabase. |
+| `/cupom criar` | Cria um cupom percentual (1–100%) ou fixo em reais, com validade ISO 8601 e limite de usos opcionais. |
+| `/cupom listar` | Lista códigos, tipo de desconto, validade, estado e total de usos. |
+| `/cupom desativar codigo:<código>` | Desativa o código e preserva o histórico. |
+| `/cupom historico codigo:<código>` | Lista resgates, cliente, valor abatido, data e ticket. |
 
-Há cinco subcomandos no total: um de `kit`, um de `videos`, dois de `backup` e um de `minecraft`. Além deles, há o comando de prefixo `+desregistrados` descrito acima. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
+Há nove subcomandos no total: um de `kit`, quatro de `cupom`, um de `videos`, dois de `backup` e um de `minecraft`. Além deles, há o comando de prefixo `+desregistrados` descrito acima. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
 
-A mesma regra `Administrator` protege as interações administrativas: aprovar/rejeitar pedidos, fechar tickets, liberar estoque, recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
+A mesma regra `Administrator` protege as interações administrativas: criar, listar e desativar cupons; consultar resgates; aprovar/rejeitar pedidos; fechar tickets; liberar estoque; recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
 
 ## 5. Loja e kits
 
@@ -89,11 +93,13 @@ O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e conf
 
 `/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Para kits comuns, o resumo pode exibir a contagem de itens quando o plugin a informa; se a contagem estiver ausente, o campo é omitido. A mochila permanente é apresentada como concessão permanente, sem contagem de itens. O plugin atualmente envia somente a quantidade, não a lista com o nome de cada item. A edição no Discord não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
 
+**Cupons de desconto:** o cliente aplica um código no resumo da compra, antes de abrir o ticket. Cada pedido aceita um cupom: percentual (1–100%) ou valor fixo em reais. O desconto nunca deixa o total negativo; um cupom pode cobrir 100% do pedido. O mesmo cliente só pode resgatar cada código uma vez. Cupons podem ter validade e limite global de usos por servidor.
+
 **Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
 
 ## 6. Atendimento, tickets e pagamentos
 
-O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor, nick Minecraft e estoque; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. Depois de conferir, o cliente clica uma vez em **Abrir ticket de pagamento**; o bot revalida o produto e o estoque e cria o canal privado. Se o preço tiver mudado desde a seleção, o novo valor aparece antes da confirmação. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
+O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor, nick Minecraft e estoque; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. O cliente pode clicar em **Aplicar cupom**, informar o código e conferir o preço original, o desconto e o total atualizado. Cada resumo aceita um cupom por vez; o código precisa estar ativo, dentro da validade e abaixo do limite de utilizações. Depois de conferir, o cliente clica uma vez em **Abrir ticket de pagamento**; o bot revalida o produto, o preço, o cupom e o estoque antes de criar o canal privado. A reserva do cupom dura até 15 minutos durante a criação do ticket: se o ticket não for criado, o uso é liberado; se for criado, o resgate entra no histórico e não pode ser repetido pelo mesmo jogador. Se o preço mudar ou o cupom deixar de ser válido, o resumo é atualizado antes da abertura do ticket. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
 
 Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
 
@@ -107,13 +113,13 @@ Em uma instalação nova ou existente, execute o arquivo completo `supabase/SETU
 
 | Objeto | Função |
 |---|---|
-| `asthen_bot_state` | Snapshot das configurações, registros de jogadores, catálogo e tickets. |
+| `asthen_bot_state` | Snapshot das configurações, registros de jogadores, catálogo, tickets, cupons e histórico de resgates em `payload.coupons`. |
 | `asthen_bot_weekly_stock` | Contador semanal por kit e servidor. |
 | `asthen_bot_stock_reservations` | Reservas idempotentes por pedido. |
 | `reserve_asthen_weekly_kit_stock(...)` | Reserva até 10 unidades por kit/semana. |
 | `release_asthen_weekly_kit_stock(...)` | Libera uma reserva sem duplicar a operação. |
 
-O registro Minecraft fica em `payload.players` no snapshot `asthen_bot_state`; não precisa de tabela de jogadores separada.
+O registro Minecraft fica em `payload.players` e os cupons ficam em `payload.coupons` no snapshot `asthen_bot_state`; não precisam de tabelas separadas. **Não é necessário executar uma migração SQL adicional para os cupons**: basta manter o Supabase já configurado para sincronizar o snapshot.
 
 Configure no `.env`:
 
