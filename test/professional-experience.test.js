@@ -26,7 +26,8 @@ test('controles internos são vinculados ao ticket de origem', () => {
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.includes('delivery:retry:new:' + id));
   assert.ok(ids.includes('order:release-stock:' + id));
-  assert.ok(!ids.includes('ticket:close:' + id));
+  assert.ok(ids.includes('ticket:close:' + id));
+  assert.equal(rows[0].toJSON().components.at(-1).disabled, true);
 });
 
 test('produto sem reserva não recebe ação de liberar estoque', () => {
@@ -50,8 +51,11 @@ test('pedido entregue permite encerramento e estorno apenas quando existe reserv
   assert.ok(ids.includes('order:release-stock:' + id));
   assert.ok(ids.includes('ticket:close:' + id));
 });
-test('painel de entrega em processamento não oferece ações prematuras', () => {
-  assert.deepEqual(makeOrderStaffControls('234567890123456789', 'processing'), []);
+test('pedido em processamento mostra fechamento bloqueado até a entrega', () => {
+  const rows = makeOrderStaffControls('234567890123456789', 'processing');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].toJSON().components[0].label, 'Fechar ticket');
+  assert.equal(rows[0].toJSON().components[0].disabled, true);
 });
 
 test('painel interno apresenta estados em português e usa cor de falha na recusa', () => {
@@ -68,7 +72,7 @@ test('painel interno apresenta estados em português e usa cor de falha na recus
   const processing = makeOrderStaffPanelEmbed(ticket, 'processing').toJSON();
   const rejected = makeOrderStaffPanelEmbed({ ...ticket, orderStatus: 'rejected' }, 'rejected').toJSON();
   assert.equal(processing.fields.find(field => field.name === 'Entrega').value, 'Entrega em processamento');
-  assert.equal(processing.footer.text, 'ASTHEN · Painel interno · Pedido 222222222222222222');
+  assert.equal(processing.footer.text, 'Pedido 222222222222222222');
   assert.equal(rejected.color, Number.parseInt(CONFIG.colors.danger.slice(1), 16));
 });
 test('painel de pedido é identificado pelo marcador do ID', () => {
