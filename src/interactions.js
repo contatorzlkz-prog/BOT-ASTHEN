@@ -537,6 +537,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       displayName: stockedKit.displayName || makeKitDisplayName(stockedKit.name),
       price: stockedKit.price,
       description: stockedKit.description,
+      itemCount: stockedKit.itemCount,
       imageUrl: stockedKit.imageUrl || '',
       weeklyRemaining: stockedKit.weeklyRemaining,
       weeklyLimit: stockedKit.weeklyLimit,
