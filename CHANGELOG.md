@@ -1,7 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.16.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.17.
 
 
 # Changelog
+
+## 2.25.17 — 10/12/2026 · Catálogo controlado da loja
+
+- Adiciona uma lista de kits permitidos por servidor; quando configurada, a sincronização do plugin importa somente os produtos aprovados.
+- Remove do catálogo os kits fora da lista permitida e impede que eles reapareçam em sincronizações futuras.
+- Mantém a Mochila como único produto aprovado para a loja Asthen, sem apagar o histórico de tickets ou pedidos antigos.
 
 ## 2.25.16 — 10/12/2026 · Sistema de cupons
 

@@ -97,6 +97,8 @@ function defaultGuildConfig() {
     registrationPanelVersion: null,
     memberRoleId: null,
     registrationBypassRoleIds: [],
+    // null allows all plugin kits; an array limits the catalog to normalized kit names.
+    shopKitAllowlist: null,
     kits: []
   };
 }
@@ -163,6 +165,16 @@ function ensureGuildConfig(guildId) {
           && kit.displayName !== makeKitDisplayName(kit.name))),
     enabled: kit.enabled !== false
   }));
+
+  if (config.shopKitAllowlist !== null) {
+    config.shopKitAllowlist = Array.isArray(config.shopKitAllowlist)
+      ? [...new Set(config.shopKitAllowlist.map(normalizeKitName).filter(Boolean))]
+      : null;
+  }
+  if (Array.isArray(config.shopKitAllowlist)) {
+    const allowedKitNames = new Set(config.shopKitAllowlist);
+    config.kits = config.kits.filter(kit => allowedKitNames.has(normalizeKitName(kit.name)));
+  }
 
   if (migratedLegacyPermissions) saveStore({ syncRemote: false });
   return config;
@@ -676,6 +688,8 @@ export function getShopKits(guildId) {
   const config = ensureGuildConfig(guildId);
   return config.kits.filter(kit =>
     kit.pluginManaged === true && kit.storeVisible !== false
+    && (!Array.isArray(config.shopKitAllowlist)
+      || config.shopKitAllowlist.includes(normalizeKitName(kit.name)))
   );
 }
 
@@ -711,8 +725,9 @@ export function completeTicketRoleCleanup(guildId, roleId) {
 }
 
 /**
- * Reconcile the plugin's complete list without deleting historical products.
- * Missing products remain in the store as unavailable. Plugin 1.2.0 is authoritative for price and sale status.
+ * Reconcile the plugin's list while preserving missing allowed products as unavailable.
+ * When a shop allowlist is configured, products outside it are removed and cannot return on sync.
+ * Plugin 1.2.0 is authoritative for price and sale status.
  */
 export function updateKit(guildId, kitId, changes) {
   const config = ensureGuildConfig(guildId);
@@ -728,7 +743,9 @@ export function syncPluginKits(guildId, pluginKits) {
   const config = ensureGuildConfig(guildId);
   const incoming = Array.isArray(pluginKits)
     ? pluginKits.filter(item => item && typeof item.name === 'string'
-      && /^[A-Za-z0-9_-]{1,32}$/.test(item.name))
+      && /^[A-Za-z0-9_-]{1,32}$/.test(item.name)
+      && (!Array.isArray(config.shopKitAllowlist)
+        || config.shopKitAllowlist.includes(normalizeKitName(item.name))))
     : null;
   if (!incoming) return { changed: false, kits: config.kits };
   const firstSyncThisGuild = !pluginSyncedGuildsThisSession.has(guildId);
