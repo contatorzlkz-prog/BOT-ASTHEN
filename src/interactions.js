@@ -904,8 +904,9 @@ async function confirmPurchase(interaction, requestedRevision) {
   draft.minecraftNick = player.minecraft_nick;
   draft.platform = 'bedrock';
 
+  let couponReservation = null;
+  let createdTicket = null;
   try {
-    // Confirma o clique antes de consultar o Supabase ou criar o canal.
     await interaction.deferUpdate();
 
     const currentKit = getGuildConfig(interaction.guildId).kits.find(kit => kit.id === draft.kit.id);
@@ -918,8 +919,9 @@ async function confirmPurchase(interaction, requestedRevision) {
       });
     }
 
-    // Se o preço mudou desde a seleção, atualiza a revisão antes de abrir o pedido.
-    if (String(currentKit.price || '') !== String(draft.kit.price || '')) {
+    const currentPriceCents = kitPriceCents(currentKit);
+    const reviewedPriceCents = kitPriceCents(draft.kit);
+    if (currentPriceCents !== reviewedPriceCents) {
       draft.kit = {
         ...draft.kit,
         ...currentKit,
@@ -927,10 +929,34 @@ async function confirmPurchase(interaction, requestedRevision) {
         weeklyLimit: draft.kit.weeklyLimit,
         weeklyWeekStart: draft.kit.weeklyWeekStart
       };
+      let couponNotice = '';
+      if (draft.coupon) {
+        const refreshedCoupon = previewCoupon(
+          interaction.guildId,
+          draft.coupon.code,
+          interaction.user.id,
+          currentPriceCents
+        );
+        if (refreshedCoupon.ok) {
+          draft.coupon = {
+            code: refreshedCoupon.code,
+            type: refreshedCoupon.type,
+            value: refreshedCoupon.value,
+            discountCents: refreshedCoupon.discountCents,
+            originalPriceCents: refreshedCoupon.originalPriceCents,
+            finalPriceCents: refreshedCoupon.finalPriceCents,
+            discountLabel: refreshedCoupon.discountLabel
+          };
+          couponNotice = ' O cupom foi recalculado para o novo valor.';
+        } else {
+          delete draft.coupon;
+          couponNotice = ' O cupom foi removido porque não está mais válido: ' + refreshedCoupon.reason;
+        }
+      }
       draft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
       return interaction.editReply({
-        content: 'O preço mudou desde que você selecionou este kit. Confira o valor atualizado antes de abrir o ticket.',
+        content: 'O preço do kit mudou desde a seleção. Confira o valor atualizado antes de abrir o ticket.' + couponNotice,
         embeds: [makePurchaseReviewEmbed(draft)],
         components: [makePurchaseReviewControls(draft)]
       });
@@ -972,6 +998,41 @@ async function confirmPurchase(interaction, requestedRevision) {
       }
     }
 
+    let orderKit = currentKitWithStock;
+    let couponTicketData = null;
+    if (draft.coupon) {
+      couponReservation = reserveCouponUse(
+        interaction.guildId,
+        draft.coupon.code,
+        interaction.user.id,
+        kitPriceCents(currentKitWithStock)
+      );
+      if (!couponReservation.ok) {
+        delete draft.coupon;
+        draft.revision = randomUUID().slice(0, 8);
+        savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+        return interaction.editReply({
+          content: 'O cupom não pôde ser reservado: ' + couponReservation.reason + ' O pedido continua disponível sem desconto.',
+          embeds: [makePurchaseReviewEmbed(draft)],
+          components: [makePurchaseReviewControls(draft)]
+        });
+      }
+
+      couponTicketData = {
+        code: couponReservation.code,
+        type: couponReservation.type,
+        originalPriceCents: couponReservation.originalPriceCents,
+        discountCents: couponReservation.discountCents,
+        finalPriceCents: couponReservation.finalPriceCents,
+        reservationId: couponReservation.reservationId
+      };
+      orderKit = {
+        ...currentKitWithStock,
+        priceCents: couponReservation.finalPriceCents,
+        price: formatBrlCents(couponReservation.finalPriceCents)
+      };
+    }
+
     draft.stage = 'creating';
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
@@ -979,40 +1040,93 @@ async function confirmPurchase(interaction, requestedRevision) {
       guild: interaction.guild,
       user: interaction.user,
       type: 'shop',
-      kit: currentKitWithStock,
+      kit: orderKit,
       minecraftNick: player.minecraft_nick,
-      platform: 'bedrock'
+      platform: 'bedrock',
+      coupon: couponTicketData
     });
 
-    if (!result.alreadyOpen) {
-      await sendOrderTicketMessage(
-        result.channel,
-        interaction.user,
-        currentKitWithStock,
-        player.minecraft_nick,
-        'bedrock'
-      );
+    if (result.alreadyOpen) {
+      if (couponReservation?.ok) {
+        releaseCouponUse(interaction.guildId, couponReservation.code, couponReservation.reservationId, 'Já havia um pedido aberto.');
+        couponReservation = null;
+      }
+      deletePurchaseDraft(interaction.guildId, interaction.user.id);
+      return interaction.editReply({
+        content: 'Você já tem um pedido em andamento. Continue pelo canal abaixo.',
+        embeds: [],
+        components: [makeChannelLinkRow(result.channel)]
+      });
     }
+
+    createdTicket = result.ticket || getTicket(result.channel.id);
+    if (couponReservation?.ok) {
+      const finalized = finalizeCouponUse(
+        interaction.guildId,
+        couponReservation.code,
+        couponReservation.reservationId,
+        result.channel.id
+      );
+      if (!finalized) {
+        console.error('[Asthen Coupon] O ticket foi criado, mas o resgate não foi finalizado:', couponReservation.code);
+      } else {
+        appendTicketHistory(result.channel.id, {
+          type: 'coupon_redeemed',
+          eventId: 'coupon-redeemed:' + couponReservation.reservationId,
+          couponCode: couponReservation.code,
+          discountCents: couponReservation.discountCents,
+          originalPriceCents: couponReservation.originalPriceCents,
+          finalPriceCents: couponReservation.finalPriceCents
+        });
+      }
+      couponReservation = null;
+    }
+
+    await sendOrderTicketMessage(
+      result.channel,
+      interaction.user,
+      orderKit,
+      player.minecraft_nick,
+      'bedrock',
+      couponTicketData
+    );
 
     deletePurchaseDraft(interaction.guildId, interaction.user.id);
     return interaction.editReply({
-      content: result.alreadyOpen
-        ? 'Você já tem um pedido em andamento. Continue pelo canal abaixo.'
-        : 'Pedido aberto. Envie o comprovante no canal de pagamento.',
+      content: 'Pedido aberto. Envie o comprovante no canal de pagamento.',
       embeds: [],
       components: [makeChannelLinkRow(result.channel)]
     });
   } catch (error) {
-    draft.stage = 'review';
-    savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+    if (couponReservation?.ok && !createdTicket) {
+      releaseCouponUse(
+        interaction.guildId,
+        couponReservation.code,
+        couponReservation.reservationId,
+        'Falha ao abrir o ticket de pagamento.'
+      );
+    }
     console.error('[Asthen Shop] Não foi possível abrir o ticket de pagamento:', error);
-    await interaction.editReply({
-      content: 'Não consegui abrir o ticket agora. Seu pedido foi mantido; tente novamente pelo botão abaixo.',
-      embeds: [makePurchaseReviewEmbed(draft)],
-      components: [makePurchaseReviewControls(draft)]
-    }).catch(replyError => {
-      console.warn('[Asthen Shop] Não foi possível atualizar a confirmação da compra:', replyError.message);
-    });
+    if (createdTicket) {
+      deletePurchaseDraft(interaction.guildId, interaction.user.id);
+      await interaction.editReply({
+        content: 'O ticket foi criado, mas o cartão de pagamento não pôde ser publicado. A equipe deve conferir o canal antes de tentar novamente.',
+        embeds: [],
+        components: [makeChannelLinkRow(interaction.guild.channels.cache.get(createdTicket.channelId) || { guild: interaction.guild, id: createdTicket.channelId })]
+      }).catch(replyError => {
+        console.warn('[Asthen Shop] Não foi possível informar o canal do ticket criado:', replyError.message);
+      });
+    } else {
+      draft.stage = 'review';
+      savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+      await interaction.editReply({
+        content: 'Não consegui abrir o ticket agora. Seu pedido foi mantido; tente novamente pelo botão abaixo.',
+        embeds: [makePurchaseReviewEmbed(draft)],
+        components: [makePurchaseReviewControls(draft)]
+      }).catch(replyError => {
+        console.warn('[Asthen Shop] Não foi possível atualizar a confirmação da compra:', replyError.message);
+      });
+    }
   } finally {
     purchaseCreationInFlight.delete(lockKey);
   }
