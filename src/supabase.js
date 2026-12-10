@@ -345,6 +345,13 @@ export async function initializeSupabaseSync(context) {
     }
 
     remoteReadReady = true;
+    if (typeof context.afterRemoteRestore === 'function') {
+      try {
+        await context.afterRemoteRestore();
+      } catch (error) {
+        console.warn('[Asthen Registro] Migração segura de registros antigos não foi aplicada:', error.message);
+      }
+    }
     if (bootstrapRetryTimer) clearTimeout(bootstrapRetryTimer);
     bootstrapRetryTimer = null;
     lastSyncedAt = rows?.[0]?.updated_at || new Date().toISOString();
