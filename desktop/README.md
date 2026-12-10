@@ -26,8 +26,9 @@ O workflow `.github/workflows/central-windows.yml` compila no runner Windows do 
 Para preparar a interface localmente:
 
 ```powershell
+node desktop/scripts/set-version.mjs
+node desktop/scripts/prepare.mjs
 cd desktop/src-tauri
-node scripts/prepare.mjs
 cargo tauri build --bundles nsis
 ```
 
