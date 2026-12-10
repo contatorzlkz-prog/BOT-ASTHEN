@@ -445,13 +445,14 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Sair completamente", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &start, &stop, &quit])?;
 
+    let icon = app.default_window_icon().expect("ícone da central ausente").clone();
     TrayIconBuilder::new()
         .tooltip("ASTHEN Central")
-        .icon(app.default_window_icon().ok_or_else(|| tauri::Error::AssetNotFound("icons/icon.ico".into()))?.clone())
+        .icon(icon)
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| {
-            match event.id().as_ref() {
+            match event.id.as_ref() {
                 "show" => show_main_window(app),
                 "start" => {
                     if let Some(state) = app.try_state::<CentralState>() {
