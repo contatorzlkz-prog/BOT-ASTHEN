@@ -10,6 +10,7 @@
 - Troca a validade em data ISO por duração desde a criação (`12h`, `7d`, `2 semanas`) ou sem vencimento; o bot calcula o instante final usando o relógio do host.
 - Cupons excluídos deixam de funcionar e saem da lista ativa; os resgates anteriores continuam preservados para auditoria.
 - Renomeia os botões do checkout para **Finalizar compra**, **Trocar kit**, **Cancelar** e **Adicionar cupom**, mantendo uma única confirmação de compra.
+- Mantém a gestão restrita à permissão efetiva **Administrador** do Discord, incluindo qualquer cargo do servidor que tenha essa permissão ativada.
 
 ## 2.25.17 — 10/12/2026 · Catálogo controlado da loja
 
