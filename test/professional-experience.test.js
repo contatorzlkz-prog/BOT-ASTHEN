@@ -45,7 +45,8 @@ test('entrega pendente não oferece cancelamento de estoque prematuro', () => {
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.some(id => id.startsWith('delivery:confirm-manual:')));
   assert.ok(!ids.some(id => id.startsWith('order:release-stock:')));
-  assert.ok(!ids.some(id => id.startsWith('ticket:close:')));
+  assert.ok(ids.includes('ticket:close:' + '234567890123456789'));
+  assert.equal(rows[0].toJSON().components[1].disabled, true);
 });
 
 test('pedido entregue permite encerramento e estorno apenas quando existe reserva', () => {
