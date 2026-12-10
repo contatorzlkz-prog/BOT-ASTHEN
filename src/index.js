@@ -11,6 +11,7 @@ import { discoverStandardChannels, messageHasPanel } from './channel-discovery.j
 import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from './bridge.js';
 import { startManagerStatusPublisher } from './manager-status.js';
 import { loadLocalPlugins } from './plugins.js';
+import { startManagerControl } from './manager-control.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
@@ -830,6 +831,7 @@ async function main() {
     if (shutdownPromise) return shutdownPromise;
     shutdownPromise = (async () => {
       console.log('[Asthen] Encerrando com segurança (' + signal + ')...');
+      managerControl?.close();
       stopWeeklyShopRefresh?.();
       stopMaintenance?.();
       try {
@@ -856,6 +858,9 @@ async function main() {
     })();
     return shutdownPromise;
   };
+  const managerControl = startManagerControl({
+    onShutdown: reason => shutdown(reason)
+  });
   process.once('SIGINT', () => { void shutdown('SIGINT'); });
   process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
 
