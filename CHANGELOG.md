@@ -2,6 +2,19 @@
 
 # Changelog
 
+
+## 2.25.21 — 10/12/2026 · Fluxo unificado e ASTHEN Central
+
+- Aprovação e recusa atualizam o painel já existente em #logs; as decisões deixam de criar um segundo registro de pedido.
+- Recusar um pedido arquiva a conversa e encerra o canal automaticamente, preservando a transcrição.
+- Ao aprovar, o canal permanece aberto. O painel mostra **Fechar ticket**, bloqueado enquanto a entrega não estiver concluída.
+- A decisão edita o cartão original do comprador e remove o QR somente depois da aprovação ou recusa; a edição não apaga anexos por padrão nem cria cartões substitutos.
+- O painel de registro é atualizado na mensagem existente; cópias antigas identificadas no canal são removidas.
+- Padroniza títulos curtos como **Pagamento** e **Nova compra**, remove rodapés redundantes e ajusta a paleta para tons discretos.
+- Reduz mensagens de sucesso no console e deixa medições de desempenho detalhadas opt-in.
+- Adiciona a base da **ASTHEN Central**, aplicativo Windows em Rust/Tauri: bandeja, controles do bot, monitoramento, logs, configurações locais, plugins e atualizações verificadas por SHA-256.
+- A central usa Node.js empacotado, inicia o processo sem janela de CMD e solicita encerramento controlado antes de forçar a parada.
+
 ## 2.25.20 — 10/12/2026 · Identificação de painéis e acabamento de mensagens
 
 - A inicialização agora identifica e atualiza painéis de pedidos existentes pelo ID salvo, marcador do pedido ou link do ticket; não publica substitutos automaticamente.
@@ -693,16 +706,3 @@
 - Primeira estrutura do bot de suporte e loja.
 - Painel de tickets e fluxo básico de pedidos.
 - Configuração inicial para Discord.
-
-## 2.25.21 — 10/12/2026 · Fluxo unificado e ASTHEN Central
-
-- Aprovação e recusa atualizam o painel já existente em #logs; as decisões deixam de criar um segundo registro de pedido.
-- Recusar um pedido arquiva a conversa e encerra o canal automaticamente, preservando a transcrição.
-- Ao aprovar, o canal permanece aberto. O painel mostra **Fechar ticket**, bloqueado enquanto a entrega não estiver concluída.
-- A decisão edita o cartão original do comprador e remove o QR somente depois da aprovação ou recusa; a edição não apaga anexos por padrão nem cria cartões substitutos.
-- O painel de registro é atualizado na mensagem existente; cópias antigas identificadas no canal são removidas.
-- Padroniza títulos curtos como **Pagamento** e **Nova compra**, remove rodapés redundantes e ajusta a paleta para tons discretos.
-- Reduz mensagens de sucesso no console e deixa medições de desempenho detalhadas opt-in.
-- Adiciona a base da **ASTHEN Central**, aplicativo Windows em Rust/Tauri: bandeja, controles do bot, monitoramento, logs, configurações locais, plugins e atualizações verificadas por SHA-256.
-- A central usa Node.js empacotado, inicia o processo sem janela de CMD e solicita encerramento controlado antes de forçar a parada.
-
