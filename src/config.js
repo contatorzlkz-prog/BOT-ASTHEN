@@ -15,23 +15,23 @@ export const CONFIG = {
       geral: '#753389'
     },
     descriptions: {
-      compras: 'Use este atendimento para dúvidas sobre compras, kits e pagamentos. Informe o produto ou pedido que deseja consultar. Não envie comprovantes em canais públicos.',
-      servidor: 'Precisa de ajuda para entrar ou jogar no servidor? Explique o problema, informe seu nick e diga em qual situação aconteceu. A equipe vai orientar você.',
-      bugs: 'Encontrou um erro no servidor? Descreva o que aconteceu, onde aconteceu e o que você esperava. Capturas de tela ajudam a equipe a investigar.',
-      denuncias: 'Use este canal para relatar comportamento inadequado ou suspeitas de trapaça. Informe o nick envolvido, o horário e, se possível, envie provas.',
-      outros: 'Use este atendimento para sugestões e assuntos que não se encaixam nas outras opções. Explique o que precisa e aguarde a equipe.',
-      bug: 'Descreva o problema com contexto e, se possível, inclua uma captura de tela.',
-      hack: 'Informe o jogador, o contexto e o que observou. Envie provas quando possível.',
-      duvida: 'Conte qual é sua dúvida e explique o que está tentando fazer.',
-      geral: 'Explique o motivo do contato e o tipo de ajuda que precisa.'
+      compras: 'Dúvida sobre um kit ou pagamento? Informe o nome do produto ou o número do pedido. Envie comprovantes somente neste canal privado.',
+      servidor: 'Informe seu nick e descreva o problema ao entrar ou jogar. Diga também quando começou.',
+      bugs: 'Descreva o erro, onde aconteceu e o que você esperava que ocorresse. Uma captura de tela pode ajudar.',
+      denuncias: 'Informe o nick envolvido, o que aconteceu e quando. Anexe provas, se tiver.',
+      outros: 'Conte o que você precisa. A equipe encaminhará o assunto.',
+      bug: 'Descreva o erro e diga em que situação ele acontece.',
+      hack: 'Informe o nick, o que você observou e quando aconteceu. Anexe provas, se tiver.',
+      duvida: 'Escreva sua dúvida e o que você está tentando fazer.',
+      geral: 'Explique o assunto para que a equipe possa encaminhar seu atendimento.'
     }
   },
   shop: {
     maxKits: 25,
-    panelDescription: 'Abra o catálogo para consultar os kits disponíveis. Os detalhes, preços e estoque são carregados no momento da consulta.',
-    catalogPrompt: 'Escolha um kit para consultar os detalhes. A compra só começa depois que você confirmar a prévia.',
-    previewPrompt: 'Confira o kit selecionado. Sua identificação Minecraft cadastrada será usada automaticamente.',
-    reviewDescription: 'Confira o kit, o preço e o jogador identificado. Confirme para abrir o ticket privado de pagamento.'
+    panelDescription: 'Kits disponíveis no servidor. Selecione um produto para consultar o valor e iniciar seu pedido.',
+    catalogPrompt: 'Selecione um kit para ver os detalhes e abrir seu pedido.',
+    previewPrompt: 'Confira o kit e o nick Minecraft antes de continuar.',
+    reviewDescription: 'Confira o valor e o nick Minecraft. Ao abrir o ticket, você recebe as instruções para pagar via Pix.'
   },
   tickets: {
     closeDelaySeconds: 3
