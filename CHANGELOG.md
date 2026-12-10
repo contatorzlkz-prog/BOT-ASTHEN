@@ -1,7 +1,12 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.14.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.15.
 
 
 # Changelog
+
+## 2.25.15 — 10/12/2026 · Apresentação da mochila
+
+- Remove a contagem de itens da mochila permanente na prévia e no resumo de compra; ela aparece como concessão permanente, não como kit de itens.
+- Omite a informação de quantidade quando o plugin não envia uma contagem válida, em vez de mostrar avisos técnicos ao cliente.
 
 ## 2.25.14 — 10/12/2026 · Loja e checkout
 
