@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount, hasUnresolvedLegacyPlayerRegistration, updateGuildConfig } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
+import { DEFAULT_MEMBER_ROLE_ID, applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -88,8 +88,11 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
   savePlayerRegistration(registeredId, 'Registered_Player', guildId);
 
   const members = new Map();
+  const role = { id: DEFAULT_MEMBER_ROLE_ID, name: 'Membro', managed: false };
+  updateGuildConfig(guildId, { memberRoleId: DEFAULT_MEMBER_ROLE_ID });
   const guild = {
     id: guildId,
+    roles: { cache: new Map([[role.id, role]]) },
     channels: { cache: new Map() },
     members: { fetch: async () => members }
   };
@@ -99,7 +102,7 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
     nickname: id === registeredId ? 'Registered_Player' : null,
     displayName: id === registeredId ? 'Registered_Player' : 'Unregistered_Player',
     permissions: { has: () => false },
-    roles: { cache: new Map() }
+    roles: { cache: id === registeredId ? new Map([[role.id, role]]) : new Map() }
   });
   members.set(registeredId, makeMember(registeredId));
   members.set('100000000000000032', makeMember('100000000000000032'));
@@ -327,7 +330,7 @@ test('varredura de não registrados envia DM e remove apenas Membro após confir
 test('varredura exige cargo Membro abaixo do bot e permissão Gerenciar cargos', async () => {
   const guildId = '200000000000000092';
   const roleId = '300000000000000092';
-  const role = { id: roleId, managed: false };
+  const role = { id: roleId, name: 'Membro', managed: false };
   updateGuildConfig(guildId, { memberRoleId: roleId });
   const guild = {
     id: guildId,
