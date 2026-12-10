@@ -1,10 +1,6 @@
 <p align="center">
-  <img src="assets/asthen-mark.svg" width="68" height="68" alt="ASTHEN">
+  <img src="assets/asthen-hero.gif" alt="ASTHEN BOT — integração entre Discord e Minecraft Bedrock" width="100%">
 </p>
-
-<h1 align="center">ASTHEN BOT</h1>
-
-<p align="center">Discord e Minecraft Bedrock, conectados.</p>
 
 <p align="center">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.13/ASTHEN-BOT-v2.25.13.zip">
@@ -13,63 +9,91 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/v2.25.13">Notas da versão</a>
-  &nbsp;·&nbsp;
-  <a href="docs/GUIA.md">Guia de instalação</a>
-  &nbsp;·&nbsp;
-  <a href="docs/PLUGIN-INTEGRATION.md">Integração Minecraft</a>
+  <a href="docs/GUIA.md">Instalação e operação</a>
+  &nbsp;&nbsp; <a href="docs/PLUGIN-INTEGRATION.md">Conexão Minecraft</a>
+  &nbsp;&nbsp; <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/issues">Suporte</a>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-2.25.13-753389?style=flat-square" alt="Versão 2.25.13">
-  <img src="https://img.shields.io/badge/Node.js-22%2B-753389?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/contatorzlkz-prog/BOT-ASTHEN/ci.yml?branch=main&style=flat-square&label=CI" alt="CI">
-  </a>
-</p>
+## ASTHEN BOT
 
----
+Atendimento, loja de kits Bedrock e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge**, enquanto tickets privados organizam pagamentos, suporte e histórico dos pedidos.
+
+A identidade visual usa azul-marinho, azul elétrico, ciano e prata — seguindo a direção visual da KeyBytes.
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <img src="assets/icon-ticket.svg" width="28" height="28" alt="">
+      <img src="assets/icon-ticket.svg" width="30" height="30" alt="">
       <br><strong>Atendimento</strong>
-      <br><sub>Tickets privados e transcrições HTML fáceis de consultar.</sub>
+      <br><sub>Tickets privados, histórico cronológico e transcrições HTML.</sub>
     </td>
     <td width="33%" valign="top">
-      <img src="assets/icon-bedrock.svg" width="28" height="28" alt="">
+      <img src="assets/icon-bedrock.svg" width="30" height="30" alt="">
       <br><strong>Loja Bedrock</strong>
-      <br><sub>Kits sincronizados com o plugin e entrega integrada.</sub>
+      <br><sub>Kits reais do plugin, estoque semanal e entrega integrada.</sub>
     </td>
     <td width="33%" valign="top">
-      <img src="assets/icon-shield.svg" width="28" height="28" alt="">
-      <br><strong>Operação</strong>
-      <br><sub>Registro, estoque, pagamentos e auditoria administrativa.</sub>
+      <img src="assets/icon-shield.svg" width="30" height="30" alt="">
+      <br><strong>Controle</strong>
+      <br><sub>Registro Minecraft, auditoria, backups e permissões administrativas.</sub>
     </td>
   </tr>
 </table>
 
-## Instalação rápida · Windows
+## Comandos do Discord
 
-1. Instale o [Node.js 22 ou superior](https://nodejs.org/).
-2. Baixe e extraia o ZIP acima.
-3. Execute `INSTALAR.bat` e informe as credenciais do bot.
-4. Configure o arquivo `.env` e inicie com `INICIAR.bat`.
+Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também verifica essa permissão ao executar a ação.
 
-**Bot e servidor Minecraft no mesmo PC:** use `http://127.0.0.1:8787` na configuração da Bridge. Não precisa de túnel, domínio ou abertura de portas no roteador.
+| Comando | O que faz |
+|---|---|
+| `/kit configurar` | Abre o painel para alterar o nome exibido, a descrição e a imagem dos kits que já chegaram do plugin. Não modifica itens, preço oficial ou disponibilidade no Minecraft. |
+| `/videos publicar link:<URL> frame:<imagem>` | Publica um vídeo do TikTok em `#vídeos-novos`. Use em `#comandos-adm`; a imagem de capa é opcional. |
+| `/backup status` | Lista os backups disponíveis e verifica a integridade dos arquivos. |
+| `/backup criar` | Cria um backup manual do estado do bot. |
+| `/minecraft status` | Exibe o estado da API/Bridge, último contato do plugin, fila de entregas, kits sincronizados e Supabase. |
 
-> Ao atualizar, preserve `.env`, `data/` e `backups/`. Não substitua esses dados pelo conteúdo de um ZIP novo.
+### Verificação de jogadores
 
-<details>
-  <summary><strong>Documentação e suporte</strong></summary>
+| Comando | O que faz |
+|---|---|
+| `+desregistrados` | Mostra uma prévia dos membros sem registro Minecraft confirmado. Não altera cargos. |
+| `+desregistrados confirmar` | Confirma a prévia do mesmo administrador, válida por dois minutos. Envia uma DM e remove somente o cargo `Membro` de quem não possui registro confirmado. Não expulsa nem bane. |
 
-  - [Guia de operação e restauração](docs/GUIA.md)
-  - [Registro de jogadores](docs/REGISTRO-MINECRAFT.md)
-  - [Integração BOT ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md)
-  - [Túneis HTTPS — somente para hosts separados](docs/TUNNEL-SETUP.md)
-  - [Histórico de alterações](CHANGELOG.md)
-  - [Relatar um problema](https://github.com/contatorzlkz-prog/BOT-ASTHEN/issues)
-</details>
+O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A mesma permissão **Administrator** protege as ações feitas pelos botões e menus: aprovar ou recusar compras, fechar tickets, liberar estoque e recuperar entregas. Não existe cargo Staff.
+
+## Instalação no Windows
+
+1. Instale [Node.js 22 ou superior](https://nodejs.org/en/download/).
+2. Baixe o ZIP pelo botão acima e extraia a pasta.
+3. Execute `INSTALAR.bat` e informe o token do bot e o Application ID.
+4. Complete o `.env` com as credenciais do Supabase e o segredo da Bridge.
+5. Inicie com `INICIAR.bat`.
+
+### Bot e Minecraft no mesmo PC host
+
+Use a conexão local no `plugins/DiscordKitBridge/config.yml`:
+
+```yaml
+bridge:
+  enabled: true
+  mode: "poll"
+  secret: "MESMO_DKB_SECRET_DO_BOT"
+  poll:
+    url: "http://127.0.0.1:8787"
+```
+
+O valor de `bridge.secret` precisa ser igual ao `DKB_SECRET` do `.env` do bot. Com os dois processos no mesmo computador, não é necessário túnel, domínio público nem abertura de porta no roteador.
+
+Ao atualizar, preserve os arquivos `.env`, `data/` e `backups/`. Eles guardam credenciais, configurações, registros e a fila persistente.
+
+## Componentes e referências
+
+- **Bot:** [Node.js](https://nodejs.org/docs/latest/api/) · [discord.js 14.27](https://discord.js.org/docs/packages/discord.js/14.27.0)
+- **Servidor e integração:** [PaperMC](https://docs.papermc.io/paper/) · [DiscordKitBridge](https://github.com/ElbsxS1/DiscordKitBridge)
+- **Dados:** [Supabase Docs](https://supabase.com/docs) · [Discord Developer Portal](https://discord.com/developers/applications)
+
+Guias mantidos neste repositório: [operação e restauração](docs/GUIA.md), [registro Minecraft](docs/REGISTRO-MINECRAFT.md) e [configuração da Bridge](docs/PLUGIN-INTEGRATION.md).
+
+**Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
 <p align="center"><sub>ASTHEN BOT · 2.25.13</sub></p>
