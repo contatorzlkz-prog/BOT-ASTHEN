@@ -61,7 +61,6 @@ import {
   makeOrderStaffControls,
   makeApprovedOrderControls,
   makeOrderEmbed,
-  makeOrderLogEmbed,
   makePurchaseReviewControls,
   makePurchaseReviewEmbed,
   makeSupportTicketEmbed,
@@ -79,7 +78,7 @@ import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from './order-messages.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from './order-staff-panels.js';
-import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, publishRequiredOrderLog, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
+import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
 import { RegistrationConfirmationRegistry } from './registration-pending.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
@@ -260,12 +259,18 @@ async function makeOrderStaffPanelPayload(guild, ticket, {
     || finalDeliveryFailures.has(deliveryStatus)
     || pluginFinalTimeout
   );
+  const buttons = makeOrderStaffControls(
+    ticket.channelId,
+    state,
+    freeOfCharge,
+    retryMode,
+    canReleaseStock,
+    ticket.stockReleasedAt === true
+  ).flatMap(row => row.components);
+  if (ticketChannel) buttons.push(...makeChannelLinkRow(ticketChannel).components);
   return {
     embeds: [makeOrderStaffPanelEmbed(ticket, state, detail)],
-    components: [
-      ...makeOrderStaffControls(ticket.channelId, state, freeOfCharge, retryMode, canReleaseStock),
-      ...(ticketChannel ? [makeChannelLinkRow(ticketChannel)] : [])
-    ],
+    components: buttons.length ? [new ActionRowBuilder().addComponents(...buttons.slice(0, 5))] : [],
     allowedMentions: { users: [], roles: [] }
   };
 }
@@ -1581,7 +1586,7 @@ async function showPixKey(interaction) {
   );
 }
 
-async function closeTicket(interaction) {
+async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
   const channelId = getActionTicketChannelId(interaction);
   const ticket = getTicket(channelId);
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
@@ -1612,13 +1617,10 @@ async function closeTicket(interaction) {
   closingTickets.add(channelId);
   let channelDeleted = false;
   try {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!alreadyAcknowledged) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
-      await logsChannel.send({
-        embeds: [makeOrderLogEmbed({ ticket, decision: 'closed_without_result', staffUser: interaction.user })],
-        allowedMentions: { users: [], roles: [] }
-      });
+      // O painel interativo em #logs já é o registro do pedido; não cria um segundo embed.
       updateTicket(channelId, {
         orderStatus: 'closed_without_result',
         closedWithoutResultBy: interaction.user.id,
@@ -1763,79 +1765,54 @@ async function decideOrder(interaction, decision) {
   const config = getGuildConfig(interaction.guildId);
   if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem confirmar ou recusar um pedido.');
   if (ticket.status !== 'open') return replyPrivate(interaction, 'Este pedido já está fechado.');
-  if (ticket.orderStatus !== 'pending') return replyPrivate(interaction, 'Este pedido já foi analisado. Consulte o painel interno para acompanhar o resultado.');
+  if (ticket.orderStatus !== 'pending') return replyPrivate(interaction, 'Este pedido já foi analisado.');
   const releaseDecisionLock = orderDecisionGuard.acquire(channelId);
   if (!releaseDecisionLock) return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro administrador.');
 
   try {
-    const logsChannel = await measureInteractionStage('consulta do canal obrigatório #logs', () => getRequiredOrderLogChannel(
+    const logsChannel = await measureInteractionStage('consulta de #logs', () => getRequiredOrderLogChannel(
       interaction.guild, config.logsChannelId, fetchTextChannel, console
     ));
-    if (!logsChannel) return replyPrivate(interaction, 'O canal #logs não está disponível. A decisão foi interrompida para preservar a auditoria.');
+    if (!logsChannel) return replyPrivate(interaction, 'O painel interno não está disponível em #logs. A decisão foi interrompida.');
+    if (String(interaction.message?.channelId || '') !== String(logsChannel.id)
+        || !isOrderStaffPanelMessage(interaction.message, ticket)) {
+      return replyPrivate(interaction, 'Abra o painel deste pedido em #logs para aprovar ou recusar. Nenhum registro separado será criado.');
+    }
 
     const buyersChannel = decision === 'approved'
-      ? await measureInteractionStage('consulta do canal opcional #compradores', () => getOptionalBuyerAnnouncementChannel(
+      ? await measureInteractionStage('consulta de #compradores', () => getOptionalBuyerAnnouncementChannel(
         interaction.guild, config.buyersChannelId, fetchTextChannel, console
       ))
       : null;
 
-    await interaction.deferUpdate();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     let reservation = null;
     const reservationId = createStockReservationId(channelId);
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
     if (decision === 'approved' && !permanentBackpackOrder) {
       try {
-        reservation = await measureInteractionStage('reserva atômica de estoque no Supabase', () => reserveWeeklyKitStock({
+        reservation = await measureInteractionStage('reserva do estoque', () => reserveWeeklyKitStock({
           guildId: ticket.guildId || interaction.guildId,
           kitId: ticket.kitId,
           requestId: reservationId
         }), 500);
       } catch (error) {
         console.error('[Asthen Stock] Não foi possível reservar o estoque:', error);
-        await interaction.followUp({
-          content: 'Pagamento não aprovado: não foi possível reservar uma das unidades semanais. Confira a conexão com o banco e tente novamente.',
-          flags: MessageFlags.Ephemeral
+        await interaction.editReply({
+          content: 'Pagamento não aprovado: não foi possível reservar uma unidade. Tente novamente após verificar o banco de dados.'
         });
         return;
       }
-
       if (!reservation.ok) {
-        await interaction.followUp({
-          content: 'O limite semanal deste kit foi atingido. Não confirme o pagamento; resolva o pedido com o comprador antes de continuar.',
-          flags: MessageFlags.Ephemeral
+        await interaction.editReply({
+          content: 'O limite semanal deste kit foi atingido. O pedido continua pendente.'
         });
         await interaction.message.edit({
           embeds: [makeOrderStaffPanelEmbed(ticket, 'pending', 'Aprovação bloqueada: não há unidades disponíveis nesta semana.')],
-          components: [
-            ...makeOrderStaffControls(channelId, 'pending', false),
-            makeChannelLinkRow(ticketChannel)
-          ]
+          components: makeOrderStaffControls(channelId, 'pending', Number(ticket.kitPriceCents) === 0)
         }).catch(error => console.warn('[Asthen Stock] Não foi possível atualizar o painel do pedido:', error.message));
         return;
       }
-    }
-
-    const logWritten = await measureInteractionStage('gravação da decisão em #logs', () => publishRequiredOrderLog(logsChannel, {
-      embeds: [makeOrderLogEmbed({ ticket: { ...ticket, orderStatus: decision }, decision, staffUser: interaction.user })],
-      allowedMentions: { users: [], roles: [] }
-    }, console), 500);
-    if (!logWritten) {
-      if (reservation) {
-        try {
-          const released = await releaseWeeklyKitStock({
-            guildId: ticket.guildId || interaction.guildId,
-            requestId: reservationId
-          });
-          if (!released.ok) console.error('[Asthen Stock] Não foi possível confirmar a liberação da reserva após falha do log:', released.reason);
-        } catch (releaseError) {
-          console.error('[Asthen Stock] Falha ao liberar a reserva após erro em #logs:', releaseError);
-        }
-      }
-      await interaction.followUp({
-        content: 'Não consegui registrar a decisão em #logs. O pedido continua pendente e não será aprovado ou recusado.',
-        flags: MessageFlags.Ephemeral
-      });
-      return;
     }
 
     const reviewedAt = new Date().toISOString();
@@ -1863,31 +1840,46 @@ async function decideOrder(interaction, decision) {
 
     if (reservation) await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
     if (decision === 'approved') {
-      await measureInteractionStage('publicação opcional em #compradores', () => publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console));
+      await measureInteractionStage('aviso em #compradores', () => publishBuyerAnnouncement(buyersChannel, ticket, makeBuyerAnnouncement, console));
     }
 
     const updated = getTicket(channelId) || { ...ticket, orderStatus: decision };
     if (decision === 'rejected') {
       await interaction.message.edit({
-        embeds: [makeOrderStaffPanelEmbed(updated, 'rejected', 'Pedido recusado por ' + interaction.user.username + '. O ticket permanece disponível para orientação ao comprador.')],
+        embeds: [makeOrderStaffPanelEmbed(updated, 'rejected', 'Pedido recusado. O ticket será arquivado automaticamente.')],
         components: makeOrderStaffControls(channelId, 'rejected')
       });
-      await ticketChannel.send({
-        content: 'A equipe revisou o pedido e não conseguiu aprová-lo. Consulte o atendimento para receber orientação.',
+
+      await replaceOrderTicketMessage(ticketChannel, updated, {
+        content: 'Pedido recusado. Este atendimento será encerrado e arquivado.',
+        embeds: [],
+        attachments: [],
+        components: [],
         allowedMentions: { users: [ticket.userId], roles: [] }
-      }).catch(() => null);
-    } else {
-      await interaction.message.edit({
-        embeds: [makeOrderStaffPanelEmbed(updated, 'processing', 'Pagamento confirmado por ' + interaction.user.username + '. A entrega foi iniciada.')],
-        components: makeOrderStaffControls(channelId, 'approved')
+      }).catch(error => {
+        console.warn('[Asthen Orders] Não foi possível atualizar o cartão original do pedido recusado:', error.message);
       });
-      await ticketChannel.send({
-        content: 'Pagamento confirmado. A entrega do seu pedido foi iniciada.',
-        allowedMentions: { users: [ticket.userId], roles: [] }
-      }).catch(error => console.warn('[Asthen] Não foi possível notificar a confirmação no ticket:', error.message));
-      void processApprovedDelivery(ticketChannel, updated, { interaction })
-        .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
+
+      await closeTicket(interaction, { alreadyAcknowledged: true });
+      return;
     }
+
+    await interaction.message.edit({
+      embeds: [makeOrderStaffPanelEmbed(updated, 'processing', 'Pagamento confirmado. A entrega foi iniciada.')],
+      components: makeOrderStaffControls(channelId, 'processing')
+    });
+    await replaceOrderTicketMessage(ticketChannel, updated, {
+      content: 'Pagamento confirmado. A entrega do pedido foi iniciada.',
+      embeds: [],
+      attachments: [],
+      components: [],
+      allowedMentions: { users: [ticket.userId], roles: [] }
+    }).catch(error => {
+      console.error('[Asthen Orders] Não foi possível atualizar o cartão original do pagamento:', error);
+    });
+    void processApprovedDelivery(ticketChannel, updated, { interaction })
+      .catch(error => console.error('[Asthen] Falha ao iniciar entrega do kit:', error));
+    await interaction.editReply({ content: 'Pagamento confirmado. O ticket continua aberto até a entrega ser concluída.' });
   } finally {
     releaseDecisionLock();
   }
