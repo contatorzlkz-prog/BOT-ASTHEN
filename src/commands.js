@@ -13,7 +13,7 @@ export const commandDefinitions = [
 
   administratorOnly(new SlashCommandBuilder()
     .setName('cupom')
-    .setDescription('Abre o painel para criar, consultar e excluir cupons da loja.'))
+    .setDescription('Abre o painel para criar, consultar e excluir cupons da loja.')),
 
 
 
