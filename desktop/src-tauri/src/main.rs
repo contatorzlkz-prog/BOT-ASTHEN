@@ -156,6 +156,19 @@ struct UpdateInfo {
     release_url: Option<String>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BotUpdateInfo {
+    available: bool,
+    current_version: String,
+    latest_version: Option<String>,
+    title: Option<String>,
+    notes: Option<String>,
+    asset_url: Option<String>,
+    expected_sha256: Option<String>,
+    release_url: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct GitHubRelease {
     tag_name: String,
@@ -501,6 +514,7 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
 }
 
 fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), String> {
+    let _ = stop_tunnel_inner(app, inner);
     let mut guard = inner.child.lock().map_err(|e| e.to_string())?;
     if let Some(mut child) = guard.take() {
         if let Ok(mut control) = inner.control.lock() {
@@ -559,8 +573,11 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Abrir ASTHEN Central", true, None::<&str>)?;
     let start = MenuItem::with_id(app, "start", "Iniciar bot", true, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", "Parar bot", true, None::<&str>)?;
+    let tunnel_start = MenuItem::with_id(app, "tunnel-start", "Gerar endereço Cloudflare", true, None::<&str>)?;
+    let tunnel_stop = MenuItem::with_id(app, "tunnel-stop", "Encerrar túnel", true, None::<&str>)?;
+    let folder = MenuItem::with_id(app, "folder", "Abrir pasta do bot", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Sair completamente", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &start, &stop, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &start, &stop, &tunnel_start, &tunnel_stop, &folder, &quit])?;
 
     let icon = app.default_window_icon().expect("ícone da central ausente").clone();
     TrayIconBuilder::new()
@@ -580,13 +597,25 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 "stop" => {
                     if let Some(state) = app.try_state::<CentralState>() {
-                        if let Err(error) = stop_bot_inner(app, &state.inner) {
-                            notify(app, "ASTHEN Central", &error);
-                        }
+                        if let Err(error) = stop_bot_inner(app, &state.inner) { notify(app, "ASTHEN Central", &error); }
+                    }
+                }
+                "tunnel-start" => {
+                    if let Some(state) = app.try_state::<CentralState>() {
+                        if let Err(error) = start_tunnel_inner(app, &state.inner) { notify(app, "ASTHEN Central", &error); }
+                    }
+                }
+                "tunnel-stop" => {
+                    if let Some(state) = app.try_state::<CentralState>() { let _ = stop_tunnel_inner(app, &state.inner); }
+                }
+                "folder" => {
+                    if let Some(state) = app.try_state::<CentralState>() {
+                        if let Ok(paths) = get_paths(&state.inner) { let _ = Command::new("explorer.exe").arg(paths.bot).spawn(); }
                     }
                 }
                 "quit" => {
                     if let Some(state) = app.try_state::<CentralState>() {
+                        let _ = stop_tunnel_inner(app, &state.inner);
                         let _ = stop_bot_inner(app, &state.inner);
                     }
                     app.exit(0);
@@ -678,6 +707,310 @@ fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard
         cloudflare_running: state.inner.tunnel.lock().map_err(|error| error.to_string())?.is_some(),
         cloudflare_url: state.inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone(),
     })
+}
+
+
+fn get_cloudflared_path(paths: &RuntimePaths) -> Option<PathBuf> {
+    let local = paths.home.join("cloudflared.exe");
+    if local.is_file() { return Some(local); }
+    let bot_copy = paths.bot.join("cloudflared.exe");
+    if bot_copy.is_file() { return Some(bot_copy); }
+    let mut where_command = Command::new("where.exe");
+    where_command.arg("cloudflared.exe");
+    hide_console(&mut where_command);
+    let output = where_command.output().ok()?;
+    if !output.status.success() { return None; }
+    String::from_utf8_lossy(&output.stdout).lines()
+        .map(str::trim).filter(|line| !line.is_empty())
+        .map(PathBuf::from).find(|path| path.is_file())
+}
+
+fn download_cloudflared(paths: &RuntimePaths) -> Result<PathBuf, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("ASTHEN-Central-Cloudflare")
+        .timeout(Duration::from_secs(180)).build().map_err(|error| error.to_string())?;
+    let release: GitHubRelease = client
+        .get("https://api.github.com/repos/cloudflare/cloudflared/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send().map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?
+        .json().map_err(|error| error.to_string())?;
+    let asset = release.assets.iter().find(|asset| asset.name == "cloudflared-windows-amd64.exe")
+        .ok_or_else(|| "A release oficial do Cloudflare não contém o executável Windows x64.".to_string())?;
+    let expected = asset.digest.as_deref().unwrap_or("").strip_prefix("sha256:")
+        .ok_or_else(|| "A release oficial do Cloudflare não informou SHA-256 para o executável.".to_string())?
+        .to_lowercase();
+    if expected.len() != 64 || !expected.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err("O SHA-256 publicado pelo Cloudflare é inválido.".to_string());
+    }
+    let prefix = format!("https://github.com/cloudflare/cloudflared/releases/download/{}/", release.tag_name);
+    if !asset.browser_download_url.starts_with(&prefix) {
+        return Err("O executável não pertence à release oficial do Cloudflare.".to_string());
+    }
+    let bytes = client.get(&asset.browser_download_url).send().map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?
+        .bytes().map_err(|error| error.to_string())?;
+    if hex::encode(Sha256::digest(&bytes)) != expected {
+        return Err("A verificação SHA-256 do cloudflared falhou; o arquivo foi descartado.".to_string());
+    }
+    fs::create_dir_all(&paths.home).map_err(|error| error.to_string())?;
+    let executable = paths.home.join("cloudflared.exe");
+    let temporary = paths.home.join("cloudflared.exe.tmp");
+    fs::write(&temporary, &bytes).map_err(|error| error.to_string())?;
+    fs::rename(temporary, &executable).map_err(|error| error.to_string())?;
+    Ok(executable)
+}
+
+fn extract_quick_tunnel_url(line: &str) -> Option<String> {
+    let start = line.find("https://")?;
+    let tail = &line[start..];
+    let end = tail.find(|ch: char| ch.is_whitespace() || ch == '"' || ch == '\'' || ch == '\u{1b}')
+        .unwrap_or(tail.len());
+    let value = tail[..end].trim_end_matches(&[')', ']', ',', ';', '.'][..]);
+    if value.starts_with("https://") && value.ends_with(".trycloudflare.com") { Some(value.to_string()) } else { None }
+}
+
+fn read_tunnel_pipe<R: Read + Send + 'static>(reader: R, app: AppHandle, inner: Arc<CentralInner>) {
+    thread::spawn(move || {
+        for line in BufReader::new(reader).lines() {
+            let Ok(value) = line else { break; };
+            if let Some(url) = extract_quick_tunnel_url(&value) {
+                if let Ok(mut current) = inner.tunnel_url.lock() { *current = Some(url.clone()); }
+                let _ = app.emit("cloudflare-url", url.clone());
+                push_log(&app, &inner, "central", &format!("Quick Tunnel ativo: {url}"));
+            } else { push_log(&app, &inner, "cloudflare", &value); }
+        }
+    });
+}
+
+fn start_tunnel_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<String, String> {
+    let paths = get_paths(inner)?;
+    {
+        let mut bot = inner.child.lock().map_err(|error| error.to_string())?;
+        let running = match bot.as_mut() { Some(process) => is_process_running(process)?, None => false };
+        if !running { return Err("Inicie o ASTHEN BOT antes de criar o túnel.".to_string()); }
+    }
+    {
+        let mut tunnel = inner.tunnel.lock().map_err(|error| error.to_string())?;
+        if let Some(process) = tunnel.as_mut() {
+            if is_process_running(process)? {
+                return Ok(inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone().unwrap_or_default());
+            }
+            *tunnel = None;
+        }
+    }
+    let env_values = read_env_file(&paths.bot.join(".env"));
+    if env_values.get("DKB_SECRET").map(String::as_str).unwrap_or("").trim().len() < 32 {
+        return Err("A chave DKB_SECRET ainda não está pronta. Inicie o bot e aguarde a Bridge iniciar.".to_string());
+    }
+    let host = env_values.get("DKB_HOST").map(String::as_str).unwrap_or("127.0.0.1").trim();
+    if host != "127.0.0.1" && host != "localhost" {
+        return Err("Por segurança, o túnel só pode publicar a Bridge vinculada ao computador local.".to_string());
+    }
+    let port = env_values.get("DKB_PORT").map(String::as_str).unwrap_or("8787")
+        .parse::<u16>().map_err(|_| "DKB_PORT inválida no .env.".to_string())?;
+    if port == 0 { return Err("DKB_PORT precisa estar entre 1 e 65535.".to_string()); }
+    let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(3))
+        .build().map_err(|error| error.to_string())?;
+    let response = client.get(format!("http://127.0.0.1:{port}/healthz")).send()
+        .map_err(|_| "A API local ainda não respondeu. Aguarde a Bridge iniciar e tente novamente.".to_string())?;
+    if !response.status().is_success() {
+        return Err("A API local não passou na verificação /healthz. O túnel não foi criado.".to_string());
+    }
+    let executable = match get_cloudflared_path(&paths) { Some(value) => value, None => download_cloudflared(&paths)? };
+    let origin = format!("http://127.0.0.1:{port}");
+    let mut command = Command::new(executable);
+    command.args(["tunnel", "--url", &origin, "--no-autoupdate"])
+        .current_dir(&paths.home).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    hide_console(&mut command);
+    let mut process = command.spawn().map_err(|error| format!("Não foi possível iniciar cloudflared: {error}"))?;
+    if let Some(stdout) = process.stdout.take() { read_tunnel_pipe(stdout, app.clone(), inner.clone()); }
+    if let Some(stderr) = process.stderr.take() { read_tunnel_pipe(stderr, app.clone(), inner.clone()); }
+    *inner.tunnel.lock().map_err(|error| error.to_string())? = Some(process);
+    if let Ok(mut url) = inner.tunnel_url.lock() { *url = None; }
+    push_log(app, inner, "central", "Solicitando endereço temporário do Cloudflare.");
+    let deadline = Instant::now() + Duration::from_secs(35);
+    while Instant::now() < deadline {
+        if let Some(url) = inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone() {
+            notify(app, "Cloudflare ativo", &url);
+            return Ok(url);
+        }
+        let mut guard = inner.tunnel.lock().map_err(|error| error.to_string())?;
+        if let Some(process) = guard.as_mut() {
+            if let Some(status) = process.try_wait().map_err(|error| error.to_string())? {
+                *guard = None;
+                return Err(format!("cloudflared encerrou antes de publicar a URL ({status})."));
+            }
+        }
+        drop(guard);
+        thread::sleep(Duration::from_millis(250));
+    }
+    let mut guard = inner.tunnel.lock().map_err(|error| error.to_string())?;
+    if let Some(mut process) = guard.take() { let _ = process.kill(); let _ = process.wait(); }
+    if let Ok(mut url) = inner.tunnel_url.lock() { *url = None; }
+    Err("O Cloudflare não publicou uma URL em 35 segundos. Verifique a conexão e tente novamente.".to_string())
+}
+
+fn stop_tunnel_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), String> {
+    let mut guard = inner.tunnel.lock().map_err(|error| error.to_string())?;
+    if let Some(mut process) = guard.take() {
+        let _ = process.kill(); let _ = process.wait();
+        if let Ok(mut url) = inner.tunnel_url.lock() { *url = None; }
+        push_log(app, inner, "central", "Túnel Cloudflare encerrado.");
+    } else if let Ok(mut url) = inner.tunnel_url.lock() { *url = None; }
+    Ok(())
+}
+
+#[tauri::command]
+fn start_tunnel(app: AppHandle, state: State<CentralState>) -> Result<String, String> {
+    start_tunnel_inner(&app, &state.inner)
+}
+#[tauri::command]
+fn stop_tunnel(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
+    stop_tunnel_inner(&app, &state.inner)
+}
+
+fn check_bot_updates_blocking(paths: &RuntimePaths) -> Result<BotUpdateInfo, String> {
+    let current_version = fs::read_to_string(paths.bot.join("VERSION.txt"))
+        .unwrap_or_else(|_| "0.0.0".to_string()).trim().to_string();
+    let current = semver::Version::parse(&current_version).unwrap_or_else(|_| semver::Version::new(0,0,0));
+    let client = reqwest::blocking::Client::builder().user_agent("ASTHEN-Central-Bot-Updater")
+        .timeout(Duration::from_secs(25)).build().map_err(|error| error.to_string())?;
+    let releases: Vec<GitHubRelease> = client
+        .get(format!("https://api.github.com/repos/{REPOSITORY}/releases?per_page=50"))
+        .header("Accept", "application/vnd.github+json").send().map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?
+        .json().map_err(|error| error.to_string())?;
+    let latest = releases.into_iter().filter_map(|release| {
+        let version = release.tag_name.strip_prefix("v")?;
+        Some((semver::Version::parse(version).ok()?, release))
+    }).max_by(|a,b| a.0.cmp(&b.0));
+    if let Some((version, release)) = latest {
+        let archive_name = format!("ASTHEN-BOT-v{}.zip", version);
+        if let Some(asset) = release.assets.iter().find(|asset| asset.name == archive_name) {
+            let digest = asset.digest.as_deref().unwrap_or("").strip_prefix("sha256:").unwrap_or("").to_lowercase();
+            if digest.len() != 64 || !digest.chars().all(|ch| ch.is_ascii_hexdigit()) {
+                return Err("A release do bot não contém um SHA-256 válido. A atualização foi bloqueada.".to_string());
+            }
+            return Ok(BotUpdateInfo {
+                available: version > current, current_version,
+                latest_version: Some(version.to_string()), title: release.name, notes: release.body,
+                asset_url: Some(asset.browser_download_url.clone()), expected_sha256: Some(digest),
+                release_url: release.html_url,
+            });
+        }
+    }
+    Ok(BotUpdateInfo {
+        available: false, current_version, latest_version: None, title: None, notes: None,
+        asset_url: None, expected_sha256: None, release_url: None,
+    })
+}
+
+fn remove_managed_bot_files(bot: &Path) -> Result<(), String> {
+    for name in ["src","bot-integration","windows","linux","docs","assets","supabase","test",
+        "package.json","package-lock.json","VERSION.txt","README.md","CHANGELOG.md",
+        "INSTALAR.bat","INICIAR.bat","INICIAR-TUNEL.bat","RESTAURAR.bat","INSTALAR-AUTOSTART.bat","REMOVER-AUTOSTART.bat"] {
+        let target = bot.join(name);
+        if target.is_dir() { fs::remove_dir_all(&target).map_err(|error| format!("Não foi possível substituir {name}: {error}"))?; }
+        else if target.exists() { fs::remove_file(&target).map_err(|error| format!("Não foi possível substituir {name}: {error}"))?; }
+    }
+    Ok(())
+}
+
+fn extract_bot_release(bytes: &[u8], version: &str, staging: &Path) -> Result<(), String> {
+    fs::create_dir_all(staging).map_err(|error| error.to_string())?;
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|error| format!("O ZIP da atualização está inválido: {error}"))?;
+    let expected_root = format!("ASTHEN-BOT-v{version}");
+    let mut extracted = 0usize;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
+        let enclosed = entry.enclosed_name().ok_or_else(|| "O ZIP contém um caminho inseguro.".to_string())?.to_path_buf();
+        let mut components = enclosed.components();
+        let Some(std::path::Component::Normal(root)) = components.next() else { return Err("O ZIP não possui a pasta raiz esperada.".to_string()); };
+        if root.to_string_lossy() != expected_root { continue; }
+        let relative: PathBuf = components.collect();
+        if relative.as_os_str().is_empty() { continue; }
+        if relative.components().any(|component| {
+            let name = component.as_os_str().to_string_lossy();
+            name.eq_ignore_ascii_case(".env") || ["data","backups","backup","credentials","secrets","prompts","node_modules"]
+                .iter().any(|blocked| name.eq_ignore_ascii_case(blocked))
+        }) || relative.file_name().map(|name| name.to_string_lossy().eq_ignore_ascii_case("cloudflared.exe")).unwrap_or(false) {
+            continue;
+        }
+        if entry.unix_mode().map(|mode| mode & 0o170000 == 0o120000).unwrap_or(false) {
+            return Err("O ZIP contém um link simbólico; a atualização foi bloqueada.".to_string());
+        }
+        let target = staging.join(&relative);
+        if entry.is_dir() { fs::create_dir_all(&target).map_err(|error| error.to_string())?; }
+        else {
+            if let Some(parent) = target.parent() { fs::create_dir_all(parent).map_err(|error| error.to_string())?; }
+            let mut output = fs::File::create(&target).map_err(|error| error.to_string())?;
+            std::io::copy(&mut entry, &mut output).map_err(|error| error.to_string())?;
+            extracted += 1;
+        }
+    }
+    if extracted == 0 || !staging.join("src/index.js").is_file() || !staging.join("INICIAR.bat").is_file()
+        || fs::read_to_string(staging.join("VERSION.txt")).unwrap_or_default().trim() != version {
+        return Err("O conteúdo da atualização não passou na validação de estrutura e versão.".to_string());
+    }
+    Ok(())
+}
+
+fn install_bot_update_blocking(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<String, String> {
+    {
+        let mut child = inner.child.lock().map_err(|error| error.to_string())?;
+        if let Some(process) = child.as_mut() {
+            if is_process_running(process)? { return Err("Pare o bot antes de instalar uma atualização.".to_string()); }
+            *child = None;
+        }
+    }
+    let paths = get_paths(inner)?;
+    if !is_bot_folder(&paths.bot) { return Err("Vincule a pasta extraída do bot antes de atualizar.".to_string()); }
+    let update = check_bot_updates_blocking(&paths)?;
+    if !update.available { return Err("O ASTHEN BOT já está na versão mais recente.".to_string()); }
+    let version = update.latest_version.clone().ok_or_else(|| "Versão ausente.".to_string())?;
+    let url = update.asset_url.clone().ok_or_else(|| "Pacote ausente.".to_string())?;
+    let expected = update.expected_sha256.clone().ok_or_else(|| "SHA-256 ausente.".to_string())?;
+    let prefix = format!("https://github.com/{REPOSITORY}/releases/download/v{version}/");
+    if !url.starts_with(&prefix) { return Err("O pacote não pertence à release oficial do ASTHEN BOT.".to_string()); }
+    push_log(app, inner, "central", &format!("Baixando atualização do bot {version}."));
+    let client = reqwest::blocking::Client::builder().user_agent("ASTHEN-Central-Bot-Updater")
+        .timeout(Duration::from_secs(180)).build().map_err(|error| error.to_string())?;
+    let bytes = client.get(&url).send().map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?.bytes().map_err(|error| error.to_string())?;
+    if hex::encode(Sha256::digest(&bytes)) != expected { return Err("O SHA-256 do pacote não confere. Nenhum arquivo foi alterado.".to_string()); }
+    let staging = paths.home.join("updates").join(format!("bot-{version}-{}", now_epoch()));
+    extract_bot_release(&bytes, &version, &staging)?;
+    let current = fs::read_to_string(paths.bot.join("VERSION.txt")).unwrap_or_default().trim().to_string();
+    let backup = paths.backups.join("updates").join(format!("bot-{current}-{}", now_epoch()));
+    copy_directory(&paths.bot, &backup, true)?;
+    remove_managed_bot_files(&paths.bot)?;
+    copy_directory(&staging, &paths.bot, true)?;
+    let mut npm = Command::new("cmd.exe");
+    npm.args(["/D","/S","/C","npm install --no-audit --no-fund"]).current_dir(&paths.bot)
+        .stdout(Stdio::piped()).stderr(Stdio::piped());
+    hide_console(&mut npm);
+    let install = npm.output().map_err(|error| error.to_string())?;
+    if !install.status.success() {
+        remove_managed_bot_files(&paths.bot)?;
+        copy_directory(&backup, &paths.bot, true)?;
+        return Err("As dependências não instalaram; os arquivos anteriores foram restaurados.".to_string());
+    }
+    push_log(app, inner, "central", &format!("ASTHEN BOT atualizado para {version}. Backup salvo em {}.", backup.display()));
+    Ok(version)
+}
+
+#[tauri::command]
+async fn check_bot_updates(state: State<'_, CentralState>) -> Result<BotUpdateInfo, String> {
+    let paths = get_paths(&state.inner)?;
+    tauri::async_runtime::spawn_blocking(move || check_bot_updates_blocking(&paths))
+        .await.map_err(|error| error.to_string())?
+}
+#[tauri::command]
+async fn install_bot_update(app: AppHandle, state: State<'_, CentralState>) -> Result<String, String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || install_bot_update_blocking(&app, &inner))
+        .await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -1018,6 +1351,11 @@ fn main() {
         .manage(CentralState::default())
         .invoke_handler(tauri::generate_handler![
             get_dashboard,
+            check_bot_updates,
+            install_bot_update,
+            start_tunnel,
+            stop_tunnel,
+            select_bot_folder,
             start_bot,
             stop_bot,
             restart_bot,
@@ -1047,7 +1385,7 @@ fn main() {
             let state = app.state::<CentralState>();
             *state.inner.paths.lock().map_err(|_| "state lock poisoned")? = Some(paths);
             push_log(app.handle(), &state.inner, "central", "Central pronta. Vincule a pasta extraída do ASTHEN BOT para iniciar.");
-            create_tray(app)?;            create_tray(app)?;
+            create_tray(app)?;
             Ok(())
         })
         .on_window_event(|window, event| {
