@@ -1,0 +1,70 @@
+name: central-windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - desktop/**
+      - src/**
+      - bot-integration/**
+      - package.json
+      - package-lock.json
+      - VERSION.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ASTHEN Central (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Generate Windows icon
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python desktop/scripts/generate-icon.py
+
+      - name: Build NSIS installer and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop/src-tauri
+          tagName: central-v__VERSION__
+          releaseName: ASTHEN Central v__VERSION__
+          releaseBody: |
+            Aplicativo desktop oficial do ASTHEN BOT.
+            Instalação por usuário, tray do Windows e atualização verificada por SHA-256.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
+
+      - name: Publish stable installer name and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Select-String -Path desktop/src-tauri/Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches.Groups[1].Value
+          $tag = "central-v$version"
+          $built = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $built) { throw "O instalador NSIS não foi encontrado." }
+          $name = "ASTHEN-CENTRAL-v$version-setup.exe"
+          Copy-Item $built.FullName $name -Force
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Set-Content "$name.sha256" -NoNewline
+          gh release upload $tag $name "$name.sha256" --clobber
