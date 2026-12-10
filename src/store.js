@@ -606,6 +606,7 @@ export function reserveCouponUse(guildId, code, userId, subtotalCents) {
   const reservationId = randomUUID();
   const use = {
     id: reservationId,
+    eventId: reservationId,
     userId: String(userId),
     status: 'reserved',
     originalPriceCents: preview.originalPriceCents,
