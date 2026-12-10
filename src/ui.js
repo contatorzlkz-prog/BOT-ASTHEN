@@ -69,7 +69,7 @@ const supportTitles = {
   geral: 'Outro assunto'
 };
 
-const supportColor = () => hexToInt(CONFIG.colors.neutral, 0x596579);
+const supportColor = () => hexToInt(CONFIG.colors.neutral, 0x626979);
 
 function displayKitName(kit) {
   const value = String(kit?.displayName || kit?.name || 'Kit');
@@ -320,7 +320,7 @@ export function makeKitPreviewEmbed(kit) {
   const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
     .setTitle(displayKitName(kit))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Preço indisponível no momento'), inline: true },
@@ -540,7 +540,7 @@ export function makeDeliveryEmbed(result) {
       : pending ? 'Entrega pendente'
         : 'Entrega precisa de revisão';
   return new EmbedBuilder()
-    .setColor(hexToInt(color, 0x596579))
+    .setColor(hexToInt(color, 0x626979))
     .setTitle(title)
     .setDescription(
       String(result.message || 'O resultado foi registrado. Consulte o histórico da solicitação para os detalhes técnicos.') +
@@ -725,7 +725,7 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
     closed: 'Atendimento encerrado'
   };
   return new EmbedBuilder()
-    .setColor(hexToInt(palette, 0x596579))
+    .setColor(hexToInt(palette, 0x626979))
     .setTitle('Pedido · ' + displayKitName({ displayName: ticket.kitDisplayName, name: ticket.kitName || 'Kit' }))
     .setDescription(detail || statusLabels[state] || 'Pedido registrado para acompanhamento da equipe.')
     .addFields(
@@ -776,7 +776,7 @@ export function makeOrderStaffControls(
 
 export function makeBuyerAnnouncement(ticket) {
   return new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.neutral, 0x596579))
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
     .setTitle('Nova compra')
     .setDescription('Kit **' + displayKitName({
       displayName: ticket.kitDisplayName,
