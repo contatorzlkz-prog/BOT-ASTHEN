@@ -658,8 +658,8 @@ async function measureSlowTask(label, task, thresholdMs = 1500) {
     return await task();
   } finally {
     const elapsedMs = Date.now() - startedAt;
-    if (elapsedMs >= thresholdMs) {
-      console.warn('[Asthen Performance] Etapa ' + label + ' levou ' + elapsedMs + ' ms.');
+    if (process.env.ASTHEN_VERBOSE_PERFORMANCE === '1' && elapsedMs >= thresholdMs) {
+      console.info('[Performance] ' + label + ': ' + elapsedMs + ' ms.');
     }
   }
 }
@@ -718,17 +718,11 @@ async function main() {
     for (const guild of readyClient.guilds.cache.values()) {
       try {
         const migration = await measureSlowTask('migração de permissões de tickets em ' + guild.id, () => migrateLegacyTicketPermissions(guild));
-        if (migration.removed) {
-          console.info('[Asthen Permissões] Removida autorização legada em ' + migration.removed + ' ticket(s) de ' + guild.name + '.');
-        }
         if (migration.errors.length) {
           console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
         }
         const permissions = await measureSlowTask('reconciliação de permissões privadas de tickets em ' + guild.id,
           () => reconcileGuildTicketPermissions(guild));
-        if (permissions.updated) {
-          console.info('[Asthen Permissões] Permissões privadas verificadas em ' + permissions.updated + ' ticket(s) de ' + guild.name + '.');
-        }
         if (permissions.failed) {
           console.warn('[Asthen Permissões] Não foi possível atualizar ' + permissions.failed + ' ticket(s) de ' + guild.name + '.');
         }
@@ -813,7 +807,7 @@ async function main() {
         Math.max(0, Number(interaction.__asthenIntentionalWaitMs) || 0)
       );
       const effectiveMs = Math.max(0, elapsedMs - intentionalWaitMs);
-      if (effectiveMs >= 1200) {
+      if (process.env.ASTHEN_VERBOSE_PERFORMANCE === '1' && effectiveMs >= 1200) {
         const intentionalNote = intentionalWaitMs > 0
           ? ' de trabalho + ' + intentionalWaitMs + ' ms de espera intencional (total ' + elapsedMs + ' ms)'
           : ' para concluir';
