@@ -1,6 +1,6 @@
-# Integração — BOT-ASTHEN 2.25.11 + DiscordKitBridge 1.6.0
+# Integração — BOT-ASTHEN 2.25.13 + DiscordKitBridge 1.6.0
 
-Este é o procedimento atual conferido com o código do BOT-ASTHEN 2.25.11 e com o código/configuração do DiscordKitBridge 1.6.0. Os procedimentos de versões antigas ficam separados no fim do documento.
+Este é o procedimento atual conferido com o código do BOT-ASTHEN 2.25.13 e com o código/configuração do DiscordKitBridge 1.6.0. Os procedimentos de versões antigas ficam separados no fim do documento.
 
 ## 1. Arquitetura atual
 
@@ -35,7 +35,7 @@ bridge:
   mode: "poll"
   secret: "MESMO_VALOR_DE_DKB_SECRET"
   poll:
-    url: "https://SEU-HOST-HTTPS"
+    url: "http://127.0.0.1:8787"
     interval-seconds: 3
     max-per-poll: 5
     connect-timeout: 10
@@ -45,11 +45,11 @@ bridge:
       wait-seconds: 20
 ```
 
-Use a URL HTTPS base, sem acrescentar `/plugin/v1` e sem barra final. O túnel ou proxy deve encaminhar para a API local do bot na porta 8787.
+Com o bot e o servidor Paper na mesma máquina, use a URL local `http://127.0.0.1:8787`, sem acrescentar `/plugin/v1` e sem barra final. O plugin atual permite HTTP para loopback e endereços privados; por isso, este cenário não precisa de túnel, HTTPS público ou porta aberta no roteador. Se os dois processos estiverem em máquinas diferentes, use o IP privado do PC do bot e limite o firewall à rede local; para redes distintas, consulte [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
 
 No código atual do plugin, `long-poll.enabled` é habilitado por padrão. A consulta usa `wait-seconds: 20`; o bot aceita `wait_ms` até 25.000 ms. O `http-timeout` precisa ser maior que o tempo de espera; 35 segundos é a configuração recomendada. `connect-timeout: 10` limita o estabelecimento da conexão.
 
-Para publicar a API do computador do bot com HTTPS, consulte [TUNNEL-SETUP.md](TUNNEL-SETUP.md). O processo do bot e o computador que o executa precisam permanecer online.
+O bot e o servidor Paper precisam permanecer online. Para a instalação no mesmo PC host, não inicie nenhum túnel: a conexão loopback é direta. O túnel HTTPS é somente uma alternativa para quando o plugin precisar alcançar o bot por outra rede.
 
 ## 4. Kits e loja Bedrock
 
@@ -132,7 +132,7 @@ A reserva semanal ocorre quando um administrador aprova a compra no Discord, nã
 
 ## 8. Procedimentos legados — não usar em instalações atuais
 
-Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.11 + DiscordKitBridge 1.6.0.
+Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.13 + DiscordKitBridge 1.6.0.
 
 ### Plugin 1.2.0: polling tradicional
 
@@ -146,11 +146,11 @@ As instruções antigas de copiar `asthen-bridge.js` para o plugin ou para uma i
 
 ### Comandos de versões antigas do bot
 
-Referências a `/kit listar`, `/kit editar`, `/configurar` e `/outros` descrevem versões anteriores e não são comandos do BOT-ASTHEN 2.25.11. Use [GUIA.md](GUIA.md) para os comandos atuais.
+Referências a `/kit listar`, `/kit editar`, `/configurar` e `/outros` descrevem versões anteriores e não são comandos do BOT-ASTHEN 2.25.13. Use [GUIA.md](GUIA.md) para os comandos atuais.
 
 ## 9. Checklist da instalação atual
 
-- [ ] O BOT-ASTHEN está na versão 2.25.11 e usa Node.js 22+.
+- [ ] O BOT-ASTHEN está na versão 2.25.13 e usa Node.js 22+.
 - [ ] O DiscordKitBridge instalado é 1.6.0, com Paper/Java compatíveis.
 - [ ] O bot e o plugin usam o mesmo `DKB_SECRET`.
 - [ ] A URL HTTPS aponta para a API do bot na porta 8787.

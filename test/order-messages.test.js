@@ -42,3 +42,28 @@ test('edita o cartão Pix antigo em vez de enviar uma segunda mensagem', async (
   assert.deepEqual(editPayload.embeds, []);
   assert.deepEqual(editPayload.attachments, []);
 });
+
+test('não cria um novo cartão quando a leitura do histórico falha por permissão', async () => {
+  let sent = false;
+  const channel = {
+    messages: {
+      async fetch() {
+        throw Object.assign(new Error('Missing Permissions'), { code: 50013 });
+      }
+    },
+    async send() {
+      sent = true;
+      return { id: 'duplicated-message' };
+    }
+  };
+
+  await assert.rejects(
+    replaceOrderTicketMessage(channel, { channelId: '123456789012345678' }, {
+      content: 'Kit entregue.',
+      components: [],
+      allowedMentions: { users: [], roles: [] }
+    }),
+    error => error.code === 50013
+  );
+  assert.equal(sent, false);
+});

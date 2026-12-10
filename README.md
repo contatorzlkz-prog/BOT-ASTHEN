@@ -5,7 +5,7 @@
 Atendimento privado, catálogo de kits Bedrock e entrega integrada ao **DiscordKitBridge** no servidor Paper.
 
 <p>
-  <img src="https://img.shields.io/badge/ASTHEN-2.25.12-555B63?style=flat-square" alt="ASTHEN BOT 2.25.12">
+  <img src="https://img.shields.io/badge/ASTHEN-2.25.13-555B63?style=flat-square" alt="ASTHEN BOT 2.25.13">
   <img src="https://img.shields.io/badge/Node.js-22%2B-555B63?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 22 ou superior">
   <img src="https://img.shields.io/badge/discord.js-14.27.0-555B63?style=flat-square&logo=discord&logoColor=white" alt="discord.js 14.27.0">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/actions/workflows/ci.yml">
@@ -110,9 +110,9 @@ Consulte [Registro Minecraft](docs/REGISTRO-MINECRAFT.md) para o passo a passo e
 - `/kit configurar` altera somente a apresentação do produto no Discord. Não altera os itens, preço oficial ou estado de venda do plugin.
 - A prévia da loja não exibe a descrição comercial; mantém foto, preço, disponibilidade, estoque e quantidade de itens. O plugin ainda envia a contagem, não os nomes de cada item do kit.
 
-O bot executa a Bridge localmente em `127.0.0.1:8787`; `GET /healthz` verifica somente a disponibilidade HTTP, sem autenticação nem dados de jogadores ou da fila. O iniciador Windows verifica o processo e a API antes de abrir o túnel, e o restaurador preserva o estado original da tarefa agendada. O plugin acessa essa API por uma URL HTTPS de túnel ou proxy reverso. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
+O bot executa a Bridge localmente em `127.0.0.1:8787`. Como o ASTHEN BOT e o servidor Paper ficam no mesmo PC host, configure `bridge.poll.url` como `http://127.0.0.1:8787`: não é necessário Cloudflare Tunnel, Tailscale Funnel, domínio ou abertura de porta no roteador. O plugin atual permite HTTP para endereços locais/privados. `GET /healthz` verifica somente se a API HTTP está viva; não confirma sozinho que o plugin está conectado. `DKB_SECRET` no `.env` do bot precisa corresponder a `bridge.secret` no plugin.
 
-Consulte [Integração BOT-ASTHEN ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md) e [Configuração de túneis HTTPS](docs/TUNNEL-SETUP.md).
+Use [Integração BOT-ASTHEN ↔ DiscordKitBridge](docs/PLUGIN-INTEGRATION.md) para a conexão local. [Configuração de túneis HTTPS](docs/TUNNEL-SETUP.md) fica como alternativa opcional apenas para quando o plugin estiver em outra máquina/rede.
 
 ## Supabase
 
@@ -166,4 +166,4 @@ Substitua os arquivos do programa sem sobrescrever esses dados. Para detalhes de
 
 ---
 
-**ASTHEN BOT · 2.25.12**
+**ASTHEN BOT · 2.25.13**

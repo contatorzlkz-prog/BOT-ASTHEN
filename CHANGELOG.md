@@ -1,7 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.12.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.13.
 
 
 # Changelog
+
+## 2.25.13 — 09/12/2026 · Transcrições e operação local
+
+- Substitui o arquivo de transcrição em texto corrido por um relatório HTML responsivo, com resumo do ticket, mensagens cronológicas, embeds, anexos e IDs técnicos recolhidos em detalhes.
+- Escapa conteúdo fornecido por usuários, valida links HTTP/HTTPS e deixa de expor caminhos locais de arquivos nos relatórios.
+- Reutiliza um único arquivo HTML local por ticket em novas tentativas de exportação.
+- Mantém a política de integridade: histórico ou anexos incompletos continuam impedindo a exclusão do canal.
+- Corrige a busca do cartão Pix antigo para que falhas de permissão ou conexão não sejam tratadas como ausência de mensagem nem gerem cartões duplicados.
+- Atualiza a documentação para conexão local sem túnel quando o bot e o servidor Paper estão na mesma máquina; túneis permanecem como alternativa para redes separadas.
+- Remove prompts históricos do ZIP distribuído, preservando-os no repositório como arquivo de desenvolvimento.
 
 ## 2.25.12 — 09/12/2026 · Registro, loja e estabilidade
 

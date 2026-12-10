@@ -1,6 +1,6 @@
-# Guia operacional do ASTHEN BOT 2.25.12
+# Guia operacional do ASTHEN BOT 2.25.13
 
-Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md); a publicação da API por HTTPS está em [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
+Este guia descreve o código atual. O contrato HTTP da integração está em [PLUGIN-INTEGRATION.md](PLUGIN-INTEGRATION.md). Para bot e servidor Paper no mesmo PC host, use a conexão local; o guia de túnel HTTPS é apenas uma alternativa para redes separadas.
 
 ## 1. Instalação
 
@@ -125,14 +125,16 @@ SUPABASE_TABLE=asthen_bot_state
 
 Use a URL base do projeto. Mantenha a chave secreta apenas no ambiente privado da instalação. O estoque semanal reinicia domingo à 00:00 no horário de Brasília. Abrir catálogo ou ticket não consome estoque; a reserva ocorre quando o pagamento é aprovado.
 
-## 8. DiscordKitBridge e túnel HTTPS
+## 8. DiscordKitBridge e conexão local
 
-O bot já inclui a Bridge em `bot-integration/asthen-bridge.js`; não copie uma Bridge antiga do repositório do plugin. A API local usa por padrão `127.0.0.1:8787`. O DiscordKitBridge acessa essa API por uma URL HTTPS fornecida por túnel ou proxy reverso.
+O bot já inclui a Bridge em `bot-integration/asthen-bridge.js`; não copie uma Bridge antiga do repositório do plugin. Com o ASTHEN BOT e o servidor Paper no mesmo PC host, mantenha a API em `127.0.0.1:8787` e configure no plugin `bridge.poll.url: "http://127.0.0.1:8787"`. Não inicie `INICIAR-TUNEL.bat`, não use Cloudflare/Tailscale e não abra a porta no roteador nesse cenário.
 
-O segredo `DKB_SECRET` é criado e salvo no `.env` do bot quando necessário. Configure o mesmo segredo em `bridge.secret` no plugin e preserve-o nas atualizações.
+O segredo `DKB_SECRET` é criado e salvo no `.env` do bot quando necessário. Configure o mesmo segredo em `bridge.secret` no plugin e preserve-o nas atualizações. `GET /healthz` confirma apenas que a API HTTP está viva; o status do plugin depende de contato autenticado do próprio DiscordKitBridge.
+
+Se bot e Minecraft estiverem em máquinas diferentes na mesma rede privada, configure a Bridge para escutar no IP privado do host e libere a porta 8787 somente para a rede local. Se estiverem em redes distintas, use um túnel/proxy HTTPS conforme [TUNNEL-SETUP.md](TUNNEL-SETUP.md).
 
 - [Contrato e configuração atual](PLUGIN-INTEGRATION.md)
-- [Configuração de Tailscale/Cloudflare](TUNNEL-SETUP.md)
+- [Túnel HTTPS para redes separadas](TUNNEL-SETUP.md)
 
 ## 9. Backups, restauração e manutenção
 
