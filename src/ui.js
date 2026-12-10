@@ -114,8 +114,8 @@ export function makeSupportPanel() {
     .setColor(brandColor())
     .setTitle('Atendimento')
     .setDescription(
-      'Precisa de ajuda? Escolha o assunto no menu abaixo. O bot abrirá um canal privado para você e para a equipe de atendimento.\n\n' +
-      'Explique o que aconteceu e envie prints ou logs quando ajudarem. A equipe continuará a conversa nesse canal.'
+      'Escolha o assunto. Um canal privado será aberto para você conversar com a equipe.\n\n' +
+      'Conte o que aconteceu e envie imagens ou mensagens de erro quando forem úteis.'
     );
 
   const menu = new StringSelectMenuBuilder()
@@ -138,12 +138,11 @@ export function makeShopPanel() {
     .setColor(brandColor())
     .setTitle('Loja ASTHEN')
     .setDescription(
-      CONFIG.shop.panelDescription +
-      '\n\nAbra o catálogo para consultar os kits, preços e disponibilidade atualizados.'
+      CONFIG.shop.panelDescription
     );
   const button = new ButtonBuilder()
     .setCustomId('shop:catalog')
-    .setLabel('Ver kits disponíveis')
+    .setLabel('Abrir catálogo')
     .setStyle(ButtonStyle.Primary);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
 }
@@ -158,7 +157,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('shop:select:' + currentPage)
-    .setPlaceholder(listed.length ? 'Escolha um kit para ver os detalhes...' : 'Nenhum kit disponível')
+    .setPlaceholder(listed.length ? 'Selecione um kit para abrir seu pedido...' : 'Nenhum kit disponível')
     .setMinValues(1)
     .setMaxValues(1);
 
@@ -377,22 +376,30 @@ export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
 
 
 export function makePurchaseReviewEmbed(draft) {
+  const kitDescription = String(draft.kit.description || '').trim();
+  const itemCount = Number.isInteger(draft.kit.itemCount) && draft.kit.itemCount >= 0
+    ? String(draft.kit.itemCount) + (draft.kit.itemCount === 1 ? ' item' : ' itens')
+    : 'Quantidade não informada';
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Confira sua compra')
-    .setDescription(CONFIG.shop.reviewDescription)
+    .setTitle('Resumo do pedido')
+    .setDescription(
+      (kitDescription ? kitDescription.slice(0, 850) + '\n\n' : '') +
+      CONFIG.shop.reviewDescription
+    )
     .addFields(
       { name: 'Kit', value: displayKitName(draft.kit), inline: true },
-      { name: 'Preço', value: String(draft.kit.price), inline: true },
-      { name: 'Identificação Minecraft', value: String(draft.minecraftNick || 'Não cadastrada'), inline: true }
+      { name: 'Valor', value: String(draft.kit.price || 'Preço indisponível'), inline: true },
+      { name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true },
+      { name: 'Itens', value: itemCount, inline: true }
     );
   if (isPermanentBackpackProduct(draft.kit)) {
-    embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
+    embed.addFields({ name: 'Tipo', value: 'Permanente · uma por jogador', inline: true });
   } else if (Number.isInteger(draft.kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque semanal',
       value: draft.kit.weeklyRemaining + '/' + (draft.kit.weeklyLimit || 10) +
-        ' disponíveis no momento. A unidade só é reservada quando a equipe confirma o pagamento.',
+        ' disponíveis. A reserva acontece após a aprovação do pagamento.',
       inline: false
     });
   }
@@ -400,13 +407,12 @@ export function makePurchaseReviewEmbed(draft) {
   if (image) embed.setThumbnail(image);
   return embed;
 }
-
 export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Confirmar pedido').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Abrir ticket de pagamento').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Escolher outro kit').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar compra').setStyle(ButtonStyle.Danger)
   );
 }
 
@@ -530,19 +536,19 @@ export function makeOrderControls() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close')
-      .setLabel('Fechar')
+      .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('order:approve')
-      .setLabel('Confirmar')
+      .setLabel('Aprovar pagamento')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('order:reject')
-      .setLabel('Recusar')
+      .setLabel('Recusar pedido')
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('pix:copy')
-      .setLabel('Copiar Pix')
+      .setLabel('Ver chave Pix')
       .setStyle(ButtonStyle.Primary)
   );
 }
@@ -583,7 +589,7 @@ export function makeCloseRow() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close')
-      .setLabel('Fechar')
+      .setLabel('Fechar ticket')
       .setStyle(ButtonStyle.Secondary)
   );
 }
