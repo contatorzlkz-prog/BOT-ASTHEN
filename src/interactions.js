@@ -10,6 +10,16 @@ import {
 import { randomUUID } from 'node:crypto';
 import {
   appendTicketHistory,
+  createCoupon,
+  deactivateCoupon,
+  finalizeCouponUse,
+  formatBrlCents,
+  listCoupons,
+  listCouponUses,
+  normalizeCouponCode,
+  previewCoupon,
+  releaseCouponUse,
+  reserveCouponUse,
   deletePurchaseDraft,
   findOpenTicket,
   getGuildConfig,
