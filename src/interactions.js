@@ -265,7 +265,7 @@ async function makeOrderStaffPanelPayload(guild, ticket, {
     freeOfCharge,
     retryMode,
     canReleaseStock,
-    ticket.stockReleasedAt === true
+    Boolean(ticket.stockReleasedAt)
   ).flatMap(row => row.components);
   if (ticketChannel) buttons.push(...makeChannelLinkRow(ticketChannel).components);
   return {
@@ -1864,9 +1864,12 @@ async function decideOrder(interaction, decision) {
       return;
     }
 
+    const processingButtons = makeOrderStaffControls(channelId, 'processing')
+      .flatMap(row => row.components);
+    processingButtons.push(...makeChannelLinkRow(ticketChannel).components);
     await interaction.message.edit({
       embeds: [makeOrderStaffPanelEmbed(updated, 'processing', 'Pagamento confirmado. A entrega foi iniciada.')],
-      components: makeOrderStaffControls(channelId, 'processing')
+      components: [new ActionRowBuilder().addComponents(...processingButtons.slice(0, 5))]
     });
     await replaceOrderTicketMessage(ticketChannel, updated, {
       content: 'Pagamento confirmado. A entrega do pedido foi iniciada.',
