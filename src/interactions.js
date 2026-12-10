@@ -266,23 +266,6 @@ function couponDisplayValue(coupon) {
 }
 
 function couponExpiryLabel(coupon) {
-  if (!coupon.expiresAt) return 'sem validade';
-  return new Date(coupon.expiresAt).toLocaleString('pt-BR', {
-    timeZone: 'America/Sao_Paulo'
-  });
-}
-
-function couponUsageCount(coupon) {
-  return (coupon.uses || []).filter(use => use.status === 'redeemed').length;
-}
-
-function couponDisplayValue(coupon) {
-  return coupon.type === 'percent'
-    ? coupon.value + '%'
-    : formatCouponBrlCents(coupon.value);
-}
-
-function couponExpiryLabel(coupon) {
   if (!coupon.expiresAt) return 'Sem vencimento';
   const timestamp = Math.floor(Date.parse(coupon.expiresAt) / 1000);
   return Number.isFinite(timestamp)
