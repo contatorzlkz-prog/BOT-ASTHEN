@@ -67,7 +67,7 @@ test('painel público de kits é fixo e direciona ao catálogo privado', () => {
   for (const panel of [makeShopPanel(), makeShopPanel()]) {
     const button = panel.components[0].components[0].toJSON();
     assert.equal(button.custom_id, 'shop:catalog');
-    assert.equal(button.label, 'Ver kits disponíveis');
+    assert.equal(button.label, 'Abrir catálogo');
     assert.equal(button.type, 2);
   }
 });
