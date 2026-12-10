@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>ASTHEN Central</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="./assets/mark.svg" alt="" class="brand-mark">
+      <div class="brand-copy"><strong>ASTHEN</strong><span>CENTRAL</span></div>
+      <span class="brand-version">BETA</span>
+    </div>
+
+    <div class="workspace-label">GERENCIAMENTO</div>
+    <nav class="side-nav" aria-label="Navegação principal">
+      <button class="nav-item active" data-page="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/></svg>
+        <span>Visão geral</span>
+      </button>
+      <button class="nav-item" data-page="logs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14M5 10h14M5 14.5h9M5 19h7"/><circle cx="3" cy="5.5" r=".5"/><circle cx="3" cy="10" r=".5"/><circle cx="3" cy="14.5" r=".5"/><circle cx="3" cy="19" r=".5"/></svg>
+        <span>Atividade</span><span class="nav-count" id="log-count">0</span>
+      </button>
+      <button class="nav-item" data-page="plugins">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v4M16 4v4M4 9h16v10H4zM9 13h.01M15 13h.01M9 16h6"/></svg>
+        <span>Plugins</span>
+      </button>
+    </nav>
+
+    <div class="workspace-label second-label">PREFERÊNCIAS</div>
+    <nav class="side-nav">
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-1.8 1.8-1.9-1.1-.1-.1-1.6.7-.5 2.1h-2.6l-.5-2.1-1.6-.7-.1.1-1.9 1.1-1.8-1.8 1.1-1.9.1-.1-.7-1.6L2.5 13v-2.6l2.1-.5.7-1.6-.1-.1-1.1-1.9 1.8-1.8 1.9 1.1.1.1 1.6-.7.5-2.1h2.6l.5 2.1 1.6.7.1-.1 1.9-1.1 1.8 1.8-1.1 1.9-.1.1.7 1.6 2.1.5V13l-2.1.5z"/></svg>
+        <span>Configurações</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-footer">
+      <div class="sidebar-avatar">A</div>
+      <div class="sidebar-footer-copy"><strong>Central local</strong><span>Somente neste computador</span></div>
+      <span class="privacy-mark" title="Dados locais"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar" data-tauri-drag-region>
+      <div class="topbar-context" data-tauri-drag-region>
+        <span class="topbar-overline">ASTHEN MC</span>
+        <span class="topbar-divider">/</span>
+        <span id="topbar-page">Visão geral</span>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-status"><i class="status-dot idle" id="topbar-dot"></i><span id="topbar-state">Desconectado</span></span>
+        <div class="window-controls">
+          <button class="window-control" id="minimize-window" title="Minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button class="window-control" id="maximize-window" title="Maximizar" aria-label="Maximizar"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+          <button class="window-control close-window" id="hide-window" title="Ocultar na bandeja" aria-label="Ocultar na bandeja"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content-scroll">
+      <section class="page active" id="page-dashboard">
+        <div class="page-heading">
+          <div><div class="eyebrow">PAINEL DE CONTROLE</div><h1>Visão geral</h1><p>O estado do seu servidor em um só lugar.</p></div>
+          <div class="heading-actions">
+            <span class="last-update" id="last-update">Atualizando...</span>
+            <button class="icon-button" id="refresh-dashboard" title="Atualizar agora"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5A7 7 0 0 0 18.5 15"/></svg></button>
+          </div>
+        </div>
+
+        <div class="update-banner hidden" id="update-banner">
+          <div class="update-symbol"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 20h14"/></svg></div>
+          <div class="update-copy"><strong id="update-title">Nova versão disponível</strong><span id="update-notes">Uma atualização da central está pronta.</span></div>
+          <button class="button button-primary button-small" id="install-update">Atualizar central</button>
+          <button class="icon-button" id="dismiss-update" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+        </div>
+
+        <div class="overview-grid">
+          <article class="status-card hero-card">
+            <div class="card-topline"><span>PROCESSO DO BOT</span><span class="state-chip" id="bot-chip"><i class="status-dot idle"></i> Parado</span></div>
+            <div class="hero-main">
+              <div class="hero-copy"><h2 id="bot-state">ASTHEN está parado</h2><p id="bot-description">Inicie o processo para conectar o bot ao Discord.</p></div>
+              <div class="hero-mark"><img src="./assets/mark.svg" alt=""></div>
+            </div>
+            <div class="hero-metrics">
+              <div><span>RAM</span><strong id="ram-value">—</strong></div>
+              <div><span>CPU</span><strong id="cpu-value">—</strong></div>
+              <div><span>VERSÃO DO BOT</span><strong id="bot-version">—</strong></div>
+              <div><span>PROCESSO</span><strong id="pid-value">—</strong></div>
+            </div>
+            <div class="hero-actions">
+              <button class="button button-primary" id="start-bot"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></svg>Iniciar bot</button>
+              <button class="button button-secondary" id="restart-bot"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5A7 7 0 0 0 18.5 15"/></svg>Reiniciar</button>
+              <button class="button button-quiet" id="stop-bot" disabled><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Parar</button>
+            </div>
+          </article>
+
+          <article class="status-card connection-card">
+            <div class="card-heading"><div class="card-icon discord-icon"><svg viewBox="0 0 24 24"><path d="M19.4 6.2A17 17 0 0 0 15.2 5l-.5 1a15 15 0 0 0-5.4 0l-.5-1a17 17 0 0 0-4.2 1.2C2 10 1.3 13.7 1.7 17.3a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3c3.3 1.5 7 1.5 10.3 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.2-.8-7.8-3.6-11.1ZM8.7 14.7c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></div><span class="card-kicker">DISCORD</span></div>
+            <div class="connection-main"><strong id="discord-state">Desconectado</strong><span id="discord-detail">Aguardando inicialização</span></div>
+            <div class="connection-foot"><span id="guild-count">0 servidores</span><span class="connection-indicator" id="discord-indicator"></span></div>
+          </article>
+
+          <article class="status-card connection-card">
+            <div class="card-heading"><div class="card-icon minecraft-icon"><svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21M8 5.3l8 4.5"/></svg></div><span class="card-kicker">MINECRAFT BEDROCK</span></div>
+            <div class="connection-main"><strong id="minecraft-state">Desconectado</strong><span id="minecraft-detail">Plugin ainda não respondeu</span></div>
+            <div class="connection-foot"><span id="queue-count">0 pedidos na fila</span><span class="connection-indicator" id="minecraft-indicator"></span></div>
+          </article>
+        </div>
+
+        <div class="section-heading"><div><h2>Desempenho</h2><p>Consumo do processo do bot nesta máquina.</p></div><span class="live-label"><i></i> AO VIVO</span></div>
+        <div class="performance-grid">
+          <article class="chart-card">
+            <div class="chart-header"><div><span>MEMÓRIA</span><strong id="ram-chart-value">—</strong></div><span class="chart-unit">MB</span></div>
+            <canvas id="ram-chart" aria-label="Histórico de memória"></canvas>
+            <div class="chart-footer"><span>Uso de RAM do processo</span><span id="ram-chart-average">Aguardando dados</span></div>
+          </article>
+          <article class="chart-card">
+            <div class="chart-header"><div><span>PROCESSADOR</span><strong id="cpu-chart-value">—</strong></div><span class="chart-unit">%</span></div>
+            <canvas id="cpu-chart" aria-label="Histórico de CPU"></canvas>
+            <div class="chart-footer"><span>Uso de CPU do processo</span><span id="cpu-chart-average">Aguardando dados</span></div>
+          </article>
+        </div>
+
+        <div class="bottom-grid">
+          <article class="simple-card">
+            <div class="section-heading compact"><div><h2>Integrações</h2><p>Conexões essenciais do ASTHEN.</p></div><button class="text-button" data-page="settings">Configurar</button></div>
+            <div class="integration-row"><div class="integration-icon db-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></div><div class="integration-copy"><strong>Supabase</strong><span id="supabase-state">Verificação local</span></div><span class="mini-status" id="supabase-indicator"></span></div>
+            <div class="integration-row"><div class="integration-icon plugin-icon"><svg viewBox="0 0 24 24"><path d="M8 4v4M16 4v4M4 9h16v10H4zM9 13h.01M15 13h.01"/></svg></div><div class="integration-copy"><strong>Plugins locais</strong><span id="plugin-summary">Nenhum plugin carregado</span></div><button class="text-button" data-page="plugins">Gerenciar</button></div>
+          </article>
+          <article class="simple-card quick-card">
+            <div class="section-heading compact"><div><h2>Acesso rápido</h2><p>Pastas e arquivos locais.</p></div></div>
+            <button class="quick-action" id="open-bot-folder"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span><strong>Pasta do bot</strong><small>Arquivos da instalação</small></span><svg class="arrow-icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="quick-action" id="open-data-folder"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span><span><strong>Dados e backups</strong><small>Estado e cópias de segurança</small></span><svg class="arrow-icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="page-logs">
+        <div class="page-heading"><div><div class="eyebrow">ACOMPANHAMENTO</div><h1>Atividade</h1><p>Eventos relevantes do processo. Mensagens repetitivas ficam fora do painel principal.</p></div><div class="heading-actions"><button class="button button-secondary button-small" id="refresh-logs">Atualizar</button><button class="button button-quiet button-small" id="clear-logs">Limpar histórico</button></div></div>
+        <div class="logs-toolbar"><div class="filter-segment"><button class="filter-button active" data-filter="important">Importantes</button><button class="filter-button" data-filter="all">Todos</button><button class="filter-button" data-filter="error">Erros</button></div><span id="logs-total">0 registros</span></div>
+        <div class="logs-panel"><div class="logs-header"><span>HORÁRIO</span><span>ORIGEM</span><span>EVENTO</span><span>NÍVEL</span></div><div id="logs-list" class="logs-list"><div class="empty-state">Nenhum evento registrado nesta execução.</div></div></div>
+      </section>
+
+      <section class="page" id="page-plugins">
+        <div class="page-heading"><div><div class="eyebrow">EXTENSÕES LOCAIS</div><h1>Plugins</h1><p>Adicione módulos próprios ao bot sem alterar o núcleo do ASTHEN.</p></div><div class="heading-actions"><button class="button button-secondary button-small" id="open-plugins-folder">Abrir pasta de plugins</button></div></div>
+        <div class="plugin-note"><span class="note-symbol"><svg viewBox="0 0 24 24"><path d="M12 3 21 19H3z"/><path d="M12 9v4m0 3h.01"/></svg></span><p>Plugins executam código local com as permissões do bot. Instale somente módulos de uma fonte em que confia. Alterações de ativação entram em vigor após reiniciar o bot.</p></div>
+        <div class="plugins-list" id="plugins-list"><div class="empty-state">Carregando extensões...</div></div>
+        <div class="plugin-footer"><span id="plugin-count">0 plugins</span><span>Manifesto: <code>plugin.json</code> · Entrada: <code>index.js</code></span></div>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="page-heading"><div><div class="eyebrow">PREFERÊNCIAS LOCAIS</div><h1>Configurações</h1><p>Conexões do Discord, banco de dados e integração Minecraft.</p></div></div>
+        <form class="settings-form" id="settings-form">
+          <div class="settings-section">
+            <div class="settings-title"><div class="settings-icon"><svg viewBox="0 0 24 24"><path d="M19.4 6.2A17 17 0 0 0 15.2 5l-.5 1a15 15 0 0 0-5.4 0l-.5-1a17 17 0 0 0-4.2 1.2C2 10 1.3 13.7 1.7 17.3a17 17 0 0 0 5.2 2.6l1.1-1.8-1.7-.8.4-.3c3.3 1.5 7 1.5 10.3 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.5-4.2-.8-7.8-3.6-11.1Z"/></svg></div><div><h2>Discord</h2><p>Credenciais usadas para conectar o bot ao seu servidor.</p></div></div>
+            <label class="field"><span>Token do bot</span><input type="password" id="discord-token" autocomplete="new-password" placeholder="Salvo localmente · deixe vazio para manter"><small id="token-state">Ainda não configurado</small></label>
+            <div class="field-row"><label class="field"><span>ID da aplicação</span><input type="text" id="client-id" inputmode="numeric" placeholder="Application ID"></label><label class="field"><span>ID do servidor (opcional)</span><input type="text" id="guild-id" inputmode="numeric" placeholder="Guild ID"></label></div>
+          </div>
+          <div class="settings-section">
+            <div class="settings-title"><div class="settings-icon db-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></div><div><h2>Supabase</h2><p>Necessário para o estoque semanal e sincronização remota.</p></div></div>
+            <label class="field"><span>URL do projeto</span><input type="url" id="supabase-url" placeholder="https://seu-projeto.supabase.co"></label>
+            <label class="field"><span>Chave secreta do projeto</span><input type="password" id="supabase-key" autocomplete="new-password" placeholder="Salvo localmente · deixe vazio para manter"><small id="supabase-key-state">Opcional durante a configuração inicial</small></label>
+          </div>
+          <div class="settings-section">
+            <div class="settings-title"><div class="settings-icon minecraft-icon"><svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21"/></svg></div><div><h2>Minecraft Bedrock</h2><p>Segredo compartilhado com o plugin DiscordKitBridge.</p></div></div>
+            <label class="field"><span>Chave de integração (opcional)</span><input type="password" id="bridge-secret" autocomplete="new-password" placeholder="Gerada automaticamente se ficar vazia"><small id="bridge-state">A chave nunca é exibida depois de salva.</small></label>
+          </div>
+          <div class="settings-bottom"><p>As credenciais ficam no perfil local do Windows, fora do instalador e do GitHub.</p><button class="button button-primary" type="submit" id="save-settings">Salvar configurações</button></div>
+        </form>
+      </section>
+
+      <footer class="app-footer"><span>ASTHEN Central <b id="manager-version">0.1.0</b></span><span>Executando localmente neste computador</span></footer>
+    </div>
+  </main>
+</div>
+<div class="toast-region" id="toast-region" aria-live="polite"></div>
+</body>
+</html>
