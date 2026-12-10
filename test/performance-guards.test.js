@@ -46,7 +46,7 @@ test('bot registra interações, etapas de inicialização e gravações lentas'
 
 test('fechamento só tenta editar a resposta antes de excluir o canal e preserva transcrição incompleta', () => {
   const source = read('src/interactions.js');
-  const close = functionBlock(source, 'async function closeTicket(interaction)', 'async function decideOrder');
+  const close = functionBlock(source, 'async function closeTicket(interaction,', 'async function decideOrder');
   const deleteCall = close.indexOf('await archiveAndDeleteTicket(');
   const preDeleteReply = close.indexOf('await interaction.editReply({ content: finalMessage })');
 
@@ -71,7 +71,7 @@ test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção 
   assert.doesNotMatch(orderControls, /pix:copy|ticket:close/);
   assert.match(ui, /export function makePixCopyControls\(\)/);
   assert.match(ui, /setCustomId\('pix:copy'\)/);
-  assert.match(ui, /export function makeOrderStaffControls\(ticketId/);
+  assert.match(ui, /export function makeOrderStaffControls\(\s*ticketId/);
   assert.match(permissions, /'order:approve'/);
   assert.match(permissions, /'order:reject'/);
   assert.match(permissions, /PermissionFlagsBits\.Administrator/);
@@ -105,7 +105,7 @@ test('telemetria separa Discord, Supabase, Bridge e espera intencional do fecham
 test('tentativas repetidas de exportação reutilizam os IDs de auditoria e não criam eventos duplicados', () => {
   const interactions = read('src/interactions.js');
   const transcripts = read('src/transcripts.js');
-  const close = functionBlock(interactions, 'async function closeTicket(interaction)', 'async function decideOrder');
+  const close = functionBlock(interactions, 'async function closeTicket(interaction,', 'async function decideOrder');
   assert.match(close, /previousExport:/);
   assert.match(close, /onProgress:/);
   assert.match(close, /transcript-incomplete:' \+ channelId/);
