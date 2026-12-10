@@ -190,6 +190,12 @@ fn push_log(app: &AppHandle, inner: &Arc<CentralInner>, source: &str, line: &str
         "info"
     };
 
+    // Por padrão, a central guarda eventos importantes. O fluxo completo é opt-in.
+    if level == "info" && source != "central"
+        && std::env::var("ASTHEN_VERBOSE_LOGS").as_deref() != Ok("1") {
+        return;
+    }
+
     let entry = LogEntry {
         id: inner.sequence.fetch_add(1, Ordering::Relaxed),
         timestamp: now_epoch(),
@@ -393,6 +399,7 @@ fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, St
         .env("ASTHEN_BACKUP_DIR", &paths.backups)
         .env("ASTHEN_MANAGER_MODE", "1")
         .env("ASTHEN_VERBOSE_PERFORMANCE", "0")
+        .env("ASTHEN_VERBOSE_LOGS", vars.get("ASTHEN_VERBOSE_LOGS").map(String::as_str).unwrap_or("0"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
