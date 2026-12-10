@@ -20,9 +20,12 @@
 - Adiciona `+desregistrados` com prévia e confirmação de até 2 minutos; ao executar, envia lembrete por DM e remove somente o cargo `Membro` de quem não tem registro confirmado. Bots e registros antigos ambíguos são preservados.
 - Documenta o `Message Content Intent` obrigatório para reconhecer o comando com prefixo e os requisitos de `Administrator`, `Gerenciar cargos` e hierarquia.
 - Limpa a prévia do catálogo: oculta a descrição comercial e mantém imagem, preço e disponibilidade, exibindo a quantidade de itens recebida do plugin (não os nomes individuais, que a Bridge ainda não transmite).
-- Recupera o cargo `Membro` pelo ID confirmado `1548836149672288260`, aceita fallback somente pelos nomes exatos Membro/Membros e corrige IDs antigos salvos na configuração.
+- Recupera o cargo `Membro` pelo ID confirmado `1548836149672288260`; valida os cargos personalizados e faz fallback pelos nomes exatos Membro/Membros, sem aceitar um ID antigo que aponte para outro cargo.
 - Migra registros antigos somente quando a chave identifica explicitamente servidor e conta Discord; cria backup antes da escrita e preserva registros sem servidor identificável.
 - Reprocessa a sincronização de apelidos depois que a hierarquia do cargo do bot muda, mantendo a exceção do proprietário do servidor.
+- Reconcilia permissões de tickets antigos ainda existentes no Discord, limitando os overwrites explícitos ao proprietário e ao bot; administradores continuam com acesso pela permissão nativa.
+- Adiciona `GET /healthz` público e mínimo, sem autenticação nem dados internos, para validar apenas a disponibilidade HTTP antes de abrir o túnel.
+- Atualiza os scripts Windows do Quick Tunnel e restauração; o restaurador detecta e preserva o estado da tarefa automática (habilitada, desabilitada ou ausente).
 - Valida a versão em todos os metadados e gera ZIP determinístico com auditoria de conteúdo; a publicação não substitui tags ou releases existentes.
 
 ## 2.25.11 — 02/12/2026 · Tema roxo e resposta mais rápida
