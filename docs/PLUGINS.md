@@ -2,7 +2,7 @@
 
 A central permite instalar módulos próprios em:
 
-`%LOCALAPPDATA%\ASTHEN Central\data\plugins\`
+`%LOCALAPPDATA%\br.com.asthen.central\data\plugins\`
 
 Cada plugin fica em uma pasta com o mesmo ID declarado no manifesto:
 
