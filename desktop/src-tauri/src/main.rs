@@ -330,7 +330,9 @@ fn sync_bot_bundle(resource_dir: &Path, paths: &RuntimePaths) -> Result<(), Stri
         return Err("O Node.js local não foi encontrado no pacote da central.".to_string());
     }
     let installed_version = fs::read_to_string(paths.bot.join("VERSION.txt")).unwrap_or_default();
-    if installed_version.trim() != source_version || !paths.bot.join("src/index.js").exists() {
+    if installed_version.trim() != source_version
+        || !paths.bot.join("src/index.js").exists()
+        || !paths.bot.join("node.exe").exists() {
         copy_directory(&source, &paths.bot, true)?;
     }
     fs::create_dir_all(&paths.data).map_err(|e| e.to_string())?;
