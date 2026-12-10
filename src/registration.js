@@ -488,7 +488,7 @@ export async function sweepUnregisteredMembers(guild, { execute = false } = {}) 
     .setDescription(
       'Falta vincular seu nick Minecraft. Abra #registro, confirme seu nick e conclua o cadastro para liberar o acesso de Membro.'
     )
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' })
+    .setFooter({ text: 'Minecraft Bedrock' })
     .setTimestamp();
 
   const reminderPayload = {
