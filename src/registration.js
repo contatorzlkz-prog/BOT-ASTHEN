@@ -252,12 +252,12 @@ export async function refreshRegistrationPanel(guild) {
   }
 
   let matches = [];
-  if (!message) {
-    try {
-      const recent = await channel.messages.fetch({ limit: 100 });
-      matches = Array.from(recent.values()).filter(isRegistrationPanel);
-      message = matches[0] || null;
-    } catch (error) {
+  try {
+    const recent = await channel.messages.fetch({ limit: 100 });
+    matches = Array.from(recent.values()).filter(isRegistrationPanel);
+    if (!message) message = matches[0] || null;
+  } catch (error) {
+    if (!message) {
       console.warn('[Asthen Registro] Não foi possível localizar o painel existente; nenhuma cópia foi publicada:', error.message);
       return false;
     }
