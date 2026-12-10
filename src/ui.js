@@ -313,21 +313,29 @@ export function makeKitStoreDeleteControls(kit) {
 }
 
 export function makeKitPreviewEmbed(kit) {
+  const permanentBackpack = isPermanentBackpackProduct(kit);
+  const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle(displayKitName(kit))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Não definido no Minecraft'), inline: true },
-      { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true },
-      {
-        name: 'Itens no kit',
-        value: Number.isInteger(kit.itemCount) && kit.itemCount >= 0
-          ? String(kit.itemCount) + (kit.itemCount === 1 ? ' item cadastrado no Minecraft.' : ' itens cadastrados no Minecraft.')
-          : 'Quantidade não informada pelo plugin.',
-        inline: false
-      }
+      { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
     );
-  if (isPermanentBackpackProduct(kit)) {
+
+  // Mochila é uma concessão permanente, não um kit físico com itens contáveis.
+  // Quantidades ausentes também são omitidas em vez de exibir um aviso técnico.
+  if (!permanentBackpack && hasItemCount) {
+    embed.addFields({
+      name: 'Itens no kit',
+      value: String(kit.itemCount) + (kit.itemCount === 1
+        ? ' item cadastrado no Minecraft.'
+        : ' itens cadastrados no Minecraft.'),
+      inline: false
+    });
+  }
+
+  if (permanentBackpack) {
     embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
   } else if (Number.isInteger(kit.weeklyRemaining)) {
     embed.addFields({
@@ -341,7 +349,6 @@ export function makeKitPreviewEmbed(kit) {
   if (image) embed.setImage(image);
   return embed;
 }
-
 export function makeKitPreviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
@@ -376,10 +383,10 @@ export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
 
 
 export function makePurchaseReviewEmbed(draft) {
-  const kitDescription = String(draft.kit.description || '').trim();
-  const itemCount = Number.isInteger(draft.kit.itemCount) && draft.kit.itemCount >= 0
-    ? String(draft.kit.itemCount) + (draft.kit.itemCount === 1 ? ' item' : ' itens')
-    : 'Quantidade não informada';
+  const kit = draft.kit;
+  const permanentBackpack = isPermanentBackpackProduct(kit);
+  const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
+  const kitDescription = String(kit.description || '').trim();
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Resumo do pedido')
@@ -388,22 +395,30 @@ export function makePurchaseReviewEmbed(draft) {
       CONFIG.shop.reviewDescription
     )
     .addFields(
-      { name: 'Kit', value: displayKitName(draft.kit), inline: true },
-      { name: 'Valor', value: String(draft.kit.price || 'Preço indisponível'), inline: true },
-      { name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true },
-      { name: 'Itens', value: itemCount, inline: true }
+      { name: 'Kit', value: displayKitName(kit), inline: true },
+      { name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true },
+      { name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true }
     );
-  if (isPermanentBackpackProduct(draft.kit)) {
+
+  if (!permanentBackpack && hasItemCount) {
+    embed.addFields({
+      name: 'Itens',
+      value: String(kit.itemCount) + (kit.itemCount === 1 ? ' item' : ' itens'),
+      inline: true
+    });
+  }
+
+  if (permanentBackpack) {
     embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
-  } else if (Number.isInteger(draft.kit.weeklyRemaining)) {
+  } else if (Number.isInteger(kit.weeklyRemaining)) {
     embed.addFields({
       name: 'Estoque semanal',
-      value: draft.kit.weeklyRemaining + '/' + (draft.kit.weeklyLimit || 10) +
+      value: kit.weeklyRemaining + '/' + (kit.weeklyLimit || 10) +
         ' disponíveis. A reserva acontece após a aprovação do pagamento.',
       inline: false
     });
   }
-  const image = safeImageUrl(draft.kit.imageUrl);
+  const image = safeImageUrl(kit.imageUrl);
   if (image) embed.setThumbnail(image);
   return embed;
 }
