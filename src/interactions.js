@@ -756,10 +756,11 @@ async function switchPurchaseKit(interaction, requestedRevision) {
 
 
 async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platform, coupon = null) {
+  const freeOfCharge = Number(kit.priceCents) === 0;
   const message = await channel.send({
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform, coupon })],
-    files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
-    components: [makeOrderControls()],
+    files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
+    components: [makeOrderControls({ freeOfCharge })],
     allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
