@@ -353,10 +353,6 @@ export async function sweepUnregisteredMembers(guild, { execute = false } = {}) 
   }
 
   const config = getGuildConfig(guild.id);
-  if (!config.memberRoleId) {
-    throw new Error('O cargo Membro não está configurado. Confira o ID do cargo antes de continuar.');
-  }
-
   const role = await resolveMemberRole(guild, config);
   if (!role) {
     throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
