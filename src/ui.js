@@ -364,7 +364,7 @@ export function makeKitPreviewControls(draft) {
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('shop:kit-confirm:' + revision)
-      .setLabel('Confirmar kit')
+      .setLabel('Continuar')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('shop:cancel:' + revision)
@@ -441,12 +441,12 @@ export function makePurchaseReviewEmbed(draft) {
 export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Abrir ticket de pagamento').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Escolher outro kit').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar compra').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Finalizar compra').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId((draft.coupon ? 'shop:coupon-remove:' : 'shop:coupon:') + revision)
-      .setLabel(draft.coupon ? 'Remover cupom' : 'Aplicar cupom')
+      .setLabel(draft.coupon ? 'Remover cupom' : 'Adicionar cupom')
       .setStyle(ButtonStyle.Secondary)
   );
 }
