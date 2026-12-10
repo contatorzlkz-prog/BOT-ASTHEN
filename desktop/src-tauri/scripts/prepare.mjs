@@ -22,12 +22,18 @@ for (const filename of ['package.json', 'package-lock.json', 'VERSION.txt']) {
 }
 fs.copyFileSync(process.execPath, path.join(resourceDirectory, 'node.exe'));
 
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const install = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], {
-  cwd: resourceDirectory,
-  stdio: 'inherit',
-  windowsHide: true
-});
+const install = process.platform === 'win32'
+  ? spawnSync(process.env.ComSpec || 'cmd.exe', [
+      '/d', '/s', '/c', 'npm ci --omit=dev --no-audit --no-fund'
+    ], {
+      cwd: resourceDirectory,
+      stdio: 'inherit',
+      windowsHide: true
+    })
+  : spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], {
+      cwd: resourceDirectory,
+      stdio: 'inherit'
+    });
 if (install.error) throw install.error;
 if (install.status !== 0) {
   throw new Error('Falha ao preparar as dependências locais do bot. Código: ' + install.status);
