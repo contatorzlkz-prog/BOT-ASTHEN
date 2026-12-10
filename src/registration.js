@@ -15,6 +15,9 @@ const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
 
 const FLAGS = PermissionsBitField.Flags;
 
+// ID confirmado do cargo Membro do servidor ASTHEN.
+export const DEFAULT_MEMBER_ROLE_ID = '1548836149672288260';
+
 export function validateMinecraftNick(value) {
   const nick = String(value ?? '');
   return nick === nick.trim() && /^[A-Za-z0-9_. ]{1,32}$/.test(nick);
@@ -23,6 +26,35 @@ export function validateMinecraftNick(value) {
 const REGISTRATION_MANAGER_NAMES = new Set([
   'proprietario', 'gerhost', 'gerdiscord', 'gerserver'
 ]);
+
+export function findMemberRole(roles, configuredRoleId = null) {
+  const cache = roles?.cache || roles;
+  for (const roleId of [...new Set([DEFAULT_MEMBER_ROLE_ID, configuredRoleId].filter(Boolean).map(String))]) {
+    const role = cache?.get?.(roleId);
+    if (role) return role;
+  }
+  const values = typeof cache?.values === 'function' ? [...cache.values()] : Array.isArray(cache) ? cache : [];
+  return values.find(role => ['membro', 'membros'].includes(normalizeRegistrationRoleName(role?.name))) || null;
+}
+
+async function resolveMemberRole(guild, config) {
+  let role = findMemberRole(guild.roles, config.memberRoleId);
+  if (!role && typeof guild.roles?.fetch === 'function') {
+    for (const roleId of [...new Set([DEFAULT_MEMBER_ROLE_ID, config.memberRoleId].filter(Boolean).map(String))]) {
+      role = await guild.roles.fetch(roleId).catch(() => null);
+      if (role) break;
+    }
+  }
+  if (!role && typeof guild.roles?.fetch === 'function') {
+    await guild.roles.fetch().catch(() => null);
+    role = findMemberRole(guild.roles, config.memberRoleId);
+  }
+  if (role && String(config.memberRoleId || '') !== String(role.id)) {
+    updateGuildConfig(guild.id, { memberRoleId: role.id });
+    console.info('[Asthen Registro] Cargo Membro recuperado e configuração corrigida: ' + role.id);
+  }
+  return role;
+}
 
 function normalizeRegistrationRoleName(value) {
   return String(value || '')
@@ -90,10 +122,11 @@ async function updateMemberTicketVisibility(member, registered, config = getGuil
 }
 
 async function updateMemberRole(member, shouldHaveRole, config) {
-  if (!config.memberRoleId) return null;
-  const role = member.guild.roles.cache.get(config.memberRoleId)
-    || await member.guild.roles.fetch(config.memberRoleId).catch(() => null);
-  if (!role) throw new Error('O cargo de membro configurado não existe mais.');
+  const role = await resolveMemberRole(member.guild, config);
+  if (!role) {
+    throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
+      ' ou mantenha um cargo chamado Membro no servidor.');
+  }
   const hasRole = member.roles.cache.has(role.id);
   if (hasRole === shouldHaveRole) return null;
 
@@ -287,6 +320,25 @@ export async function reconcileGuildMembers(guild) {
 }
 
 
+export async function reconcileRegisteredNicknames(guild) {
+  const members = await guild.members.fetch();
+  let checked = 0;
+  let updated = 0;
+  let pending = 0;
+  for (const member of members.values()) {
+    const record = getPlayerRegistration(member.id, guild.id);
+    if (!record?.minecraft_nick || member.nickname === record.minecraft_nick
+        || member.displayName === record.minecraft_nick) continue;
+    checked += 1;
+    try {
+      if (await syncMinecraftNickname(member, record.minecraft_nick)) updated += 1;
+    } catch {
+      pending += 1;
+    }
+  }
+  return { checked, updated, pending, total: members.size };
+}
+
 export async function sweepUnregisteredMembers(guild, { execute = false } = {}) {
   if (!guild?.id || !guild.members?.fetch) {
     throw new Error('Não foi possível acessar os membros deste servidor.');
@@ -297,9 +349,11 @@ export async function sweepUnregisteredMembers(guild, { execute = false } = {}) 
     throw new Error('O cargo Membro não está configurado. Confira o ID do cargo antes de continuar.');
   }
 
-  const role = guild.roles.cache.get(config.memberRoleId)
-    || await guild.roles.fetch(config.memberRoleId).catch(() => null);
-  if (!role) throw new Error('O cargo Membro configurado não existe mais.');
+  const role = await resolveMemberRole(guild, config);
+  if (!role) {
+    throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
+      ' ou mantenha um cargo chamado Membro no servidor.');
+  }
 
   let botMember = guild.members.me;
   if (!botMember && typeof guild.members.fetchMe === 'function') {
