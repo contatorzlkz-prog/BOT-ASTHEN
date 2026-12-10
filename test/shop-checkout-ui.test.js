@@ -12,11 +12,12 @@ test('checkout da loja tem uma única ação de confirmação', () => {
   const row = makePurchaseReviewControls({ revision: 'rev12345' });
   const buttons = row.toJSON().components;
 
-  assert.equal(buttons.length, 3);
+  assert.equal(buttons.length, 4);
   assert.equal(buttons.filter(button => button.custom_id.startsWith('shop:confirm:')).length, 1);
   assert.equal(buttons[0].label, 'Abrir ticket de pagamento');
   assert.equal(buttons[1].label, 'Escolher outro kit');
   assert.equal(buttons[2].label, 'Cancelar compra');
+  assert.equal(buttons[3].label, 'Aplicar cupom');
 });
 
 test('resumo da compra mostra descrição, preço, nick e quantidade de itens', () => {
