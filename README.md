@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.18/ASTHEN-BOT-v2.25.18.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.18">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.21/ASTHEN-BOT-v2.25.21.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.21">
   </a>
 </p>
 
@@ -18,7 +18,7 @@
 
 Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge**, enquanto tickets privados organizam pagamentos, suporte e histórico dos pedidos.
 
-A identidade visual usa azul-marinho, azul elétrico, ciano e prata — seguindo a direção visual da KeyBytes.
+A identidade visual usa grafite, roxo ASTHEN e tons frios discretos, sem efeitos chamativos.
 
 <table>
   <tr>
@@ -65,6 +65,12 @@ Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também v
 
 O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A permissão **Administrator** também protege a gestão de cupons, as aprovações de pedidos, o fechamento de tickets, a liberação de estoque e a recuperação de entregas. Não existe cargo Staff.
 
+## ASTHEN Central para Windows
+
+A central é um aplicativo desktop nativo baseado em Rust/Tauri, não um site. Ela abre em uma janela própria, pode ficar na bandeja do Windows, inicia o processo do bot sem mostrar CMD e reúne monitoramento, logs, configurações, plugins e atualização da central pelo GitHub. O runtime Node.js é incluído no instalador; não é necessário instalar Node separadamente para executar o bot pela central.
+
+Credenciais e dados ficam no perfil local do Windows. O instalador e as atualizações preservam `.env`, `data/`, plugins e backups. A atualização do bot pode ser aplicada ao instalar a nova central; não altere os arquivos de runtime manualmente.
+
 ## Instalação no Windows
 
 1. Instale [Node.js 22 ou superior](https://nodejs.org/en/download/).
@@ -100,4 +106,4 @@ Guias mantidos neste repositório: [operação e restauração](docs/GUIA.md), [
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.18</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.21</sub></p>
