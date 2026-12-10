@@ -79,11 +79,13 @@ Para permitir que uma compra seja registrada quando o jogador estiver offline, a
 
 ## 5. Contrato HTTP da Bridge atual
 
-Todas as rotas de integração usam:
+As rotas do protocolo do plugin exigem autenticação:
 
 ```http
 Authorization: Bearer <DKB_SECRET>
 ```
+
+A única exceção é o endpoint público `GET /healthz` (e o alias legado `GET /health`): ele responde somente `{"status":"ok"}`, sem expor segredos, kits, fila, tickets ou jogadores. A consulta não atualiza o horário de último contato autenticado do plugin; portanto, confirma apenas que a API HTTP está viva e **não prova que o plugin Minecraft está conectado**.
 
 | Método e rota | Uso atual |
 |---|---|
