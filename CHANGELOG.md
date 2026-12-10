@@ -7,6 +7,7 @@
 
 - Substitui o arquivo de transcrição em texto corrido por um relatório HTML responsivo, com resumo do ticket, mensagens cronológicas, embeds, anexos e IDs técnicos recolhidos em detalhes.
 - Escapa conteúdo fornecido por usuários, valida links HTTP/HTTPS e deixa de expor caminhos locais de arquivos nos relatórios.
+- Registra falhas de download de anexos com ticket, nome do arquivo e causa técnica, sem expor URLs privadas do Discord.
 - Reutiliza um único arquivo HTML local por ticket em novas tentativas de exportação.
 - Mantém a política de integridade: histórico ou anexos incompletos continuam impedindo a exclusão do canal.
 - Corrige a busca do cartão Pix antigo para que falhas de permissão ou conexão não sejam tratadas como ausência de mensagem nem gerem cartões duplicados.

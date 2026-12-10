@@ -335,7 +335,7 @@ async function fetchChannelMessages(channel) {
   };
 }
 
-async function downloadAttachment(attachment, destination) {
+async function downloadAttachment(attachment, destination, ticketId) {
   let url;
   try { url = new URL(attachment.url); } catch { return { ok: false, reason: 'URL inválida' }; }
   if (url.protocol !== 'https:' || !['cdn.discordapp.com', 'media.discordapp.net'].includes(url.hostname)) {
@@ -345,7 +345,12 @@ async function downloadAttachment(attachment, destination) {
 
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
-    if (!response.ok) return { ok: false, reason: 'download HTTP ' + response.status };
+    if (!response.ok) {
+      const reason = 'download HTTP ' + response.status;
+      console.warn('[Asthen Transcript] Não foi possível baixar o anexo "' + safeFileName(attachment.name) +
+        '" do ticket ' + ticketId + ': ' + reason + '.');
+      return { ok: false, reason };
+    }
     const declaredLength = Number(response.headers.get('content-length') || 0);
     if (declaredLength > MAX_ATTACHMENT_BYTES) return { ok: false, reason: 'maior que 8 MB' };
     const data = Buffer.from(await response.arrayBuffer());
@@ -356,7 +361,12 @@ async function downloadAttachment(attachment, destination) {
     }
     return { ok: true, bytes: data.length };
   } catch (error) {
-    return { ok: false, reason: error.name === 'TimeoutError' ? 'tempo limite no download' : 'falha no download' };
+    const timedOut = error?.name === 'TimeoutError' || error?.code === 'ETIMEDOUT';
+    const code = String(error?.code || '').slice(0, 40);
+    const detail = String(error?.message || error || 'erro desconhecido').slice(0, 220);
+    console.warn('[Asthen Transcript] Falha ao baixar o anexo "' + safeFileName(attachment.name) +
+      '" do ticket ' + ticketId + (code ? ' (' + code + ')' : '') + ': ' + detail);
+    return { ok: false, reason: timedOut ? 'tempo limite no download' : 'falha no download; confira o console' };
   }
 }
 
@@ -440,7 +450,7 @@ export async function exportTicketTranscript({
         const fileName = String(attachmentIndex).padStart(3, '0') + '-' + item.name;
         const target = path.join(archiveDir, fileName);
         const downloadStartedAt = Date.now();
-        const result = await downloadAttachment(attachment, target);
+        const result = await downloadAttachment(attachment, target, ticket.channelId);
         attachmentDownloadMs += Date.now() - downloadStartedAt;
         if (result.ok && totalArchivedBytes + result.bytes <= MAX_TOTAL_ATTACHMENT_BYTES) {
           item.localPath = target;
