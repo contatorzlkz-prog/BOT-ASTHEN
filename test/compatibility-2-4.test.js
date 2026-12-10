@@ -45,7 +45,7 @@ test('support selector uses Minecraft server departments', () => {
 
 test('slash commands use direct names and retain administrator permissions', () => {
   const names = commandDefinitions.map(item => item.toJSON().name);
-  assert.deepEqual(names, ['kit', 'videos', 'backup', 'minecraft']);
+  assert.deepEqual(names, ['kit', 'cupom', 'videos', 'backup', 'minecraft']);
   assert.deepEqual(command('kit').options.map(option => option.name), ['configurar']);
 
   for (const name of names) {
