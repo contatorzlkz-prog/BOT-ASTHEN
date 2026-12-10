@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount } from '../src/store.js';
-import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, validateMinecraftNick } from '../src/registration.js';
+import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount, hasUnresolvedLegacyPlayerRegistration, updateGuildConfig } from '../src/store.js';
+import { applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -240,4 +240,105 @@ test('registros com guild_id só reservam nick dentro do mesmo servidor', () => 
   assert.equal(findPlayerRegistrationByNick('multi_server', guildB), null);
   assert.doesNotThrow(() => savePlayerRegistration('100000000000000082', 'Multi_Server', guildB));
   assert.throws(() => savePlayerRegistration('100000000000000083', 'multi_server', guildA), /já está vinculado/i);
+});
+
+
+test('varredura de não registrados envia DM e remove apenas Membro após confirmação', async () => {
+  const guildId = '200000000000000091';
+  const memberRoleId = '300000000000000091';
+  const registeredId = '100000000000000091';
+  const ordinaryId = '100000000000000092';
+  const adminId = '100000000000000093';
+  const ownerId = '100000000000000094';
+  const botId = '100000000000000095';
+  const legacyId = '100000000000000096';
+  const role = { id: memberRoleId, name: 'Membro', managed: false };
+
+  savePlayerRegistration(registeredId, 'Registered_Player', guildId);
+  savePlayerRegistration(legacyId, 'Legacy_Player');
+  assert.equal(hasUnresolvedLegacyPlayerRegistration(legacyId), true);
+
+  updateGuildConfig(guildId, {
+    memberRoleId,
+    registrationChannelId: null
+  });
+
+  const sentDMs = [];
+  const removedRoles = [];
+  const makeMember = (id, { isBot = false, hasRole = true, isAdmin = false } = {}) => {
+    const roles = {
+      cache: new Map(hasRole ? [[memberRoleId, role]] : []),
+      remove: async (targetRole, reason) => {
+        removedRoles.push({ id, roleId: targetRole.id, reason });
+        roles.cache.delete(targetRole.id);
+      }
+    };
+    return {
+      id,
+      user: { bot: isBot },
+      roles,
+      permissions: { has: permission => isAdmin && permission === 'Administrator' },
+      send: async payload => sentDMs.push({ id, payload })
+    };
+  };
+
+  const registered = makeMember(registeredId);
+  const ordinary = makeMember(ordinaryId);
+  const admin = makeMember(adminId, { isAdmin: true });
+  const owner = makeMember(ownerId);
+  const bot = makeMember(botId, { isBot: true });
+  const legacy = makeMember(legacyId);
+  const members = new Map([registered, ordinary, admin, owner, bot, legacy].map(member => [member.id, member]));
+  const guild = {
+    id: guildId,
+    ownerId,
+    roles: { cache: new Map([[memberRoleId, role]]), fetch: async () => role },
+    members: {
+      me: {
+        permissions: { has: () => true },
+        roles: { highest: { comparePositionTo: () => 1 } }
+      },
+      fetch: async () => members
+    },
+    channels: { cache: new Map(), fetch: async () => null }
+  };
+
+  const preview = await sweepUnregisteredMembers(guild);
+  assert.equal(preview.registered, 1);
+  assert.equal(preview.unregistered, 3);
+  assert.equal(preview.roleCandidates, 3);
+  assert.equal(preview.botsSkipped, 1);
+  assert.equal(preview.legacySkipped, 1);
+  assert.equal(sentDMs.length, 0);
+  assert.equal(removedRoles.length, 0);
+
+  const result = await sweepUnregisteredMembers(guild, { execute: true });
+  assert.equal(result.dmsSent, 3);
+  assert.equal(result.dmFailures, 0);
+  assert.equal(result.rolesRemoved, 3);
+  assert.equal(result.roleRemovalFailures, 0);
+  assert.deepEqual(new Set(sentDMs.map(item => item.id)), new Set([ordinaryId, adminId, ownerId]));
+  assert.deepEqual(new Set(removedRoles.map(item => item.id)), new Set([ordinaryId, adminId, ownerId]));
+  assert.equal(registered.roles.cache.has(memberRoleId), true);
+  assert.equal(bot.roles.cache.has(memberRoleId), true);
+  assert.equal(legacy.roles.cache.has(memberRoleId), true);
+});
+
+test('varredura exige cargo Membro abaixo do bot e permissão Gerenciar cargos', async () => {
+  const guildId = '200000000000000092';
+  const roleId = '300000000000000092';
+  const role = { id: roleId, managed: false };
+  updateGuildConfig(guildId, { memberRoleId: roleId });
+  const guild = {
+    id: guildId,
+    roles: { cache: new Map([[roleId, role]]) },
+    members: {
+      me: {
+        permissions: { has: () => false },
+        roles: { highest: { comparePositionTo: () => 1 } }
+      },
+      fetch: async () => new Map()
+    }
+  };
+  await assert.rejects(sweepUnregisteredMembers(guild), /Gerenciar cargos/);
 });
