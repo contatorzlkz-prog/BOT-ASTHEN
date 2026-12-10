@@ -40,7 +40,7 @@ test('edita o cartão Pix antigo em vez de enviar uma segunda mensagem', async (
   assert.equal(sent, false);
   assert.equal(editPayload.content, 'Kit entregue.');
   assert.deepEqual(editPayload.embeds, []);
-  assert.deepEqual(editPayload.attachments, []);
+  assert.equal(Object.hasOwn(editPayload, 'attachments'), false);
 });
 
 test('não cria um novo cartão quando a leitura do histórico falha por permissão', async () => {
