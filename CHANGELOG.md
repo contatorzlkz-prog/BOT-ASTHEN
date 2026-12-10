@@ -1,7 +1,15 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.17.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.18.
 
 
 # Changelog
+
+## 2.25.18 — 10/12/2026 · Gestão simplificada de cupons e checkout
+
+- Substitui os subcomandos de cupom por um painel privado com criação em formulário, consulta, histórico e exclusão com confirmação.
+- Simplifica o desconto: informe diretamente `10%` ou `R$ 5,00`, sem selecionar tipo e valor em campos separados.
+- Troca a validade em data ISO por duração desde a criação (`12h`, `7d`, `2 semanas`) ou sem vencimento; o bot calcula o instante final usando o relógio do host.
+- Cupons excluídos deixam de funcionar e saem da lista ativa; os resgates anteriores continuam preservados para auditoria.
+- Renomeia os botões do checkout para **Finalizar compra**, **Trocar kit**, **Cancelar** e **Adicionar cupom**, mantendo uma única confirmação de compra.
 
 ## 2.25.17 — 10/12/2026 · Catálogo controlado da loja
 
