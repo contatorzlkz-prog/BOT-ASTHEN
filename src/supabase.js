@@ -81,6 +81,7 @@ function snapshotHasData(snapshot) {
   return Boolean(snapshot && (
     Object.keys(snapshot.guilds || {}).length || Object.keys(snapshot.tickets || {}).length
     || Object.keys(snapshot.purchaseDrafts || {}).length || Object.keys(snapshot.players || {}).length
+    || Object.keys(snapshot.coupons || {}).length
     || Object.values(snapshot.tombstones || {}).some(bucket => Object.keys(bucket || {}).length)
   ));
 }
@@ -91,6 +92,7 @@ function normalizeSnapshot(value) {
     tickets: value?.tickets && typeof value.tickets === 'object' && !Array.isArray(value.tickets) ? value.tickets : {},
     purchaseDrafts: value?.purchaseDrafts && typeof value.purchaseDrafts === 'object' && !Array.isArray(value.purchaseDrafts) ? value.purchaseDrafts : {},
     players: value?.players && typeof value.players === 'object' && !Array.isArray(value.players) ? value.players : {},
+    coupons: value?.coupons && typeof value.coupons === 'object' && !Array.isArray(value.coupons) ? value.coupons : {},
     tombstones: {
       tickets: value?.tombstones?.tickets && typeof value.tombstones.tickets === 'object' && !Array.isArray(value.tombstones.tickets) ? value.tombstones.tickets : {},
       purchaseDrafts: value?.tombstones?.purchaseDrafts && typeof value.tombstones.purchaseDrafts === 'object' && !Array.isArray(value.tombstones.purchaseDrafts) ? value.tombstones.purchaseDrafts : {},
@@ -141,6 +143,11 @@ function mergeGuildConfig(local, remote) {
   if (local?.kits || remote?.kits) merged.kits = [...kits.values()];
   return merged;
 }
+function mergeCouponRecord(local, remote) {
+  const merged = mergeRecord(local, remote);
+  merged.uses = mergeHistory(local?.uses || [], remote?.uses || []);
+  return merged;
+}
 function mergeMap(local = {}, remote = {}, mergeEntry = mergeRecord) {
   const result = {};
   for (const key of new Set([...Object.keys(remote || {}), ...Object.keys(local || {})])) {
@@ -177,11 +184,13 @@ export function mergeSnapshots(localValue, remoteValue) {
   const tickets = mergeMap(local.tickets, remote.tickets, (a, b) => mergeRecord(a, b, { history: true }));
   const purchaseDrafts = mergeMap(local.purchaseDrafts, remote.purchaseDrafts);
   const players = mergeMap(local.players, remote.players);
+  const coupons = mergeMap(local.coupons, remote.coupons, mergeCouponRecord);
   return {
     guilds,
     tickets: removeDeletedRecords(tickets, tombstones.tickets),
     purchaseDrafts: removeDeletedRecords(purchaseDrafts, tombstones.purchaseDrafts),
     players: removeDeletedRecords(players, tombstones.players),
+    coupons,
     tombstones
   };
 }
