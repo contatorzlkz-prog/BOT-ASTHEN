@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount, hasUnresolvedLegacyPlayerRegistration, updateGuildConfig } from '../src/store.js';
-import { DEFAULT_MEMBER_ROLE_ID, applyRegisteredIdentity, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
+import { DEFAULT_MEMBER_ROLE_ID, REGISTRATION_CHANNEL_ID, applyRegisteredIdentity, ensureRegistrationChannelHiddenForMemberRole, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
 
@@ -109,6 +109,41 @@ test('reconciliação retorna a quantidade de membros registrados sem falhar no 
 
   const result = await reconcileGuildMembers(guild);
   assert.deepEqual(result, { registered: 1, pending: 0, total: 2 });
+});
+
+test('canal #registro fica oculto para Membro usando apenas o ID configurado', async () => {
+  const guildId = '200000000000000098';
+  const role = { id: DEFAULT_MEMBER_ROLE_ID, name: 'Membro' };
+  const overwriteCache = new Map();
+  const edits = [];
+  const channel = {
+    id: REGISTRATION_CHANNEL_ID,
+    guildId,
+    isTextBased: () => true,
+    permissionOverwrites: {
+      cache: overwriteCache,
+      edit: async (targetRoleId, permissions, reason) => {
+        edits.push({ targetRoleId, permissions, reason });
+        overwriteCache.set(String(targetRoleId), {
+          deny: { has: () => permissions.ViewChannel === false }
+        });
+      }
+    }
+  };
+  const guild = {
+    id: guildId,
+    channels: { cache: new Map([[REGISTRATION_CHANNEL_ID, channel]]) }
+  };
+
+  assert.equal(REGISTRATION_CHANNEL_ID, '1575653966853972029');
+  assert.equal(await ensureRegistrationChannelHiddenForMemberRole(guild, role), true);
+  assert.equal(edits.length, 1);
+  assert.deepEqual(edits[0].permissions, { ViewChannel: false });
+  assert.match(edits[0].reason, /ocultar #registro/);
+
+  // Chamadas seguintes reconhecem a negação existente e não fazem novas alterações.
+  assert.equal(await ensureRegistrationChannelHiddenForMemberRole(guild, role), false);
+  assert.equal(edits.length, 1);
 });
 
 test('registro ausente não remove cargo Membro nem altera permissões', async () => {
