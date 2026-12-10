@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBuyerAnnouncement, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderStaffControls, makeOrderStaffPanelEmbed } from '../src/ui.js';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { makeBuyerAnnouncement, makeDeliveryMessage, makeDeliveryRetryControls, makeOrderStaffControls, makeOrderStaffPanelEmbed, makeOrderEmbed } from '../src/ui.js';
+import { listLocalPlugins, loadLocalPlugins } from '../src/plugins.js';
+import { startManagerStatusPublisher } from '../src/manager-status.js';
 import { CONFIG } from '../src/config.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from '../src/order-staff-panels.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from '../src/order-messages.js';
@@ -200,4 +204,84 @@ test('painel de registro existente é editado e as cópias antigas são removida
   assert.match(source, /message\.edit\(makeRegistrationPanel\(\)\)/);
   assert.match(source, /duplicate\.delete\(\)/);
   assert.doesNotMatch(source, /registrationPanelVersion === REGISTRATION_PANEL_VERSION/);
+});
+
+test('decisão do pedido atualiza o painel sem publicar novos registros separados', () => {
+  const source = readFileSync(new URL('../src/interactions.js', import.meta.url), 'utf8');
+  const start = source.indexOf('async function decideOrder(');
+  const end = source.indexOf('\nasync function handleBackupCommand', start);
+  assert.ok(start >= 0 && end > start);
+  const decision = source.slice(start, end);
+  assert.doesNotMatch(decision, /logsChannel\.send\(/);
+  assert.match(decision, /await closeTicket\(interaction, \{ alreadyAcknowledged: true \}\)/);
+  assert.match(decision, /replaceOrderTicketMessage\(ticketChannel, updated/);
+  assert.match(decision, /O ticket continua aberto até a entrega ser concluída/);
+});
+
+test('cartões usam títulos curtos e não repetem ASTHEN nos rodapés', () => {
+  const payment = makeOrderEmbed({
+    userId: '123456789012345678',
+    kit: { name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 10,00', priceCents: 1000 },
+    minecraftNick: 'Player'
+  }).toJSON();
+  assert.equal(payment.title, 'Pagamento');
+  assert.equal(payment.footer, undefined);
+  const announcement = makeBuyerAnnouncement({ kitName: 'Kit_Ferro', kitDisplayName: 'Kit Ferro' }).toJSON();
+  assert.equal(announcement.title, 'Nova compra');
+  assert.equal(announcement.footer.text, 'Minecraft Bedrock');
+});
+
+test('plugins locais só carregam quando habilitados e recebem a API Discord', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'asthen-plugins-'));
+  const folder = path.join(root, 'plugins', 'example');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, 'plugin.json'), JSON.stringify({
+    id: 'example', name: 'Plugin de teste', version: '1.0.0', main: 'index.js', enabled: true
+  }));
+  writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ type: 'module' }));
+  writeFileSync(path.join(folder, 'index.js'),
+    'export async function setup({ client, discord }) { client.pluginReady = typeof discord.Client === "function"; }');
+  try {
+    const entries = listLocalPlugins({ dataDir: root });
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].installed, true);
+    const client = {};
+    const loaded = await loadLocalPlugins(client, { dataDir: root, logger: { info() {}, error() {} } });
+    assert.deepEqual(loaded, ['example']);
+    assert.equal(client.pluginReady, true);
+    const manifestPath = path.join(folder, 'plugin.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    manifest.enabled = false;
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.deepEqual(await loadLocalPlugins({}, { dataDir: root, logger: { info() {}, error() {} } }), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a central publica estado compacto de Discord e Minecraft sem ler o console', () => {
+  const previous = process.env.ASTHEN_DATA_DIR;
+  const root = mkdtempSync(path.join(tmpdir(), 'asthen-status-'));
+  process.env.ASTHEN_DATA_DIR = root;
+  const stop = startManagerStatusPublisher({
+    isReady: () => true,
+    user: { tag: 'ASTHEN#0001' },
+    guilds: { cache: { size: 2 } }
+  }, () => ({
+    running: true, pluginOnline: true, pending: 3, kits: [{}, {}],
+    lastPluginContactAt: '2026-12-10T00:00:00.000Z'
+  }), { intervalMs: 60000 });
+  try {
+    const state = JSON.parse(readFileSync(path.join(root, 'runtime-status.json'), 'utf8'));
+    assert.equal(state.discord.connected, true);
+    assert.equal(state.discord.guildCount, 2);
+    assert.equal(state.minecraft.pluginOnline, true);
+    assert.equal(state.minecraft.pending, 3);
+    assert.equal(state.minecraft.kitCount, 2);
+  } finally {
+    stop();
+    if (previous === undefined) delete process.env.ASTHEN_DATA_DIR;
+    else process.env.ASTHEN_DATA_DIR = previous;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
