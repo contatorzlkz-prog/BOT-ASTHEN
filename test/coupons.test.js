@@ -72,6 +72,23 @@ test('cupom respeita validade, estado ativo e limite de utilizações', () => {
   assert.equal(previewCoupon(guild, 'VALID10', 'player-3', 10000).ok, false);
 });
 
+test('validade exige data ISO 8601 com fuso horário explícito', () => {
+  const guild = guildId();
+  assert.throws(() => createCoupon(guild, {
+    code: 'SEM-FUSO',
+    type: 'percent',
+    value: 10,
+    expiresAt: '2027-01-01T12:00:00'
+  }), /ISO 8601 com fuso/);
+
+  assert.doesNotThrow(() => createCoupon(guild, {
+    code: 'COM-FUSO',
+    type: 'percent',
+    value: 10,
+    expiresAt: '2027-12-31T23:59:00-03:00'
+  }));
+});
+
 test('cupom expirado não pode ser aplicado e pode ser desativado sem apagar usos', () => {
   const guild = guildId();
   createCoupon(guild, { code: 'OLD10', type: 'percent', value: 10 });
