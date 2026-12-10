@@ -1,6 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 
-const ADMIN_COMMANDS = new Set(['kit', 'videos', 'backup', 'minecraft']);
+const ADMIN_COMMANDS = new Set(['kit', 'videos', 'backup', 'minecraft', 'cupom']);
 const ADMIN_BUTTON_IDS = new Set([
   'ticket:close',
   'order:approve',
