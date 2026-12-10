@@ -5,7 +5,7 @@
   "identifier": "br.com.asthen.central",
   "build": {
     "frontendDist": "../ui",
-    "beforeBuildCommand": "node scripts/prepare.mjs"
+    "beforeBuildCommand": "node desktop/scripts/prepare.mjs"
   },
   "app": {
     "withGlobalTauri": true,
@@ -30,15 +30,22 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "resources": {
       "resources/bot": "bot"
     },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["PortugueseBR"],
+        "languages": [
+          "PortugueseBR"
+        ],
         "displayLanguageSelector": false,
         "compression": "lzma",
         "startMenuFolder": "ASTHEN Central"
