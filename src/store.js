@@ -51,9 +51,9 @@ export function makeKitDisplayName(name) {
     .slice(0, 100);
 }
 
-export function formatBrlCents(cents) {
+function formatBrlCents(cents) {
   const value = Number(cents);
-  if (!Number.isSafeInteger(value) || value < 0 || value > 99999999) return '';
+  if (!Number.isSafeInteger(value) || value <= 0 || value > 99999999) return '';
   return 'R$ ' + (value / 100).toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -432,6 +432,17 @@ export function getGuildConfig(guildId) {
 
 const COUPON_RESERVATION_TTL_MS = 15 * 60 * 1000;
 
+export function formatCouponBrlCents(cents) {
+  const value = Number(cents);
+  if (!Number.isSafeInteger(value) || value < 0 || value > 99999999) {
+    throw new Error('Valor em centavos inválido.');
+  }
+  return 'R$ ' + (value / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
 export function normalizeCouponCode(value) {
   const code = String(value || '').trim().toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)) {
@@ -471,7 +482,7 @@ function calculateCouponDiscount(coupon, subtotalCents) {
     finalPriceCents: subtotalCents - discountCents,
     discountLabel: coupon.type === 'percent'
       ? coupon.value + '%'
-      : formatBrlCents(coupon.value)
+      : formatCouponBrlCents(coupon.value)
   };
 }
 
