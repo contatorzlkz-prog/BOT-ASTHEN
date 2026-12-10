@@ -51,6 +51,7 @@ import {
   makeManualDeliveryConfirmRow,
   makeManualDeliveryControls,
   makeOrderControls,
+  makeFreeOrderControls,
   makeApprovedOrderControls,
   makeOrderEmbed,
   makeOrderLogEmbed,
@@ -760,7 +761,7 @@ async function sendOrderTicketMessage(channel, user, kit, minecraftNick, platfor
   const message = await channel.send({
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform, coupon })],
     files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
-    components: [makeOrderControls({ freeOfCharge })],
+    components: [freeOfCharge ? makeFreeOrderControls() : makeOrderControls()],
     allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
