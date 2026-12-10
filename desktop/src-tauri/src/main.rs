@@ -192,7 +192,7 @@ fn push_log(app: &AppHandle, inner: &Arc<CentralInner>, source: &str, line: &str
 
     // Por padrão, a central guarda eventos importantes. O fluxo completo é opt-in.
     if level == "info" && source != "central"
-        && std::env::var("ASTHEN_VERBOSE_LOGS").as_deref() != Ok("1") {
+        && std::env::var("ASTHEN_VERBOSE_LOGS").ok().as_deref() != Some("1") {
         return;
     }
 
@@ -441,6 +441,7 @@ fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), Stri
         // Dá tempo para fechar a Bridge e persistir o Supabase antes de forçar a parada.
         let deadline = Instant::now() + Duration::from_secs(25);
         let mut exit_status = None;
+        let mut forced_shutdown = false;
         while Instant::now() < deadline {
             match child.try_wait() {
                 Ok(Some(status)) => { exit_status = Some(status); break; }
@@ -453,6 +454,7 @@ fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), Stri
             }
         }
         if exit_status.is_none() {
+            forced_shutdown = true;
             let _ = child.kill();
             exit_status = child.wait().ok();
             push_log(app, inner, "central", "O bot excedeu o limite de encerramento; a central finalizou o processo.");
@@ -461,8 +463,8 @@ fn stop_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<(), Stri
         drop(guard);
         push_log(app, inner, "central", "Bot encerrado com segurança.");
         notify(app, "ASTHEN Central", "O bot foi encerrado.");
-        if exit_status.is_none() {
-            return Err("O processo não confirmou o encerramento; ele foi finalizado pela central.".to_string());
+        if forced_shutdown {
+            return Err("O bot não encerrou no prazo e precisou ser finalizado à força.".to_string());
         }
         Ok(())
     } else {
@@ -598,15 +600,23 @@ fn start_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> 
 }
 
 #[tauri::command]
-fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
-    stop_bot_inner(&app, &state.inner)
+async fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || stop_bot_inner(&app, &inner))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn restart_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
-    let _ = stop_bot_inner(&app, &state.inner);
-    thread::sleep(Duration::from_millis(350));
-    start_bot_inner(&app, &state.inner)
+async fn restart_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = stop_bot_inner(&app, &inner);
+        thread::sleep(Duration::from_millis(350));
+        start_bot_inner(&app, &inner)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
