@@ -167,12 +167,31 @@ test('mochila permanente mostra Permanente no lugar de unidades semanais em toda
 
   const detailFields = makeKitPreviewEmbed(backpack).toJSON().fields;
   assert.ok(detailFields.some(field => field.name === 'Unidades' && field.value === 'Permanente'));
+  assert.equal(detailFields.some(field => field.name === 'Itens no kit'), false);
 
   const reviewFields = makePurchaseReviewEmbed({
-    kit: backpack,
+    kit: { ...backpack, itemCount: 12 },
     minecraftNick: 'Player_MC'
   }).toJSON().fields;
   assert.ok(reviewFields.some(field => field.name === 'Unidades' && field.value === 'Permanente'));
+  assert.equal(reviewFields.some(field => field.name === 'Itens'), false);
+});
+
+test('quantidade ausente é omitida sem mensagem técnica na prévia e no checkout', () => {
+  const kit = {
+    ...makeKits(1)[0],
+    itemCount: undefined
+  };
+  const preview = makeKitPreviewEmbed(kit).toJSON();
+  const checkout = makePurchaseReviewEmbed({
+    kit,
+    minecraftNick: 'Player_MC'
+  }).toJSON();
+
+  assert.equal(preview.fields.some(field => field.name === 'Itens no kit'), false);
+  assert.equal(checkout.fields.some(field => field.name === 'Itens'), false);
+  assert.doesNotMatch(JSON.stringify(preview), /Quantidade não informada/i);
+  assert.doesNotMatch(JSON.stringify(checkout), /Quantidade não informada/i);
 });
 
 
