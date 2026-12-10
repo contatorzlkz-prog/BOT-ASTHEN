@@ -618,7 +618,7 @@ fn start_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> 
 }
 
 #[tauri::command]
-async fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), String> {
+async fn stop_bot(app: AppHandle, state: State<'_, CentralState>) -> Result<(), String> {
     let inner = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || stop_bot_inner(&app, &inner))
         .await
@@ -626,7 +626,7 @@ async fn stop_bot(app: AppHandle, state: State<CentralState>) -> Result<(), Stri
 }
 
 #[tauri::command]
-async fn restart_bot(app: AppHandle, state: State<CentralState>) -> Result<u32, String> {
+async fn restart_bot(app: AppHandle, state: State<'_, CentralState>) -> Result<u32, String> {
     let inner = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
         match stop_bot_inner(&app, &inner) {
