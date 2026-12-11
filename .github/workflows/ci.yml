@@ -60,5 +60,5 @@ jobs:
       - name: Compile WPF app
         shell: pwsh
         run: |
-          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj -restore /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
           if (-not (Test-Path desktop/wpf/bin-wpf/Release/ASTHEN-CENTRAL.exe)) { throw "WPF EXE não foi gerado." }

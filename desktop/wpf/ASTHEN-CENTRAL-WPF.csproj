@@ -15,8 +15,6 @@
     <BaseOutputPath>bin-wpf\</BaseOutputPath>
     <OutputPath>bin-wpf\Release\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <BaseIntermediateOutputPath>obj-wpf\</BaseIntermediateOutputPath>
-    <IntermediateOutputPath>obj-wpf\Release\</IntermediateOutputPath>
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>

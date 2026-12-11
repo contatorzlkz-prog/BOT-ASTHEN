@@ -55,7 +55,7 @@ jobs:
       - name: Compilar aplicativo WPF x64
         shell: pwsh
         run: |
-          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj -restore /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
           $out = Resolve-Path desktop/wpf/bin-wpf/Release
           New-Item -ItemType Directory -Force "$out\resources\bot" | Out-Null
           Copy-Item desktop/wpf/resources/bot/* "$out\resources\bot" -Recurse -Force
