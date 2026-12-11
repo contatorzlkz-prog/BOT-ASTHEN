@@ -76,7 +76,9 @@ test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
 test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual', () => {
   const launcher = read('INICIAR.bat');
   assert.ok(launcher.includes('where node'));
-  assert.ok(launcher.includes('node src/index.js'));
+  assert.ok(launcher.includes('src/index.js'));
+  assert.ok(launcher.includes('NODE_EXE'));
+  assert.ok(launcher.includes('%~dp0node.exe'));
   assert.ok(launcher.includes('pause'));
   assert.ok(!/ASTHEN[- ]CENTRAL/i.test(launcher));
   assert.ok(!launcher.includes('ASTHEN-CENTRAL.exe'));
