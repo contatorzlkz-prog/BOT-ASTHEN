@@ -43,6 +43,17 @@ A atualização ainda não utiliza assinatura Tauri própria; o pacote é proteg
 
 ## Interface e credenciais
 
-A versão 2.25.25 separa a navegação em Visão geral, Atualizações, Atividade e Configurações. A área de atualizações compara o pacote do bot e o instalador da Central de forma independente.
+A versão 2.25.26 separa a navegação em Visão geral, Atualizações, Atividade e Configurações. A área de atualizações compara o pacote do bot e o instalador da Central de forma independente.
 
 As Configurações leem o `.env` diretamente da pasta vinculada. A interface mostra apenas se os requisitos de Discord, Supabase e Bridge foram encontrados; tokens e chaves não são retornados para o frontend. O botão **Abrir .env** abre o arquivo local no Bloco de Notas. Não é necessário digitar novamente credenciais que já estão salvas.
+
+
+## Presença, desempenho e inicialização
+
+A Central consulta primeiro o heartbeat local e, quando necessário, a presença privada do Supabase. Assim, outra instalação com o mesmo projeto Supabase consegue mostrar o bot como online sem identificar quem o iniciou. A presença remota expira automaticamente quando o processo deixa de enviar heartbeat.
+
+O painel não varre todos os processos do Windows nem redesenha gráficos continuamente. A atualização periódica ocorre em intervalos maiores; os controles de parar e reiniciar só atuam quando o processo está sob gerenciamento desta instalação.
+
+Em Configurações, **Iniciar com o Windows** registra a Central no início de sessão do usuário. A entrada pode ser desativada pelo próprio aplicativo ou no Gerenciador de Tarefas > Aplicativos de Inicialização.
+
+O runtime do bot é preparado no processo de build e distribuído junto do instalador. A primeira instalação copia Node.js e dependências já resolvidas para a pasta local do bot; as atualizações mostram etapas de download, verificação, extração, backup e preparação. Credenciais, dados, plugins e backups permanecem locais.
