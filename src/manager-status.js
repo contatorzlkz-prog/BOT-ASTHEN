@@ -72,6 +72,32 @@ export function startManagerStatusPublisher(client, getBridgeStatus, { intervalM
     stopped = true;
     clearInterval(timer);
     try {
+      const offlineSnapshot = {
+        online: false,
+        instanceId,
+        updatedAt: new Date().toISOString(),
+        expiresAt: 0,
+        botVersion,
+        discord: {
+          connected: false,
+          username: client?.user?.tag || null,
+          guildCount: client?.guilds?.cache?.size || 0
+        },
+        minecraft: {
+          apiRunning: false,
+          pluginOnline: false,
+          pending: 0,
+          kitCount: 0,
+          lastContactAt: null,
+          lastSyncAt: null
+        }
+      };
+      fs.writeFileSync(temporary, JSON.stringify(offlineSnapshot), 'utf8');
+      fs.renameSync(temporary, target);
+    } catch (error) {
+      console.warn('[Asthen Central] Não foi possível gravar o estado local offline:', error.message);
+    }
+    try {
       await clearRuntimePresence(instanceId);
     } catch (error) {
       console.warn('[Asthen Central] Não foi possível encerrar a presença compartilhada:', error.message);
