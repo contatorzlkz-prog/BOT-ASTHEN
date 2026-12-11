@@ -1,9 +1,31 @@
 import test from 'node:test';
+import { makeRegistrationPanel, makePurchaseReviewControls } from '../src/ui.js';
+
 import assert from 'node:assert/strict';
 import { loadStore, getPlayerRegistration, findPlayerRegistrationByNick, savePlayerRegistration, getUnresolvedLegacyPlayerRegistrationCount, hasUnresolvedLegacyPlayerRegistration, updateGuildConfig } from '../src/store.js';
 import { DEFAULT_MEMBER_ROLE_ID, REGISTRATION_CHANNEL_ID, applyRegisteredIdentity, ensureRegistrationChannelHiddenForMemberRole, grantMemberAccessWithoutRegistration, memberCanBypassRegistration, reconcileGuildMembers, syncMinecraftNickname, sweepUnregisteredMembers, validateMinecraftNick } from '../src/registration.js';
 
 loadStore();
+
+test('painel permite entrar sem registrar e mantém registro como opção', () => {
+  const panel = makeRegistrationPanel();
+  const ids = panel.components[0].components.map(component =>
+    component.customId || component.data?.custom_id
+  );
+
+  assert.deepEqual(ids, ['registration:open', 'registration:skip']);
+  assert.match(panel.embeds[0].data.description, /opcional/i);
+});
+
+test('resumo da compra permite editar o nick informado somente para o pedido', () => {
+  const controls = makePurchaseReviewControls({ revision: 'review01' });
+  const ids = controls.components.map(component =>
+    component.customId || component.data?.custom_id
+  );
+
+  assert.equal(ids.length, 5);
+  assert.ok(ids.includes('shop:edit-nick:review01'));
+});
 
 test('nick Minecraft mantém compatibilidade com gamertags Bedrock aceitas pelo fluxo legado', () => {
   assert.equal(validateMinecraftNick('Ruan_123'), true);
