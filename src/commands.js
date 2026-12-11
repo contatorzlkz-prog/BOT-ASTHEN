@@ -3,6 +3,10 @@ import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 const administratorOnly = command => command.setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
 
 export const commandDefinitions = [
+  new SlashCommandBuilder()
+    .setName('registrar')
+    .setDescription('Vincula seu Discord ao nick Minecraft (opcional).'),
+
   administratorOnly(new SlashCommandBuilder()
     .setName('kit')
     .setDescription('Gerencia a apresentação dos kits sincronizados do Minecraft.')
