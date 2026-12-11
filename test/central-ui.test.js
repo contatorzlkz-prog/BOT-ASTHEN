@@ -150,3 +150,65 @@ test('catálogo Minecraft diferencia kits recebidos, listados e vendáveis', () 
   assert.ok(store.includes('kit.missingFromPlugin !== true'));
   assert.ok(store.includes('export function getPluginCatalogStatus'));
 });
+
+test('janela usa barra nativa personalizada, arrastar, maximizar e botões de controle', () => {
+  const app = read('desktop/wpf/App.xaml');
+  const window = read('desktop/wpf/MainWindow.xaml');
+  const code = read('desktop/wpf/MainWindow.xaml.cs');
+  assert.ok(app.includes('ChromeButtonStyle'));
+  assert.ok(app.includes('IconSettings'));
+  assert.ok(window.includes('WindowStyle="None"'));
+  assert.ok(window.includes('WindowChrome CaptionHeight="36"'));
+  assert.ok(window.includes('MinimizeWindow_Click'));
+  assert.ok(window.includes('MaximizeWindow_Click'));
+  assert.ok(window.includes('CloseWindow_Click'));
+  assert.ok(code.includes('TitleBar_MouseLeftButtonDown'));
+  assert.ok(code.includes('DragMove()'));
+  assert.ok(code.includes('ToggleMaximize()'));
+});
+
+test('menu da bandeja usa material azul, translucidez e blur do Windows', () => {
+  const code = read('desktop/wpf/MainWindow.xaml.cs');
+  assert.ok(code.includes('ShowTrayMenu'));
+  assert.ok(code.includes('AllowsTransparency = true'));
+  assert.ok(code.includes('DwmEnableBlurBehindWindow'));
+  assert.ok(code.includes('CreateTrayMenuItem'));
+  assert.ok(code.includes('Reiniciar bot'));
+  assert.ok(code.includes('ExitApplicationAsync'));
+});
+
+test('atividade estrutura eventos e remove duplicações de console', () => {
+  const app = read('desktop/wpf/MainWindow.xaml');
+  const code = read('desktop/wpf/MainWindow.xaml.cs');
+  const service = read('desktop/wpf/CentralService.cs');
+  assert.ok(app.includes('ActivityLogTemplate'));
+  assert.ok(app.includes('Binding LevelBrush'));
+  assert.ok(code.includes('ParseLogEntry'));
+  assert.ok(code.includes('LevelBack'));
+  assert.ok(code.includes('lastLogKey'));
+  assert.ok(service.includes('central.previous.log'));
+});
+
+test('tickets usam heartbeat e fallback local sem depender de uma única forma de array', () => {
+  const service = read('desktop/wpf/CentralService.cs');
+  const index = read('src/index.js');
+  assert.ok(service.includes('ReadLocalTicketStatus'));
+  assert.ok(service.includes('Path.Combine(BotPath, "data", "state.json")'));
+  assert.ok(service.includes('System.Collections.IEnumerable rows'));
+  assert.ok(index.includes('summaryVersion: 1'));
+  assert.ok(index.includes('.slice(0, 100)'));
+  assert.ok(index.includes("String(ticket.status || '').trim().toLowerCase()"));
+});
+
+test('atualizador libera cópia local quando host remoto está online e baixa exe com SHA antes de abrir', () => {
+  const code = read('desktop/wpf/MainWindow.xaml.cs');
+  const service = read('desktop/wpf/CentralService.cs');
+  assert.ok(code.includes('!service.IsLocalRunning && !actionBusy'));
+  assert.ok(!code.includes('!service.IsLocalRunning && !remote'));
+  assert.ok(service.includes('DownloadVerifiedToFileAsync'));
+  assert.ok(service.includes('HttpCompletionOption.ResponseHeadersRead'));
+  assert.ok(service.includes('File.Move(temporary, destination)'));
+  assert.ok(service.includes('SHA-256 não corresponde ao manifesto'));
+  assert.ok(service.includes('UseShellExecute = true'));
+  assert.ok(service.includes('IsBotFolder(BotPath)'));
+});

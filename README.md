@@ -64,22 +64,19 @@ O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional p
 
 ## ASTHEN Central para Windows
 
-A ASTHEN Central é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. A interface usa controles nativos, geometrias vetoriais, animações curtas e materiais translúcidos leves. Não usa Chromium, WebView ou WebGL, e não precisa de uma placa gráfica moderna.
+A ASTHEN Central é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja azul translúcido com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
 
-A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. O dashboard mostra o estado confirmado do Discord, Minecraft Bedrock e Supabase, gráficos de CPU/RAM do processo Node.js, tickets abertos, pedidos pendentes e tickets abertos no dia. A fila permite abrir o canal no Discord, aprovar/recusar pedidos e fechar tickets de suporte.
+A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. A fila de tickets e pedidos vem do heartbeat do bot e, quando a versão local não publica o resumo, do `data/state.json`. As ações ficam ativas quando o processo é gerenciado pela Central e o Discord está conectado; aprovação e fechamento reutilizam as rotinas internas de estoque, entrega e transcrição.
 
-**As ações de pedidos e tickets só ficam ativas quando o bot foi iniciado por esta Central neste computador e o Discord está conectado.** Elas reutilizam as rotinas internas do bot para reserva de estoque, entrega, recusa e arquivamento. Quando a Central apenas acompanha o heartbeat de outro computador pelo Supabase, o painel remoto fica em leitura; o controle remoto do processo do host ainda não está habilitado.
+O atualizador baixa o instalador para arquivo temporário, verifica o SHA-256 e só então o executa. Atualizar a cópia local não é bloqueado apenas porque outro computador está online. A atualização do bot exige que o processo local gerenciado esteja parado. `.env`, `data`, `backups`, plugins e logs são preservados.
 
-**O bot não depende da Central.** O `INICIAR.bat` continua funcionando sozinho pelo CMD. O aplicativo inicia o mesmo `node.exe src/index.js` em segundo plano, usando o modo gerenciado por stdin. Ambos compartilham a pasta do bot, `data/`, `backups/`, plugins e o mesmo `.env`.
-
-O instalador inclui Node.js e dependências para o host sem Node global. Na instalação, a Central preserva `.env`, `data/`, `backups/`, plugins e logs. A versão da Central é independente da versão do bot; cada uma tem seu próprio manifesto e verificação SHA-256.
+O bot continua independente da Central. O `INICIAR.bat` permanece disponível para iniciar o mesmo `node.exe src/index.js` pelo CMD.
 
 ## Instalação no Windows
 
-1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.32-setup.exe**.
-2. Abra a Central. O runtime local do bot é preparado automaticamente, preservando os dados existentes.
-3. A Central reconhece as credenciais do `.env`; use **Abrir .env** em Configurações para editar o arquivo.
-4. Clique em **Iniciar** para executar o bot em segundo plano. Fechar a janela minimiza para a bandeja; use **Sair** no menu da bandeja para fechar a Central e parar o processo gerenciado.
+1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.33-setup.exe**.
+2. Abra a Central e vincule a pasta local do ASTHEN BOT, caso ainda não esteja vinculada.
+3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.31**.
 
 ### Bot e Minecraft no mesmo PC host
 

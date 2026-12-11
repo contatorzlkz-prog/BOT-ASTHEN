@@ -6,6 +6,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,18 +15,33 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Interop;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 namespace AsthenCentral
 {
+    public sealed class LogEntry
+    {
+        public string Time { get; set; }
+        public string Level { get; set; }
+        public string Source { get; set; }
+        public string Message { get; set; }
+        public Brush LevelBrush { get; set; }
+        public Brush LevelBack { get; set; }
+    }
+
     public partial class MainWindow : Window
     {
         private readonly CentralService service;
         private readonly DispatcherTimer refreshTimer;
         private readonly DispatcherTimer updateTimer;
         private readonly Forms.NotifyIcon tray;
-        private readonly ObservableCollection<string> activityItems = new ObservableCollection<string>();
+        private Window trayMenuWindow;
+        private readonly ObservableCollection<LogEntry> activityItems = new ObservableCollection<LogEntry>();
+        private string lastLogKey = "";
+        private DateTime lastLogAt = DateTime.MinValue;
         private readonly Queue<double> cpuSamples = new Queue<double>();
         private readonly Queue<double> memorySamples = new Queue<double>();
         private DashboardSnapshot snapshot;
@@ -57,6 +74,7 @@ namespace AsthenCentral
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     allowClose = true;
+                    try { trayMenuWindow?.Close(); } catch { }
                     tray.Visible = false;
                     tray.Dispose();
                     service.Dispose();
@@ -118,28 +136,265 @@ namespace AsthenCentral
 
         private Forms.NotifyIcon CreateTrayIcon()
         {
-            Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Abrir ASTHEN Central", null, delegate { RestoreFromTray(); });
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Iniciar bot", null, async delegate { await RunUiAction(() => service.StartBotAsync(), "Bot iniciado."); });
-            menu.Items.Add("Parar bot", null, async delegate { await RunUiAction(() => service.StopBotAsync(), "Bot parado."); });
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Sair", null, async delegate { await ExitApplicationAsync(); });
-
             Forms.NotifyIcon icon = new Forms.NotifyIcon
             {
                 Text = "ASTHEN Central",
-                ContextMenuStrip = menu,
                 Visible = true
             };
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath) ?? System.Drawing.SystemIcons.Application; }
             catch { icon.Icon = System.Drawing.SystemIcons.Application; }
+            icon.MouseClick += delegate(object sender, Forms.MouseEventArgs e)
+            {
+                if (e.Button == Forms.MouseButtons.Right) ShowTrayMenu();
+            };
             icon.DoubleClick += delegate { RestoreFromTray(); };
             return icon;
         }
 
+        private void ShowTrayMenu()
+        {
+            try
+            {
+                if (trayMenuWindow != null)
+                {
+                    if (trayMenuWindow.IsVisible) { trayMenuWindow.Close(); return; }
+                    trayMenuWindow.Close();
+                }
+
+                Window menu = new Window
+                {
+                    Width = 252,
+                    SizeToContent = SizeToContent.Height,
+                    WindowStyle = WindowStyle.None,
+                    ResizeMode = ResizeMode.NoResize,
+                    AllowsTransparency = true,
+                    Background = Brushes.Transparent,
+                    ShowInTaskbar = false,
+                    ShowActivated = true,
+                    Topmost = true
+                };
+
+                Border frame = new Border
+                {
+                    Background = new LinearGradientBrush(Color.FromArgb(244, 20, 62, 98), Color.FromArgb(246, 7, 27, 48), 42),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(190, 100, 181, 232)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(13),
+                    Padding = new Thickness(11),
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect
+                    {
+                        Color = Color.FromRgb(0, 0, 0),
+                        BlurRadius = 22,
+                        ShadowDepth = 5,
+                        Opacity = 0.42
+                    }
+                };
+
+                StackPanel stack = new StackPanel();
+                Grid header = new Grid { Margin = new Thickness(3, 2, 3, 10) };
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(31) });
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Border mark = new Border
+                {
+                    Width = 27, Height = 27, CornerRadius = new CornerRadius(7),
+                    Background = new SolidColorBrush(Color.FromRgb(28, 88, 130)),
+                    Child = new TextBlock
+                    {
+                        Text = "A", FontSize = 18, FontWeight = FontWeights.Bold,
+                        Foreground = new SolidColorBrush(Color.FromRgb(226, 242, 252)),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    }
+                };
+                header.Children.Add(mark);
+                StackPanel identity = new StackPanel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                identity.Children.Add(new TextBlock { Text = "ASTHEN CENTRAL", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+                identity.Children.Add(new TextBlock { Text = snapshot != null && snapshot.DiscordOnline ? "Bot conectado" : "Gerenciador do bot", FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(160, 202, 231)), Margin = new Thickness(0, 2, 0, 0) });
+                Grid.SetColumn(identity, 1);
+                header.Children.Add(identity);
+                stack.Children.Add(header);
+
+                stack.Children.Add(CreateTrayMenuItem("Abrir Central", "▣", () =>
+                {
+                    menu.Close();
+                    RestoreFromTray();
+                    return Task.CompletedTask;
+                }, true));
+
+                if (service.IsLocalRunning)
+                {
+                    stack.Children.Add(CreateTrayMenuItem("Reiniciar bot", "↻", async () =>
+                    {
+                        menu.Close();
+                        await RunUiAction(async () =>
+                        {
+                            await service.StopBotAsync();
+                            await Task.Delay(700);
+                            await service.StartBotAsync();
+                        }, "Bot reiniciado.");
+                    }, false));
+                    stack.Children.Add(CreateTrayMenuItem("Parar bot", "■", async () =>
+                    {
+                        menu.Close();
+                        await RunUiAction(() => service.StopBotAsync(), "Bot parado.");
+                    }, false));
+                }
+                else
+                {
+                    stack.Children.Add(CreateTrayMenuItem("Iniciar bot", "▶", async () =>
+                    {
+                        menu.Close();
+                        await RunUiAction(() => service.StartBotAsync(), "Bot iniciado.");
+                    }, false));
+                }
+
+                stack.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = new SolidColorBrush(Color.FromArgb(75, 147, 193, 226)),
+                    Margin = new Thickness(2, 7, 2, 7)
+                });
+                stack.Children.Add(CreateTrayMenuItem("Sair", "×", async () =>
+                {
+                    menu.Close();
+                    await ExitApplicationAsync();
+                }, false, true));
+
+                frame.Child = stack;
+                menu.Content = frame;
+                menu.SourceInitialized += delegate { EnableTrayBackdrop(menu); };
+                menu.Deactivated += delegate
+                {
+                    menu.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (menu.IsVisible && !menu.IsActive) menu.Close();
+                    }), DispatcherPriority.Background);
+                };
+                menu.Closed += delegate
+                {
+                    if (ReferenceEquals(trayMenuWindow, menu)) trayMenuWindow = null;
+                };
+
+                System.Drawing.Point cursor = Forms.Cursor.Position;
+                Forms.Screen screen = Forms.Screen.FromPoint(cursor);
+                double left = cursor.X - 242;
+                double top = cursor.Y - 186;
+                left = Math.Max(screen.WorkingArea.Left + 8, Math.Min(left, screen.WorkingArea.Right - 260));
+                top = Math.Max(screen.WorkingArea.Top + 8, Math.Min(top, screen.WorkingArea.Bottom - 235));
+                menu.Left = left;
+                menu.Top = top;
+                trayMenuWindow = menu;
+                menu.Show();
+                menu.Activate();
+            }
+            catch (Exception error)
+            {
+                AppendActivity("Falha ao abrir o menu da bandeja: " + error.Message);
+            }
+        }
+
+        private Border CreateTrayMenuItem(string title, string glyph, Func<Task> action, bool prominent, bool danger = false)
+        {
+            Border item = new Border
+            {
+                Background = prominent
+                    ? new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
+                    : new SolidColorBrush(Color.FromArgb(20, 160, 205, 239)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(prominent ? (byte)110 : (byte)45, 142, 202, 242)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(10, 8, 10, 8),
+                Margin = new Thickness(0, 2, 0, 2),
+                Cursor = Cursors.Hand
+            };
+            Grid content = new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.Children.Add(new TextBlock
+            {
+                Text = glyph, FontSize = 14, FontWeight = FontWeights.SemiBold,
+                Foreground = danger ? new SolidColorBrush(Color.FromRgb(255, 152, 158)) : new SolidColorBrush(Color.FromRgb(166, 214, 245)),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            TextBlock label = new TextBlock
+            {
+                Text = title, FontSize = 11,
+                FontWeight = prominent ? FontWeights.SemiBold : FontWeights.Normal,
+                Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(7, 0, 0, 0)
+            };
+            Grid.SetColumn(label, 1);
+            content.Children.Add(label);
+            item.Child = content;
+            item.MouseEnter += delegate { item.Background = new SolidColorBrush(Color.FromArgb(115, 75, 151, 205)); };
+            item.MouseLeave += delegate
+            {
+                item.Background = prominent
+                    ? new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
+                    : new SolidColorBrush(Color.FromArgb(20, 160, 205, 239));
+            };
+            item.MouseLeftButtonUp += async delegate { await action(); };
+            return item;
+        }
+
+        private static void EnableTrayBackdrop(Window window)
+        {
+            try
+            {
+                DWM_BLURBEHIND blur = new DWM_BLURBEHIND
+                {
+                    dwFlags = 0x1, fEnable = true, hRgnBlur = IntPtr.Zero, fTransitionOnMaximized = false
+                };
+                DwmEnableBlurBehindWindow(new WindowInteropHelper(window).Handle, ref blur);
+            }
+            catch { }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DWM_BLURBEHIND
+        {
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.Bool)] public bool fEnable;
+            public IntPtr hRgnBlur;
+            [MarshalAs(UnmanagedType.Bool)] public bool fTransitionOnMaximized;
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmEnableBlurBehindWindow(IntPtr hwnd, ref DWM_BLURBEHIND blur);
+
+        private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            if (e.ClickCount == 2) { ToggleMaximize(); return; }
+            try { DragMove(); } catch { }
+        }
+
+        private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void MaximizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleMaximize();
+        }
+
+        private void ToggleMaximize()
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+            MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restaurar" : "Maximizar";
+        }
+
+        private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
         private void RestoreFromTray()
         {
+            try { trayMenuWindow?.Close(); } catch { }
             Show();
             WindowState = WindowState.Normal;
             Activate();
@@ -147,6 +402,8 @@ namespace AsthenCentral
 
         private void MainWindow_StateChanged(object sender, EventArgs e)
         {
+            MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+            MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restaurar" : "Maximizar";
             if (WindowState == WindowState.Minimized) HideToTray();
         }
 
@@ -167,6 +424,7 @@ namespace AsthenCentral
         {
             if (allowClose) return;
             allowClose = true;
+            try { trayMenuWindow?.Close(); } catch { }
             refreshTimer.Stop();
             updateTimer.Stop();
             if (service.IsLocalRunning)
@@ -281,8 +539,6 @@ namespace AsthenCentral
             bool connected = data.Online;
             string badge = active ? "BOT ONLINE" : (connected ? "CONECTANDO" : "BOT OFFLINE");
             HeaderStatus.Text = badge;
-            SidebarStatus.Text = badge;
-            SidebarSource.Text = data.Remote ? "Host remoto · leitura" : (data.LocalControl ? "Processo local" : "Host local parado");
             HostSourceLabel.Text = data.Remote ? "HOST REMOTO" : (data.LocalControl ? "HOST LOCAL" : "LOCAL");
             UpdatedText.Text = "Atualizado " + DateTime.Now.ToString("HH:mm:ss");
             HeroState.Text = data.Remote
@@ -295,7 +551,6 @@ namespace AsthenCentral
                 connected ? new SolidColorBrush(Color.FromRgb(77, 61, 35)) :
                 new SolidColorBrush(Color.FromRgb(41, 57, 72));
             HeaderDot.Fill = active ? successBrush : (connected ? warningBrush : dangerBrush);
-            SidebarDot.Fill = HeaderDot.Fill;
 
             SetService(DiscordState, DiscordDot, data.DiscordState, data.DiscordOnline);
             SetService(MinecraftState, MinecraftDot, data.MinecraftState, data.MinecraftOnline);
@@ -457,30 +712,89 @@ namespace AsthenCentral
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                AppendActivity(line);
-                if (activePage == "activity") ActivityList.ScrollIntoView(line);
+                LogEntry entry = AppendActivity(line);
+                if (activePage == "activity" && entry != null) ActivityList.ScrollIntoView(entry);
             }));
         }
 
-        private void AppendActivity(string line)
+        private LogEntry AppendActivity(string raw)
         {
-            string item = DateTime.Now.ToString("HH:mm:ss") + "  " + line;
-            if (activityItems.Count == 0 || !String.Equals(activityItems[0], item, StringComparison.Ordinal))
-                activityItems.Insert(0, item);
-            while (activityItems.Count > 120) activityItems.RemoveAt(activityItems.Count - 1);
+            LogEntry entry = ParseLogEntry(raw);
+            string key = entry.Source + "|" + entry.Level + "|" + entry.Message;
+            if (String.Equals(lastLogKey, key, StringComparison.Ordinal)
+                && DateTime.Now - lastLogAt < TimeSpan.FromSeconds(2))
+                return activityItems.FirstOrDefault();
+            lastLogKey = key;
+            lastLogAt = DateTime.Now;
+            activityItems.Insert(0, entry);
+            while (activityItems.Count > 180) activityItems.RemoveAt(activityItems.Count - 1);
+            return entry;
+        }
+
+        private static LogEntry ParseLogEntry(string raw)
+        {
+            string value = raw ?? "";
+            string time = DateTime.Now.ToString("HH:mm:ss");
+            string source = "CENTRAL";
+            string message = value.Trim();
+            Match formatted = Regex.Match(message, @"^\[(?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s+\[(?<source>[^\]]+)\]\s*(?<message>.*)$");
+            if (formatted.Success)
+            {
+                DateTime parsed;
+                if (DateTime.TryParse(formatted.Groups["date"].Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out parsed))
+                    time = parsed.ToString("HH:mm:ss");
+                source = formatted.Groups["source"].Value.Trim();
+                message = formatted.Groups["message"].Value.Trim();
+            }
+            else
+            {
+                Match shortLine = Regex.Match(message, @"^(?<time>\d{2}:\d{2}:\d{2})\s{2}(?<source>.*?)\s{2}(?<message>.*)$");
+                if (shortLine.Success)
+                {
+                    time = shortLine.Groups["time"].Value;
+                    source = shortLine.Groups["source"].Value.Trim();
+                    message = shortLine.Groups["message"].Value.Trim();
+                }
+            }
+
+            string level = "INFO";
+            Match levelMatch = Regex.Match(message, @"^\[(?<level>SUCCESS|ERROR|WARN|WARNING|INFO|DEBUG|FATAL)\]\s*", RegexOptions.IgnoreCase);
+            if (levelMatch.Success)
+            {
+                level = levelMatch.Groups["level"].Value.ToUpperInvariant();
+                message = message.Substring(levelMatch.Length).Trim();
+            }
+            if (level == "WARNING") level = "WARN";
+            if (source.Equals("ASTHEN BOT", StringComparison.OrdinalIgnoreCase)) source = "BOT";
+            message = message.Replace("\t", " ").Trim();
+            if (message.Length > 420) message = message.Substring(0, 417) + "...";
+
+            Brush levelBrush = level == "ERROR" || level == "FATAL" ? dangerBrush
+                : level == "WARN" ? warningBrush
+                : level == "SUCCESS" ? successBrush
+                : dimBrush;
+            Color color = ((SolidColorBrush)levelBrush).Color;
+            return new LogEntry
+            {
+                Time = time, Level = level, Source = source, Message = message,
+                LevelBrush = levelBrush,
+                LevelBack = new SolidColorBrush(Color.FromArgb(38, color.R, color.G, color.B))
+            };
         }
 
         private void LoadActivity()
         {
             activityItems.Clear();
-            foreach (string line in service.RecentLogs().Take(120))
-                activityItems.Add(line);
+            lastLogKey = "";
+            foreach (string line in service.RecentLogs().Take(180).Reverse())
+                AppendActivity(line);
         }
 
         private async Task RunUiAction(Func<Task> action, string successMessage)
         {
             if (actionBusy) return;
             actionBusy = true;
+            UpdateUpdateButtons();
             Cursor = System.Windows.Input.Cursors.Wait;
             try
             {
@@ -498,6 +812,7 @@ namespace AsthenCentral
             {
                 actionBusy = false;
                 Cursor = System.Windows.Input.Cursors.Arrow;
+                UpdateUpdateButtons();
             }
         }
 
@@ -660,7 +975,10 @@ namespace AsthenCentral
             }
             catch (Exception error)
             {
-                AppUpdateNotes.Text = "Não foi possível consultar agora.";
+                appUpdate = null;
+                AppUpdateCurrent.Text = "Instalada  v" + CentralService.AppVersion;
+                AppUpdateLatest.Text = "Disponível  —";
+                AppUpdateNotes.Text = "Falha na verificação. Tente novamente.";
                 if (showResult) ShowToast("Central: " + error.Message);
             }
 
@@ -673,7 +991,10 @@ namespace AsthenCentral
             }
             catch (Exception error)
             {
-                BotUpdateNotes.Text = "Vincule a pasta do bot para consultar.";
+                botUpdate = null;
+                BotUpdateCurrent.Text = "Instalada  —";
+                BotUpdateLatest.Text = "Disponível  —";
+                BotUpdateNotes.Text = service.IsBotFolderAvailable ? "Falha na verificação. Tente novamente." : "Vincule a pasta do bot para consultar.";
                 if (showResult) ShowToast("Bot: " + error.Message);
             }
             UpdateUpdateButtons();
@@ -682,9 +1003,8 @@ namespace AsthenCentral
 
         private void UpdateUpdateButtons()
         {
-            bool runningOrRemote = snapshot != null && (snapshot.Online || snapshot.Remote);
-            BotUpdateButton.IsEnabled = botUpdate != null && botUpdate.Available && !service.IsLocalRunning && !runningOrRemote;
-            AppUpdateButton.IsEnabled = appUpdate != null && appUpdate.Available;
+            BotUpdateButton.IsEnabled = botUpdate != null && botUpdate.Available && !service.IsLocalRunning && !actionBusy;
+            AppUpdateButton.IsEnabled = appUpdate != null && appUpdate.Available && !actionBusy;
         }
 
         private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
@@ -705,8 +1025,26 @@ namespace AsthenCentral
 
         private async void InstallAppUpdate_Click(object sender, RoutedEventArgs e)
         {
-            if (appUpdate == null) return;
-            await RunUiAction(() => service.InstallAppUpdateAsync(appUpdate), "Instalador iniciado.");
+            if (appUpdate == null || !appUpdate.Available || actionBusy) return;
+            MessageBoxResult confirm = MessageBox.Show(
+                "Baixar e instalar a ASTHEN Central v" + appUpdate.Latest + "? O instalador verifica o SHA-256 e preserva os dados do bot.",
+                "Atualizar ASTHEN Central", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+            actionBusy = true;
+            AppUpdateButton.IsEnabled = false;
+            Cursor = Cursors.Wait;
+            try
+            {
+                await service.InstallAppUpdateAsync(appUpdate);
+            }
+            catch (Exception error)
+            {
+                ShowToast("Falha ao baixar a Central: " + error.Message);
+                AppendActivity("Download da Central não concluído: " + error.Message);
+                actionBusy = false;
+                Cursor = Cursors.Arrow;
+                UpdateUpdateButtons();
+            }
         }
 
         private void ShowToast(string message)

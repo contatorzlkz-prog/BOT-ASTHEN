@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: asthen-central-release
+  group: asthen-release-manifests
   cancel-in-progress: false
 
 jobs:

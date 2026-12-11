@@ -1,36 +1,33 @@
 # ASTHEN Central
 
-Aplicativo desktop para Windows feito em **C# WPF/XAML e .NET Framework 4.8**. A interface é desenhada em XAML, com navegação desktop, ícones vetoriais, transições curtas e superfícies translúcidas leves. Não há HTML, Chromium, WebView ou WebGL.
+Aplicativo desktop Windows em **C# WPF/XAML e .NET Framework 4.8**. A interface usa janela redimensionável, barra de título nativa personalizada, ícones vetoriais, transições curtas, menu de bandeja azul translúcido com blur do compositor do Windows e logs estruturados. Sem Chromium, WebView ou WebGL.
 
-## Gestão do bot
+## Operação
 
-- Iniciar, reiniciar e encerrar o processo Node.js do bot sem abrir CMD.
-- Ver o estado confirmado do Discord, Bridge Bedrock e Supabase.
-- Acompanhar CPU, memória, servidores, fila de entregas e catálogo de kits.
-- Ver tickets abertos e pedidos pendentes no painel.
-- Aprovar/recusar pedidos e fechar tickets usando as mesmas rotinas do bot, incluindo reserva de estoque, entrega e transcrição.
-- Consultar atividade, configurar a inicialização do Windows e atualizar bot/Central separadamente.
+- Visão geral do Discord, Minecraft Bedrock e Supabase.
+- Gráficos do processo Node.js e métricas reais de tickets e pedidos.
+- Lista de pedidos com aprovação/recusa e lista de suporte com fechamento e transcrição.
+- Atividade organizada por horário, nível, origem e mensagem.
+- Atualizações de app e bot separadas, com SHA-256 antes da instalação.
 
-As ações de aprovação e fechamento ficam disponíveis quando o bot está conectado e é gerenciado pelo processo local desta Central. A presença compartilhada do Supabase permite acompanhar outro host, mas o controle remoto do processo desse host ainda não está disponível.
+Os tickets vêm do heartbeat `asthen_runtime_presence`. Quando o processo local está gerenciado pela Central e uma versão antiga não publica o resumo, a Central pode usar `data/state.json`. Para acompanhar um host remoto, o ASTHEN BOT desse host precisa estar na versão 2.25.31 ou posterior.
 
-## Dados locais
+As ações de aprovação/recusa/fechamento só ficam disponíveis quando o bot está gerenciado localmente pela Central e o Discord está conectado. Elas usam as rotinas internas do bot para manter estoque, entrega, logs e transcrição coerentes.
 
-A Central mantém `.env`, `data`, `backups`, plugins e logs na pasta original do bot. Ela usa o mesmo `node.exe src/index.js` que o `INICIAR.bat`; a Central é opcional e o bot permanece independente.
+## Dados
+
+A Central mantém `.env`, `data`, `backups`, plugins e logs na pasta do bot. O `INICIAR.bat` continua independente e pode iniciar o bot pelo CMD.
 
 ## Build
 
-O workflow `.github/workflows/central-windows.yml` compila no runner Windows do GitHub Actions e publica `central-v<versão>` com instalador Inno Setup e SHA-256.
+O workflow `.github/workflows/central-windows.yml` prepara o runtime Node.js e as dependências, compila `desktop/wpf/ASTHEN-CENTRAL-WPF.csproj`, cria o instalador Inno Setup e publica o SHA-256.
 
 Para preparar localmente:
 
 ```powershell
 node desktop/wpf/scripts/set-version.mjs
 node desktop/wpf/scripts/prepare.mjs
-msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj /p:Configuration=Release /p:Platform=x64
+msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj -restore /p:Configuration=Release /p:Platform=x64
 ```
 
-O script prepara Node.js e dependências de produção do bot antes de empacotar.
-
-## Atualizações
-
-A Central consulta manifestos separados para bot e aplicativo. O download é feito do repositório oficial `contatorzlkz-prog/BOT-ASTHEN` e validado por SHA-256 antes de instalar. A atualização do bot preserva os arquivos e dados de usuário.
+O script sincroniza a versão a partir de `desktop/CENTRAL_VERSION.txt`. O app usa manifestos separados para atualizações da Central e do bot.

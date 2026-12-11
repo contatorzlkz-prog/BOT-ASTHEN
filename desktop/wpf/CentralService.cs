@@ -64,13 +64,13 @@ namespace AsthenCentral
         public bool ActionsAvailable { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
-        public bool IsPendingOrder { get { return Type == "shop" && OrderStatus == "pending"; } }
-        public string Title { get { return Type == "shop" ? (KitName ?? "Pedido") : "Suporte"; } }
+        public bool IsPendingOrder { get { return String.Equals(Type, "shop", StringComparison.OrdinalIgnoreCase) && String.Equals(OrderStatus, "pending", StringComparison.OrdinalIgnoreCase); } }
+        public string Title { get { return String.Equals(Type, "shop", StringComparison.OrdinalIgnoreCase) ? (KitName ?? "Pedido") : "Suporte"; } }
         public string Subtitle
         {
             get
             {
-                if (Type == "shop")
+                if (String.Equals(Type, "shop", StringComparison.OrdinalIgnoreCase))
                     return String.Join(" · ", new[] { MinecraftNick, DeliveryStatus }.Where(x => !String.IsNullOrWhiteSpace(x)));
                 return "Ticket #" + (String.IsNullOrEmpty(ChannelId) ? "—" : ChannelId.Substring(Math.Max(0, ChannelId.Length - 5)));
             }
@@ -79,11 +79,11 @@ namespace AsthenCentral
         {
             get
             {
-                if (Type == "shop")
+                if (String.Equals(Type, "shop", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (OrderStatus == "pending") return "Pendente";
-                    if (OrderStatus == "approved") return "Aprovado";
-                    if (OrderStatus == "rejected") return "Recusado";
+                    if (String.Equals(OrderStatus, "pending", StringComparison.OrdinalIgnoreCase)) return "Pendente";
+                    if (String.Equals(OrderStatus, "approved", StringComparison.OrdinalIgnoreCase)) return "Aprovado";
+                    if (String.Equals(OrderStatus, "rejected", StringComparison.OrdinalIgnoreCase)) return "Recusado";
                     return OrderStatus ?? "Pedido";
                 }
                 return "Aberto";
@@ -156,6 +156,7 @@ namespace AsthenCentral
         public string BotPath { get; private set; }
         public string LogPath { get; private set; }
         public string EnvPath { get { return Path.Combine(BotPath, ".env"); } }
+        public bool IsBotFolderAvailable { get { return IsBotFolder(BotPath); } }
         public bool IsLocalRunning
         {
             get
@@ -571,6 +572,13 @@ namespace AsthenCentral
             result.FolderPath = BotPath;
             result.StatusSource = remoteFresh ? "Outro computador" : "Este computador";
             Dictionary<string, object> ticketStatus = Child(chosen, "tickets");
+            if (ticketStatus == null && IsFresh(shared))
+                ticketStatus = Child(shared, "tickets");
+            if ((ticketStatus == null || !ticketStatus.ContainsKey("recent")) && (local || localFresh))
+            {
+                Dictionary<string, object> localTickets = ReadLocalTicketStatus(Path.Combine(BotPath, "data", "state.json"));
+                if (localTickets != null) ticketStatus = localTickets;
+            }
             result.TicketsOpen = (int)Number(ticketStatus, "openCount");
             result.SupportOpen = (int)Number(ticketStatus, "supportOpen");
             result.ShopOpen = (int)Number(ticketStatus, "shopOpen");
@@ -642,16 +650,72 @@ namespace AsthenCentral
             }
         }
 
+        private static Dictionary<string, object> ReadLocalTicketStatus(string path)
+        {
+            Dictionary<string, object> state = ReadStatusFile(path);
+            Dictionary<string, object> tickets = Child(state, "tickets");
+            if (tickets == null) return null;
+
+            List<Dictionary<string, object>> open = tickets.Values
+                .OfType<Dictionary<string, object>>()
+                .Where(ticket => String.Equals(Text(ticket, "status", ""), "open", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(ticket => ParseDate(Text(ticket, "updatedAt", Text(ticket, "createdAt", ""))))
+                .ToList();
+
+            List<Dictionary<string, object>> recent = open.Take(100).Select(ticket =>
+            {
+                string type = Text(ticket, "type", "support");
+                string orderStatus = Text(ticket, "orderStatus", "");
+                string deliveryStatus = Text(ticket, "deliveryStatus", "");
+                bool isShop = String.Equals(type, "shop", StringComparison.OrdinalIgnoreCase);
+                bool delivered = new[] { "KIT_DELIVERED", "SUCCESS", "OK" }.Contains(deliveryStatus, StringComparer.OrdinalIgnoreCase);
+                bool released = !String.IsNullOrWhiteSpace(Text(ticket, "stockReleasedAt", ""));
+                bool canClose = !isShop || (String.Equals(orderStatus, "approved", StringComparison.OrdinalIgnoreCase) && (delivered || released));
+                return new Dictionary<string, object>
+                {
+                    { "channelId", Text(ticket, "channelId", "") },
+                    { "guildId", Text(ticket, "guildId", "") },
+                    { "type", isShop ? "shop" : "support" },
+                    { "status", "open" },
+                    { "orderStatus", orderStatus },
+                    { "kitName", Text(ticket, "kitDisplayName", Text(ticket, "kitName", "")) },
+                    { "minecraftNick", Text(ticket, "minecraftNick", "") },
+                    { "price", Text(ticket, "kitPrice", "") },
+                    { "deliveryStatus", deliveryStatus },
+                    { "canClose", canClose },
+                    { "createdAt", Text(ticket, "createdAt", "") },
+                    { "updatedAt", Text(ticket, "updatedAt", Text(ticket, "createdAt", "")) }
+                };
+            }).ToList();
+
+            int support = open.Count(ticket => !String.Equals(Text(ticket, "type", ""), "shop", StringComparison.OrdinalIgnoreCase));
+            int shop = open.Count - support;
+            int pending = open.Count(ticket =>
+                String.Equals(Text(ticket, "type", ""), "shop", StringComparison.OrdinalIgnoreCase)
+                && String.Equals(Text(ticket, "orderStatus", ""), "pending", StringComparison.OrdinalIgnoreCase));
+            DateTime today = DateTime.UtcNow.Date;
+            int openedToday = tickets.Values.OfType<Dictionary<string, object>>().Count(ticket =>
+            {
+                DateTime created = ParseDate(Text(ticket, "createdAt", ""));
+                return created != DateTime.MinValue && created.ToUniversalTime().Date == today;
+            });
+
+            return new Dictionary<string, object>
+            {
+                { "openCount", open.Count },
+                { "supportOpen", support },
+                { "shopOpen", shop },
+                { "ordersPending", pending },
+                { "openedToday", openedToday },
+                { "recent", recent.ToArray() }
+            };
+        }
+
         private static List<TicketSummary> ParseRecentTickets(Dictionary<string, object> status)
         {
             List<TicketSummary> result = new List<TicketSummary>();
             if (status == null || !status.ContainsKey("recent")) return result;
-            IEnumerable<object> rows = status["recent"] as object[];
-            if (rows == null)
-            {
-                System.Collections.ArrayList array = status["recent"] as System.Collections.ArrayList;
-                if (array != null) rows = array.Cast<object>();
-            }
+            System.Collections.IEnumerable rows = status["recent"] as System.Collections.IEnumerable;
             if (rows == null) return result;
 
             foreach (object row in rows)
@@ -786,14 +850,20 @@ namespace AsthenCentral
 
         public async Task<UpdateInfo> CheckUpdateAsync(bool app)
         {
+            if (!app && !IsBotFolder(BotPath))
+                throw new InvalidOperationException("Vincule a pasta do ASTHEN BOT antes de verificar atualizações.");
             string current = app ? AppVersion : ReadVersion(Path.Combine(BotPath, "VERSION.txt"));
             string url = app ? AppManifestUrl : BotManifestUrl;
+            using (HttpClient checker = new HttpClient())
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url + "?v=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
             {
+                checker.Timeout = TimeSpan.FromSeconds(18);
+                checker.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
                 request.Headers.TryAddWithoutValidation("Cache-Control", "no-cache");
-                HttpResponseMessage response = await http.SendAsync(request);
-                response.EnsureSuccessStatusCode();
-                Dictionary<string, object> manifest = ParseObject(await response.Content.ReadAsStringAsync());
+                using (HttpResponseMessage response = await checker.SendAsync(request))
+                {
+                    response.EnsureSuccessStatusCode();
+                    Dictionary<string, object> manifest = ParseObject(await response.Content.ReadAsStringAsync());
                 string version = Text(manifest, "version", "");
                 string asset = Text(manifest, "asset_url", "");
                 string sha = Text(manifest, "sha256", "").ToLowerInvariant();
@@ -803,16 +873,17 @@ namespace AsthenCentral
                     throw new InvalidOperationException("Versão inválida no manifesto.");
                 if (!asset.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || sha.Length != 64 || sha.Any(c => !Uri.IsHexDigit(c)))
                     throw new InvalidOperationException("Manifesto não aponta para um arquivo oficial ou SHA-256 válido.");
-                return new UpdateInfo
-                {
-                    Current = current,
-                    Latest = version,
-                    Available = latestVersion > currentVersion,
-                    AssetUrl = asset,
-                    Sha256 = sha,
-                    Notes = Text(manifest, "notes", ""),
-                    ReleaseUrl = Text(manifest, "release_url", "")
-                };
+                    return new UpdateInfo
+                    {
+                        Current = current,
+                        Latest = version,
+                        Available = latestVersion > currentVersion,
+                        AssetUrl = asset,
+                        Sha256 = sha,
+                        Notes = Text(manifest, "notes", ""),
+                        ReleaseUrl = Text(manifest, "release_url", "")
+                    };
+                }
             }
         }
 
@@ -820,15 +891,14 @@ namespace AsthenCentral
         {
             if (update == null || !update.Available) throw new InvalidOperationException("A Central já está atualizada.");
             string temp = Path.Combine(Path.GetTempPath(), "ASTHEN-CENTRAL-" + update.Latest + "-setup.exe");
-            byte[] bytes = await DownloadVerifiedAsync(update);
-            File.WriteAllBytes(temp, bytes);
+            await DownloadVerifiedToFileAsync(update, temp);
             AppendLog("Central", "Instalador da versão " + update.Latest + " verificado por SHA-256.");
             Process.Start(new ProcessStartInfo
             {
                 FileName = temp,
                 Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS",
-                UseShellExecute = false,
-                CreateNoWindow = true
+                UseShellExecute = true,
+                CreateNoWindow = false
             });
             ApplicationExitRequested?.Invoke();
         }
@@ -913,13 +983,55 @@ namespace AsthenCentral
             }
         }
 
+        private async Task DownloadVerifiedToFileAsync(UpdateInfo update, string destination)
+        {
+            string temporary = destination + ".download";
+            if (File.Exists(temporary)) File.Delete(temporary);
+            try
+            {
+                using (HttpClient downloader = new HttpClient())
+                {
+                    downloader.Timeout = TimeSpan.FromMinutes(5);
+                    downloader.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
+                    using (HttpResponseMessage response = await downloader.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead))
+                    {
+                        response.EnsureSuccessStatusCode();
+                        using (Stream input = await response.Content.ReadAsStreamAsync())
+                        using (FileStream output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                            await input.CopyToAsync(output);
+                    }
+                }
+
+                using (SHA256 sha = SHA256.Create())
+                using (FileStream input = File.OpenRead(temporary))
+                {
+                    string actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+                    if (!String.Equals(actual, update.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("SHA-256 não corresponde ao manifesto. Nenhum arquivo foi instalado.");
+                }
+
+                if (File.Exists(destination)) File.Delete(destination);
+                File.Move(temporary, destination);
+            }
+            catch
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+                throw;
+            }
+        }
+
         private async Task<byte[]> DownloadVerifiedAsync(UpdateInfo update)
         {
             byte[] data;
             using (HttpClient downloader = new HttpClient())
             {
                 downloader.Timeout = TimeSpan.FromMinutes(4);
-                data = await downloader.GetByteArrayAsync(update.AssetUrl);
+                downloader.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
+                using (HttpResponseMessage response = await downloader.GetAsync(update.AssetUrl))
+                {
+                    response.EnsureSuccessStatusCode();
+                    data = await response.Content.ReadAsByteArrayAsync();
+                }
             }
             using (SHA256 sha = SHA256.Create())
             {
@@ -968,9 +1080,14 @@ namespace AsthenCentral
         {
             lock (this)
             {
-                string path = Path.Combine(LogPath, "central.log");
-                if (!File.Exists(path)) return new List<string>();
-                return File.ReadAllLines(path).Reverse().Take(120).ToList();
+                List<string> lines = new List<string>();
+                foreach (string name in new[] { "central.previous.log", "central.log" })
+                {
+                    string path = Path.Combine(LogPath, name);
+                    if (!File.Exists(path)) continue;
+                    try { lines.AddRange(File.ReadAllLines(path)); } catch { }
+                }
+                return lines.Skip(Math.Max(0, lines.Count - 180)).Reverse().ToList();
             }
         }
 

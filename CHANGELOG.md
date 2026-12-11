@@ -1,6 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.30.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.31.
 
 # Changelog
+
+## 2.25.31 — 11/12/2026 · Resumo operacional de tickets
+
+- Publica no heartbeat os tickets abertos, pedidos pendentes e tickets iniciados no dia para a ASTHEN Central.
+- Normaliza o estado e o tipo dos tickets ao gerar o resumo, para que a Central consiga listar atendimentos e pedidos do host remoto.
+- Amplia a lista recente enviada ao painel sem alterar o fluxo de compra, estoque, entrega ou permissões.
+- Atualiza versão, manifesto e pacote do bot.
 
 ## 2.25.30 — 11/12/2026 · Nick solicitado ao abrir pagamento
 

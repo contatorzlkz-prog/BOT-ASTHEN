@@ -651,9 +651,12 @@ async function main() {
       return total;
     },
     getTicketStatus: () => {
-      const all = listTickets();
-      const open = all.filter(ticket => ticket.status === 'open');
-      const pendingOrders = open.filter(ticket => ticket.type === 'shop' && ticket.orderStatus === 'pending');
+      const all = listTickets().filter(ticket => ticket && typeof ticket === 'object');
+      const isOpen = ticket => String(ticket.status || '').trim().toLowerCase() === 'open';
+      const isShop = ticket => String(ticket.type || '').trim().toLowerCase() === 'shop';
+      const open = all.filter(isOpen);
+      const pendingOrders = open.filter(ticket => isShop(ticket)
+        && String(ticket.orderStatus || '').trim().toLowerCase() === 'pending');
       const today = new Date();
       const todayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
       const openedToday = all.filter(ticket => {
@@ -663,19 +666,19 @@ async function main() {
       const recent = open
         .slice()
         .sort((a, b) => Date.parse(b.updatedAt || b.createdAt || 0) - Date.parse(a.updatedAt || a.createdAt || 0))
-        .slice(0, 30)
+        .slice(0, 100)
         .map(ticket => ({
           channelId: ticket.channelId,
           guildId: ticket.guildId,
-          type: ticket.type === 'shop' ? 'shop' : 'support',
+          type: isShop(ticket) ? 'shop' : 'support',
           status: ticket.status,
           orderStatus: ticket.orderStatus || null,
           kitName: ticket.kitDisplayName || ticket.kitName || null,
           minecraftNick: ticket.minecraftNick || null,
           price: ticket.kitPrice || null,
           deliveryStatus: ticket.deliveryStatus || null,
-          canClose: ticket.type !== 'shop' || (
-            ticket.orderStatus === 'approved' && (
+          canClose: !isShop(ticket) || (
+            String(ticket.orderStatus || '').toLowerCase() === 'approved' && (
               ['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
               || Boolean(ticket.stockReleasedAt)
             )
@@ -685,9 +688,10 @@ async function main() {
         }));
       return {
         openCount: open.length,
-        supportOpen: open.filter(ticket => ticket.type !== 'shop').length,
-        shopOpen: open.filter(ticket => ticket.type === 'shop').length,
+        supportOpen: open.filter(ticket => !isShop(ticket)).length,
+        shopOpen: open.filter(isShop).length,
         ordersPending: pendingOrders.length,
+        summaryVersion: 1,
         openedToday: openedToday.length,
         recent
       };

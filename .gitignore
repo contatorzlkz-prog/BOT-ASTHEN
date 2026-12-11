@@ -24,3 +24,10 @@ Thumbs.db
 /desktop/wpf/resources/bot/
 /desktop/wpf/assets/icon.ico
 /desktop/wpf/assets/icon.png
+
+# Build local da ASTHEN Central WPF
+/desktop/wpf/bin-wpf/
+/desktop/wpf/obj-wpf/
+/desktop/wpf/resources/bot/
+/desktop/wpf/assets/icon.ico
+/desktop/wpf/assets/icon.png
