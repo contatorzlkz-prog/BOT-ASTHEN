@@ -95,8 +95,6 @@ function defaultGuildConfig() {
     registrationChannelId: null,
     registrationPanelMessageId: null,
     registrationPanelVersion: null,
-    memberRoleId: null,
-    registrationBypassRoleIds: [],
     // null allows all plugin kits; an array limits the catalog to normalized kit names.
     shopKitAllowlist: null,
     kits: []
@@ -120,19 +118,9 @@ function ensureGuildConfig(guildId) {
   }
 
   if (!Array.isArray(config.kits)) config.kits = [];
-  if (!Array.isArray(config.registrationBypassRoleIds)) config.registrationBypassRoleIds = [];
-  config.registrationBypassRoleIds = [...new Set(config.registrationBypassRoleIds.map(String).filter(Boolean))];
-  const legacyRoleIds = new Set([
-    legacyStaffRoleId,
-    String(config.pendingTicketRoleCleanupId || '').trim()
-  ].filter(Boolean));
-  if (legacyRoleIds.size) {
-    const filteredBypassIds = config.registrationBypassRoleIds.filter(id => !legacyRoleIds.has(id));
-    if (filteredBypassIds.length !== config.registrationBypassRoleIds.length) {
-      config.registrationBypassRoleIds = filteredBypassIds;
-      migratedLegacyPermissions = true;
-    }
-  }
+  // Discard obsolete player-role settings. ASTHEN no longer grants or removes server roles.
+  delete config.memberRoleId;
+  delete config.registrationBypassRoleIds;
   delete config.hiddenPluginKits;
   delete config.pluginSyncReceived;
 
