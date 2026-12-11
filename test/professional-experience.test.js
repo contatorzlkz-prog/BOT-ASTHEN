@@ -201,15 +201,14 @@ test('edição do cartão de pagamento mantém os anexos e nunca publica uma có
   assert.equal(sends, 0);
 });
 
-test('painel de registro existente é editado e as cópias antigas são removidas', () => {
-  const source = readFileSync(new URL('../src/registration.js', import.meta.url), 'utf8');
-  const start = source.indexOf('export async function refreshRegistrationPanel(');
-  const end = source.indexOf('\nexport async function applyRegisteredIdentity', start);
-  assert.ok(start >= 0 && end > start);
-  const refresh = source.slice(start, end);
-  assert.match(refresh, /message\.edit\(makeRegistrationPanel\(\)\)/);
-  assert.match(refresh, /duplicate\.delete\(\)/);
-  assert.doesNotMatch(refresh, /registrationPanelVersion === REGISTRATION_PANEL_VERSION/);
+test('mensagem informativa de #registro é atualizada e as cópias antigas são removidas', () => {
+  const source = readFileSync(new URL('../src/player-identity.js', import.meta.url), 'utf8');
+  const start = source.indexOf('export async function refreshMinecraftNickInfoPanel(');
+  assert.ok(start >= 0);
+  const refresh = source.slice(start);
+  assert.match(refresh, /message\\.edit\\(makeMinecraftNickInfoPanel\\(\\)\\)/);
+  assert.match(refresh, /duplicate\\.delete\\(\\)/);
+  assert.match(refresh, /messages\\.fetch\\(config\\.registrationPanelMessageId\\)/);
 });
 
 test('decisão do pedido atualiza o painel sem publicar novos registros separados', () => {
