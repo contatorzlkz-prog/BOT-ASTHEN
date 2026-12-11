@@ -63,10 +63,10 @@ async function handleUnregisteredSweepMessage(message) {
   try {
     const stats = await sweepUnregisteredMembers(message.guild);
     await sendUnregisteredSweepMessage(message,
-      '**Jogadores sem registro**\\n' +
-      '• Com registro: **' + stats.registered + '**\\n' +
-      '• Sem registro: **' + stats.unregistered + '**\\n' +
-      '• Registros antigos não identificáveis: **' + stats.legacySkipped + '**\\n\\n' +
+      '**Jogadores sem registro**\n' +
+      '• Com registro: **' + stats.registered + '**\n' +
+      '• Sem registro: **' + stats.unregistered + '**\n' +
+      '• Registros antigos não identificáveis: **' + stats.legacySkipped + '**\n\n' +
       'O cadastro é opcional. Nenhum cargo foi alterado e nenhuma DM foi enviada.'
     );
   } catch (error) {
