@@ -1,6 +1,6 @@
 [package]
 name = "asthen-central"
-version = "0.1.0"
+version = "2.25.26"
 description = "Central desktop de gerenciamento do ASTHEN BOT"
 authors = ["ASTHEN"]
 edition = "2021"
