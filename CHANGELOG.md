@@ -1,6 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.26.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.27.
 
 # Changelog
+
+
+## 2.25.27 — 10/12/2026 · Sincronização confiável do catálogo
+
+- Preserva a lista completa enviada pelo DiscordKitBridge quando ela chega antes de o Discord terminar de carregar os servidores.
+- Aplica a lista pendente assim que o bot fica pronto e mantém a atualização mais recente, inclusive quando o plugin informa uma lista vazia.
+- Adiciona testes para sincronização antecipada, cache de servidores ainda vazio e atualizações consecutivas.
 
 
 ## 2.25.26 — 10/12/2026 · Catálogo completo e Central mais leve
