@@ -123,7 +123,7 @@ component MetricBlock inherits Rectangle {
     in property <string> value;
     in property <string> unit;
     in property <string> footnote;
-    in property <string> glyph;
+    in property <image> icon;
 
     border-radius: 7px;
     border-width: 1px;
@@ -135,7 +135,7 @@ component MetricBlock inherits Rectangle {
         HorizontalLayout {
             Text { text: root.glyph; color: #6aa9d5; font-size: 12px; }
             Text { text: root.caption; color: #8ea4b8; font-size: 10px; }
-            Rectangle { width: 1fr; }
+            Rectangle { horizontal-stretch: 1; }
         }
         HorizontalLayout {
             Text { text: root.value; color: #ecf5fc; font-size: 22px; font-weight: 680; }
@@ -260,7 +260,7 @@ export component MainWindow inherits Window {
                     NavItem { icon: @image-url("../icons/updates.svg"); label: "Atualizações"; selected: root.page == 1; clicked => { root.page = 1; root.navigate(1); } }
                     NavItem { icon: @image-url("../icons/activity.svg"); label: "Atividade"; selected: root.page == 2; clicked => { root.page = 2; root.navigate(2); } }
                     NavItem { icon: @image-url("../icons/settings.svg"); label: "Configurações"; selected: root.page == 3; clicked => { root.page = 3; root.navigate(3); } }
-                    Rectangle { height: 1fr; background: #00000000; }
+                    Rectangle { vertical-stretch: 1; background: #00000000; }
                     Rectangle {
                         height: 58px;
                         border-width: 1px;
@@ -299,7 +299,7 @@ export component MainWindow inherits Window {
                             font-weight: 650;
                             vertical-alignment: center;
                         }
-                        Rectangle { width: 1fr; }
+                        Rectangle { horizontal-stretch: 1; }
                         Rectangle {
                             height: 24px;
                             border-radius: 12px;
@@ -317,12 +317,12 @@ export component MainWindow inherits Window {
 
                 Rectangle {
                     background: #071421;
-                    height: 1fr;
+                    vertical-stretch: 1;
                     ScrollView {
                         width: parent.width;
                         height: parent.height;
                         vertical-scrollbar-policy: as-needed;
-                        horizontal-scrollbar-policy: never;
+                        horizontal-scrollbar-policy: always-off;
                         VerticalLayout {
                             width: parent.width;
                             padding: root.width < 1040px ? 15px : 22px;
@@ -333,7 +333,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 height: 30px;
                                 Text { text: "Estado do sistema"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                                Rectangle { width: 1fr; }
+                                Rectangle { horizontal-stretch: 1; }
                                 Text { text: root.runtime-line; color: #8098ac; font-size: 10px; vertical-alignment: center; }
                             }
 
@@ -358,7 +358,7 @@ export component MainWindow inherits Window {
                                         Text { text: "v" + root.bot-version + "  ·  " + root.bot-state; color: root.discord-online ? #83d6b3 : (root.bot-running ? #e2c18b : #99adbe); font-size: 10px; font-weight: 650; }
                                         Text { text: root.bot-description; color: #8399ac; font-size: 10px; }
                                     }
-                                    Rectangle { width: 1fr; }
+                                    Rectangle { horizontal-stretch: 1; }
                                     ActionButton { width: 72px; label: "Iniciar"; fill: #246da4; enabled: !root.busy && !root.bot-running; clicked => { root.start-bot(); } }
                                     ActionButton { width: 84px; label: "Reiniciar"; fill: #1a3348; outline: true; enabled: root.local-control && root.bot-running && !root.busy; clicked => { root.restart-bot(); } }
                                     ActionButton { width: 66px; label: "Parar"; fill: #5b303b; text-color: #efbdc4; outline: true; enabled: root.local-control && root.bot-running && !root.busy; clicked => { root.stop-bot(); } }
@@ -377,16 +377,16 @@ export component MainWindow inherits Window {
                                     spacing: 10px;
                                     Text { text: "▣"; color: #8db5d3; font-size: 15px; vertical-alignment: center; }
                                     Text { text: root.folder-path; color: #b4c5d3; font-size: 10px; vertical-alignment: center; overflow: elide; }
-                                    Rectangle { width: 1fr; }
+                                    Rectangle { horizontal-stretch: 1; }
                                     ActionButton { width: 110px; label: "Selecionar pasta"; fill: #17334b; outline: true; clicked => { root.choose-folder(); } }
                                 }
                             }
 
                             HorizontalLayout {
                                 spacing: 9px;
-                                StatusTile { width: 1fr; icon: @image-url("../icons/discord.svg"); label: "Discord"; state: root.discord-state; detail: root.discord-detail; online: root.discord-online; warning: root.bot-running && !root.discord-online; }
-                                StatusTile { width: 1fr; icon: @image-url("../icons/minecraft.svg"); label: "Minecraft Bedrock"; state: root.minecraft-state; detail: root.minecraft-detail; online: root.minecraft-online; warning: root.bot-running && !root.minecraft-online; }
-                                StatusTile { width: 1fr; icon: @image-url("../icons/supabase.svg"); label: "Supabase"; state: root.supabase-state; detail: root.supabase-detail; online: root.supabase-online; warning: false; }
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/discord.svg"); label: "Discord"; state: root.discord-state; detail: root.discord-detail; online: root.discord-online; warning: root.bot-running && !root.discord-online; }
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/minecraft.svg"); label: "Minecraft Bedrock"; state: root.minecraft-state; detail: root.minecraft-detail; online: root.minecraft-online; warning: root.bot-running && !root.minecraft-online; }
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/supabase.svg"); label: "Supabase"; state: root.supabase-state; detail: root.supabase-detail; online: root.supabase-online; warning: false; }
                             }
 
                             HorizontalLayout {
@@ -406,8 +406,8 @@ export component MainWindow inherits Window {
                                             Text { text: "Desempenho"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
                                             HorizontalLayout {
                                                 spacing: 9px;
-                                                MetricBlock { width: 1fr; caption: "Memória"; value: root.memory-value; unit: "MB"; footnote: "RSS do bot"; glyph: "▥"; }
-                                                MetricBlock { width: 1fr; caption: "CPU"; value: root.cpu-value; unit: "%"; footnote: "CPU do bot"; glyph: "⌁"; }
+                                                MetricBlock { horizontal-stretch: 1; caption: "Memória"; value: root.memory-value; unit: "MB"; footnote: "RSS do bot"; icon: @image-url("../icons/discord.svg"); /* glyph removed */ ▥"; }
+                                                MetricBlock { horizontal-stretch: 1; caption: "CPU"; value: root.cpu-value; unit: "%"; footnote: "CPU do bot"; icon: @image-url("../icons/discord.svg"); /* glyph removed */ ⌁"; }
                                             }
                                         }
                                     }
@@ -426,7 +426,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 VerticalLayout {
-                                    width: 1fr;
+                                    horizontal-stretch: 1;
                                     spacing: 9px;
                                     Rectangle {
                                         height: 126px;
@@ -440,12 +440,12 @@ export component MainWindow inherits Window {
                                             Text { text: "Contadores"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
                                             HorizontalLayout {
                                                 Text { text: "Pedidos aguardando"; color: #91a6b8; font-size: 10px; vertical-alignment: center; }
-                                                Rectangle { width: 1fr; }
+                                                Rectangle { horizontal-stretch: 1; }
                                                 Text { text: root.pending-value; color: #eff6fc; font-size: 19px; font-weight: 700; }
                                             }
                                             HorizontalLayout {
                                                 Text { text: "Servidores Discord"; color: #91a6b8; font-size: 10px; vertical-alignment: center; }
-                                                Rectangle { width: 1fr; }
+                                                Rectangle { horizontal-stretch: 1; }
                                                 Text { text: root.server-value; color: #eff6fc; font-size: 19px; font-weight: 700; }
                                             }
                                         }
@@ -461,8 +461,8 @@ export component MainWindow inherits Window {
                                             spacing: 5px;
                                             Text { text: "Arquivos"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
                                             HorizontalLayout {
-                                                ActionButton { width: 1fr; label: "Abrir bot"; fill: #17334b; outline: true; clicked => { root.open-bot-folder(); } }
-                                                ActionButton { width: 1fr; label: "Dados"; fill: #17334b; outline: true; clicked => { root.open-data-folder(); } }
+                                                ActionButton { horizontal-stretch: 1; label: "Abrir bot"; fill: #17334b; outline: true; clicked => { root.open-bot-folder(); } }
+                                                ActionButton { horizontal-stretch: 1; label: "Dados"; fill: #17334b; outline: true; clicked => { root.open-data-folder(); } }
                                             }
                                         }
                                     }
@@ -475,14 +475,14 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 height: 32px;
                                 Text { text: "Atualizações"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                                Rectangle { width: 1fr; }
+                                Rectangle { horizontal-stretch: 1; }
                                 Text { text: root.update-status; color: #849bae; font-size: 10px; vertical-alignment: center; }
                                 ActionButton { width: 112px; label: "Verificar agora"; fill: #173c59; outline: true; clicked => { root.refresh-updates(); } }
                             }
                             HorizontalLayout {
                                 spacing: 12px;
                                 Rectangle {
-                                    width: 1fr;
+                                    horizontal-stretch: 1;
                                     height: 248px;
                                     border-radius: 9px;
                                     border-width: 1px;
@@ -494,21 +494,21 @@ export component MainWindow inherits Window {
                                         HorizontalLayout {
                                             Rectangle { width: 32px; height: 32px; border-radius: 7px; background: #143d5d; Text { text: "A"; color: #a8dafa; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
                                             VerticalLayout { spacing: 3px; Text { text: "ASTHEN BOT"; color: #eaf3fa; font-size: 12px; font-weight: 700; } Text { text: "Pacote do bot Discord"; color: #8098ac; font-size: 9px; } }
-                                            Rectangle { width: 1fr; }
+                                            Rectangle { horizontal-stretch: 1; }
                                             Text { text: root.update-bot-available ? "Atualização" : "Em dia"; color: root.update-bot-available ? #8fc9ed : #83d4ad; font-size: 10px; font-weight: 650; }
                                         }
                                         HorizontalLayout {
                                             VerticalLayout { spacing: 4px; Text { text: "Instalada"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-bot-current; color: #edf5fb; font-size: 20px; font-weight: 700; } }
-                                            Rectangle { width: 1fr; }
+                                            Rectangle { horizontal-stretch: 1; }
                                             VerticalLayout { spacing: 4px; Text { text: "Disponível"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-bot-latest; color: #c3deef; font-size: 20px; font-weight: 700; } }
                                         }
                                         Text { text: root.update-bot-notes; color: #91a7ba; font-size: 10px; }
-                                        Rectangle { height: 1fr; background: #00000000; }
-                                        ActionButton { width: 1fr; label: root.update-bot-available ? "Atualizar bot" : "Bot atualizado"; fill: #226da5; enabled: root.update-bot-available && !root.bot-running && !root.busy; clicked => { root.install-bot-update(); } }
+                                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                                        ActionButton { horizontal-stretch: 1; label: root.update-bot-available ? "Atualizar bot" : "Bot atualizado"; fill: #226da5; enabled: root.update-bot-available && !root.bot-running && !root.busy; clicked => { root.install-bot-update(); } }
                                     }
                                 }
                                 Rectangle {
-                                    width: 1fr;
+                                    horizontal-stretch: 1;
                                     height: 248px;
                                     border-radius: 9px;
                                     border-width: 1px;
@@ -520,17 +520,17 @@ export component MainWindow inherits Window {
                                         HorizontalLayout {
                                             Rectangle { width: 32px; height: 32px; border-radius: 7px; background: #153448; Text { text: "A"; color: #a7d9e9; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
                                             VerticalLayout { spacing: 3px; Text { text: "ASTHEN CENTRAL"; color: #eaf3fa; font-size: 12px; font-weight: 700; } Text { text: "Aplicativo desktop"; color: #8098ac; font-size: 9px; } }
-                                            Rectangle { width: 1fr; }
+                                            Rectangle { horizontal-stretch: 1; }
                                             Text { text: root.update-app-available ? "Atualização" : "Em dia"; color: root.update-app-available ? #8fc9ed : #83d4ad; font-size: 10px; font-weight: 650; }
                                         }
                                         HorizontalLayout {
                                             VerticalLayout { spacing: 4px; Text { text: "Instalada"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-app-current; color: #edf5fb; font-size: 20px; font-weight: 700; } }
-                                            Rectangle { width: 1fr; }
+                                            Rectangle { horizontal-stretch: 1; }
                                             VerticalLayout { spacing: 4px; Text { text: "Disponível"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-app-latest; color: #c3deef; font-size: 20px; font-weight: 700; } }
                                         }
                                         Text { text: root.update-app-notes; color: #91a7ba; font-size: 10px; }
-                                        Rectangle { height: 1fr; background: #00000000; }
-                                        ActionButton { width: 1fr; label: root.update-app-available ? "Atualizar Central" : "Central atualizada"; fill: #226da5; enabled: root.update-app-available && !root.busy; clicked => { root.install-app-update(); } }
+                                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                                        ActionButton { horizontal-stretch: 1; label: root.update-app-available ? "Atualizar Central" : "Central atualizada"; fill: #226da5; enabled: root.update-app-available && !root.busy; clicked => { root.install-app-update(); } }
                                     }
                                 }
                             }
@@ -545,11 +545,11 @@ export component MainWindow inherits Window {
                                     spacing: 6px;
                                     HorizontalLayout {
                                         Text { text: root.operation-message; color: #bcd6e9; font-size: 10px; }
-                                        Rectangle { width: 1fr; }
+                                        Rectangle { horizontal-stretch: 1; }
                                         Text { text: root.operation-progress + "%"; color: #8bc8ed; font-size: 10px; }
                                     }
                                     Rectangle {
-                                        width: 1fr;
+                                        horizontal-stretch: 1;
                                         height: 5px;
                                         border-radius: 3px;
                                         background: #20394f;
@@ -577,11 +577,11 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 height: 32px;
                                 Text { text: "Atividade"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                                Rectangle { width: 1fr; }
+                                Rectangle { horizontal-stretch: 1; }
                                 ActionButton { width: 94px; label: "Atualizar"; fill: #173c59; outline: true; clicked => { root.navigate(2); } }
                             }
                             Rectangle {
-                                height: 1fr;
+                                vertical-stretch: 1;
                                 border-radius: 8px;
                                 border-width: 1px;
                                 border-color: #203a51;
@@ -601,7 +601,7 @@ export component MainWindow inherits Window {
                                         font-size: 10px;
                                         vertical-alignment: top;
                                         wrap: word-wrap;
-                                        height: 1fr;
+                                        vertical-stretch: 1;
                                     }
                                 }
                             }
@@ -612,7 +612,7 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 height: 32px;
                                 Text { text: "Configurações"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
-                                Rectangle { width: 1fr; }
+                                Rectangle { horizontal-stretch: 1; }
                                 ActionButton { width: 96px; label: "Recarregar"; fill: #173c59; outline: true; clicked => { root.navigate(3); } }
                             }
                             Rectangle {
@@ -626,36 +626,36 @@ export component MainWindow inherits Window {
                                     spacing: 10px;
                                     HorizontalLayout {
                                         Text { text: "Conexões"; color: #e4eef7; font-size: 12px; font-weight: 700; }
-                                        Rectangle { width: 1fr; }
+                                        Rectangle { horizontal-stretch: 1; }
                                         ActionButton { width: 88px; label: "Abrir .env"; fill: #173c59; outline: true; enabled: root.env-file-ready; clicked => { root.open-env(); } }
                                     }
                                     Text { text: root.env-file-state; color: #a9c0d2; font-size: 10px; }
                                     Text { text: root.env-path; color: #6e8ba3; font-size: 9px; overflow: elide; }
                                     HorizontalLayout {
                                         spacing: 10px;
-                                        StatusTile { width: 1fr; height: 65px; glyph: "D"; label: "Discord"; state: root.env-discord-state; detail: "Token + App ID"; online: root.env-discord-ready; }
-                                        StatusTile { width: 1fr; height: 65px; glyph: "S"; label: "Supabase"; state: root.env-supabase-state; detail: "URL + chave"; online: root.env-supabase-ready; }
-                                        StatusTile { width: 1fr; height: 65px; glyph: "M"; label: "Bridge"; state: root.env-bridge-state; detail: "Chave + porta"; online: root.env-bridge-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ D"; label: "Discord"; state: root.env-discord-state; detail: "Token + App ID"; online: root.env-discord-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ S"; label: "Supabase"; state: root.env-supabase-state; detail: "URL + chave"; online: root.env-supabase-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ M"; label: "Bridge"; state: root.env-bridge-state; detail: "Chave + porta"; online: root.env-bridge-ready; }
                                     }
                                 }
                             }
                             HorizontalLayout {
                                 spacing: 10px;
                                 Rectangle {
-                                    width: 1fr; height: 125px;
+                                    horizontal-stretch: 1; height: 125px;
                                     border-radius: 8px; border-width: 1px; border-color: #203a51; background: #0b1e2f;
                                     VerticalLayout {
                                         padding: 14px; spacing: 9px;
                                         Text { text: "Pasta do bot"; color: #e4eef7; font-size: 12px; font-weight: 700; }
                                         Text { text: root.folder-path; color: #8ea6ba; font-size: 10px; overflow: elide; }
                                         HorizontalLayout {
-                                            ActionButton { width: 1fr; label: "Trocar pasta"; fill: #173c59; outline: true; clicked => { root.choose-folder(); } }
-                                            ActionButton { width: 1fr; label: "Abrir dados"; fill: #173c59; outline: true; clicked => { root.open-data-folder(); } }
+                                            ActionButton { horizontal-stretch: 1; label: "Trocar pasta"; fill: #173c59; outline: true; clicked => { root.choose-folder(); } }
+                                            ActionButton { horizontal-stretch: 1; label: "Abrir dados"; fill: #173c59; outline: true; clicked => { root.open-data-folder(); } }
                                         }
                                     }
                                 }
                                 Rectangle {
-                                    width: 1fr; height: 125px;
+                                    horizontal-stretch: 1; height: 125px;
                                     border-radius: 8px; border-width: 1px; border-color: #203a51; background: #0b1e2f;
                                     VerticalLayout {
                                         padding: 14px; spacing: 8px;
@@ -683,7 +683,7 @@ export component MainWindow inherits Window {
                                         Text { text: "Plugins locais"; color: #e4eef7; font-size: 11px; font-weight: 700; }
                                         Text { text: "Gerenciar extensões instaladas"; color: #7f97ab; font-size: 9px; }
                                     }
-                                    Rectangle { width: 1fr; }
+                                    Rectangle { horizontal-stretch: 1; }
                                     ActionButton { width: 112px; label: "Abrir pasta"; fill: #173c59; outline: true; clicked => { root.open-plugins(); } }
                                 }
                             }
