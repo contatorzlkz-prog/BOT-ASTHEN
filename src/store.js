@@ -770,13 +770,64 @@ export function updateKit(guildId, kitId, changes) {
   return config.kits[index];
 }
 
+export function getPluginCatalogStatus(guildId) {
+  const config = ensureGuildConfig(guildId);
+  const allPluginKits = config.kits.filter(kit => kit.pluginManaged === true);
+  const current = allPluginKits.filter(kit => kit.missingFromPlugin !== true);
+  const visible = allPluginKits.filter(kit => kit.storeVisible !== false);
+  const saleable = visible.filter(kit =>
+    kit.missingFromPlugin !== true
+    && kit.enabled === true
+    && kit.pluginEnabled === true
+    && kit.pluginForSale === true
+    && kit.forSale === true
+    && Number.isSafeInteger(kit.priceCents)
+    && kit.priceCents > 0
+  );
+  return {
+    syncedCount: current.length,
+    visibleCount: visible.length,
+    saleableCount: saleable.length,
+    unavailableCount: Math.max(0, visible.length - saleable.length),
+    hiddenCount: Math.max(0, allPluginKits.length - visible.length)
+  };
+}
+
 export function syncPluginKits(guildId, pluginKits) {
   const config = ensureGuildConfig(guildId);
-  const incoming = Array.isArray(pluginKits)
-    ? pluginKits.filter(item => item && typeof item.name === 'string'
-      && /^[A-Za-z0-9_-]{1,32}$/.test(item.name))
-    : null;
-  if (!incoming) return { changed: false, kits: config.kits };
+  if (!Array.isArray(pluginKits)) {
+    return {
+      changed: false,
+      kits: config.kits,
+      receivedCount: 0,
+      acceptedCount: 0,
+      rejectedCount: 0,
+      invalid: true
+    };
+  }
+
+  const incoming = pluginKits.filter(item => item
+    && typeof item === 'object'
+    && !Array.isArray(item)
+    && typeof item.name === 'string'
+    && /^[A-Za-z0-9_-]{1,32}$/.test(item.name));
+  const receivedCount = pluginKits.length;
+  const rejectedCount = receivedCount - incoming.length;
+
+  // A partial or unexpected snapshot must not mark valid, previously imported
+  // products as missing. Keep the last known-good catalog until the whole
+  // plugin payload matches the integration contract.
+  if (rejectedCount > 0) {
+    return {
+      changed: false,
+      kits: config.kits,
+      receivedCount,
+      acceptedCount: 0,
+      rejectedCount,
+      invalid: true
+    };
+  }
+
   const firstSyncThisGuild = !pluginSyncedGuildsThisSession.has(guildId);
   pluginSyncedGuildsThisSession.add(guildId);
   const incomingByName = new Map();
@@ -788,24 +839,40 @@ export function syncPluginKits(guildId, pluginKits) {
   for (const item of incoming) {
     const key = normalizeKitName(item.name);
     const old = existingByName.get(key);
-    const pluginEnabled = item.enabled === true;
+    const enabledValue = item.enabled ?? item.active;
+    const pluginEnabled = enabledValue === true
+      || enabledValue === 1
+      || (typeof enabledValue === 'string' && enabledValue.trim().toLowerCase() === 'true');
     const manuallyUnavailable = false;
     const hasSaleContract = Object.prototype.hasOwnProperty.call(item, 'for_sale')
-      || Object.prototype.hasOwnProperty.call(item, 'price_cents');
+      || Object.prototype.hasOwnProperty.call(item, 'forSale')
+      || Object.prototype.hasOwnProperty.call(item, 'price_cents')
+      || Object.prototype.hasOwnProperty.call(item, 'priceCents');
 
-    // Plugin 1.2.0 is authoritative: null price_cents / for_sale=false must clear
-    // an old Discord-entered price instead of silently keeping a stale sale.
-    const incomingCents = Number.isSafeInteger(item.price_cents) && item.price_cents > 0
-      && item.price_cents <= 99999999
-      ? item.price_cents
+    // JSON producers may serialize integer cents as a numeric string.
+    // Accept only whole-number cents; never reinterpret decimals as cents.
+    const rawCents = item.price_cents ?? item.priceCents;
+    const parsedCents = rawCents === null || rawCents === undefined
+      ? null
+      : Number(rawCents);
+    const incomingCents = Number.isSafeInteger(parsedCents)
+      && parsedCents > 0
+      && parsedCents <= 99999999
+      ? parsedCents
       : null;
+
     const priceCents = hasSaleContract
       ? incomingCents
       : Object.prototype.hasOwnProperty.call(item, 'price')
         ? legacyPriceToCents(item.price)
         : (Number.isSafeInteger(old?.priceCents) ? old.priceCents : legacyPriceToCents(old?.price));
+
+    const saleValue = item.for_sale ?? item.forSale;
+    const saleEnabled = saleValue === true
+      || saleValue === 1
+      || (typeof saleValue === 'string' && saleValue.trim().toLowerCase() === 'true');
     const pluginForSale = hasSaleContract
-      ? item.for_sale === true && pluginEnabled && priceCents !== null
+      ? saleEnabled && pluginEnabled && priceCents !== null
       : pluginEnabled && Number.isSafeInteger(priceCents) && priceCents > 0;
     const price = formatBrlCents(priceCents);
     const forSale = pluginForSale;
@@ -817,6 +884,13 @@ export function syncPluginKits(guildId, pluginKits) {
         || (String(old.displayName || '').trim()
           && old.displayName !== makeKitDisplayName(old.name))
       ));
+    const itemCountValue = item.items_count ?? item.item_count ?? item.itemsCount ?? item.items;
+    const itemCount = Array.isArray(itemCountValue)
+      ? itemCountValue.length
+      : Number.isFinite(Number(itemCountValue))
+        ? Math.max(0, Math.floor(Number(itemCountValue)))
+        : (old?.itemCount || 0);
+
     syncedKits.push({
       id: old?.id || randomUUID().slice(0, 12),
       name: item.name,
@@ -832,7 +906,7 @@ export function syncPluginKits(guildId, pluginKits) {
       manuallyUnavailable,
       missingFromPlugin: false,
       storeConfigured: wasConfigured,
-      itemCount: Number.isFinite(Number(item.items)) ? Number(item.items) : (old?.itemCount || 0),
+      itemCount,
       storeVisible: old?.storeVisible !== false,
       pluginManaged: true
     });
@@ -853,12 +927,21 @@ export function syncPluginKits(guildId, pluginKits) {
   const next = [...syncedKits, ...missingKits];
   const beforeJson = JSON.stringify({ kits: config.kits });
   const afterJson = JSON.stringify({ kits: next });
-  if (beforeJson === afterJson) return { changed: firstSyncThisGuild, kits: config.kits };
+  if (beforeJson !== afterJson) {
+    config.kits = next;
+    config.updatedAt = new Date().toISOString();
+    saveStore();
+  }
 
-  config.kits = next;
-  config.updatedAt = new Date().toISOString();
-  saveStore();
-  return { changed: true, kits: config.kits };
+  const status = getPluginCatalogStatus(guildId);
+  return {
+    changed: beforeJson !== afterJson || firstSyncThisGuild,
+    kits: config.kits,
+    receivedCount,
+    acceptedCount: incoming.length,
+    rejectedCount,
+    ...status
+  };
 }
 
 export function getTicket(channelId) {

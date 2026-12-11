@@ -1,0 +1,742 @@
+import { CheckBox, ScrollView } from "std-widgets.slint";
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked;
+
+    height: 42px;
+    border-radius: 7px;
+    background: selected ? #17314a : #00000000;
+
+    Rectangle {
+        width: 3px;
+        height: 22px;
+        y: 10px;
+        border-radius: 2px;
+        background: selected ? #54a6df : #00000000;
+    }
+    Image {
+        x: 13px;
+        y: 10px;
+        width: 20px;
+        height: 20px;
+        source: root.icon;
+        image-fit: contain;
+        opacity: root.selected ? 1 : 0.72;
+    }
+    Text {
+        x: 48px;
+        y: 0px;
+        height: parent.height;
+        text: root.label;
+        color: root.selected ? #edf6fd : #a9bac9;
+        font-size: 12px;
+        font-weight: root.selected ? 650 : 450;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <color> fill: #1e6397;
+    in property <color> text-color: #f3f8fc;
+    in property <bool> enabled: true;
+    in property <bool> outline: false;
+    callback clicked;
+
+    height: 35px;
+    border-radius: 6px;
+    background: root.outline ? #10263a : (root.enabled ? root.fill : #1b2c3b);
+    border-width: root.outline ? 1px : 0px;
+    border-color: #29445c;
+    opacity: root.enabled ? 1 : 0.44;
+
+    Text {
+        text: root.label;
+        color: root.enabled ? root.text-color : #8a9baa;
+        font-size: 11px;
+        font-weight: 620;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+}
+
+component StatusTile inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> state;
+    in property <string> detail;
+    in property <bool> online: false;
+    in property <bool> warning: false;
+
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #1b344a;
+    background: #0b1d2d;
+    height: 76px;
+
+    HorizontalLayout {
+        padding: 11px;
+        spacing: 10px;
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 7px;
+            background: root.online ? #123d39 : #162c40;
+            Image {
+                x: 5px;
+                y: 5px;
+                source: root.icon;
+                width: 22px;
+                height: 22px;
+                image-fit: contain;
+            }
+        }
+        VerticalLayout {
+            spacing: 3px;
+            Text { text: root.label; color: #98adbf; font-size: 10px; }
+            HorizontalLayout {
+                spacing: 5px;
+                Rectangle {
+                    width: 6px; height: 6px;
+                    y: 4px;
+                    border-radius: 3px;
+                    background: root.online ? #55c89b : (root.warning ? #d3a65d : #62798c);
+                }
+                Text { text: root.state; color: root.online ? #8edcba : (root.warning ? #e1c18a : #a7b7c5); font-size: 11px; font-weight: 620; }
+            }
+            Text { text: root.detail; color: #71899e; font-size: 9px; }
+        }
+    }
+}
+
+component MetricBlock inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <string> unit;
+    in property <string> footnote;
+    in property <string> glyph;
+
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: #20384e;
+    background: #0a1c2c;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            Text { text: root.glyph; color: #6aa9d5; font-size: 12px; }
+            Text { text: root.caption; color: #8ea4b8; font-size: 10px; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            Text { text: root.value; color: #ecf5fc; font-size: 22px; font-weight: 680; }
+            Text { text: root.unit; color: #91a8bc; font-size: 10px; vertical-alignment: bottom; }
+        }
+        Text { text: root.footnote; color: #718ba1; font-size: 9px; }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "ASTHEN Central";
+    width: 1120px;
+    height: 700px;
+    background: #071421;
+
+    in-out property <int> page: 0;
+    in-out property <bool> busy: true;
+    in-out property <bool> bot-running: false;
+    in-out property <bool> local-control: false;
+    in-out property <string> bot-state: "PREPARANDO";
+    in-out property <string> bot-description: "Preparando os arquivos locais...";
+    in-out property <string> runtime-line: "—";
+    in-out property <string> bot-version: "—";
+    in-out property <string> app-version: "2.25.28";
+    in-out property <string> folder-path: "Detectando pasta...";
+    in-out property <string> discord-state: "—";
+    in-out property <string> discord-detail: "—";
+    in-out property <bool> discord-online: false;
+    in-out property <string> minecraft-state: "—";
+    in-out property <string> minecraft-detail: "—";
+    in-out property <bool> minecraft-online: false;
+    in-out property <string> supabase-state: "—";
+    in-out property <string> supabase-detail: "—";
+    in-out property <bool> supabase-online: false;
+    in-out property <string> memory-value: "—";
+    in-out property <string> cpu-value: "—";
+    in-out property <string> pending-value: "0";
+    in-out property <string> server-value: "0";
+    in-out property <string> recent-activity: "Nenhum evento registrado.";
+    in-out property <string> activity-log: "Carregando...";
+    in-out property <string> update-bot-current: "—";
+    in-out property <string> update-bot-latest: "—";
+    in-out property <bool> update-bot-available: false;
+    in-out property <string> update-bot-notes: "Verificando versão...";
+    in-out property <string> update-app-current: "2.25.28";
+    in-out property <string> update-app-latest: "—";
+    in-out property <bool> update-app-available: false;
+    in-out property <string> update-app-notes: "Verificando versão...";
+    in-out property <string> update-status: "Aguardando verificação";
+    in-out property <string> env-file-state: "Verificando...";
+    in-out property <string> env-discord-state: "—";
+    in-out property <string> env-supabase-state: "—";
+    in-out property <string> env-bridge-state: "—";
+    in-out property <string> env-path: "—";
+    in-out property <bool> env-file-ready: false;
+    in-out property <bool> env-discord-ready: false;
+    in-out property <bool> env-supabase-ready: false;
+    in-out property <bool> env-bridge-ready: false;
+    in-out property <bool> autostart-enabled: false;
+    in-out property <string> operation-message: "";
+    in-out property <int> operation-progress: 0;
+    in-out property <bool> operation-visible: false;
+    in-out property <string> toast-message: "";
+    in-out property <bool> toast-visible: false;
+
+    callback navigate(int);
+    callback start-bot();
+    callback stop-bot();
+    callback restart-bot();
+    callback choose-folder();
+    callback open-bot-folder();
+    callback open-data-folder();
+    callback open-env();
+    callback refresh-updates();
+    callback install-bot-update();
+    callback install-app-update();
+    callback toggle-autostart(bool);
+    callback open-plugins();
+    callback quit-app();
+
+    Rectangle {
+        background: #071421;
+        HorizontalLayout {
+            spacing: 0px;
+            Rectangle {
+                width: root.width < 1040px ? 164px : 190px;
+                background: #091a29;
+                border-color: #1b3044;
+                border-width: 0px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    Rectangle {
+                        height: 58px;
+                        background: #091a29;
+                        HorizontalLayout {
+                            spacing: 9px;
+                            Rectangle {
+                                width: 34px; height: 34px;
+                                border-radius: 7px;
+                                background: #143b59;
+                                Text {
+                                    text: "A";
+                                    color: #a8dafa;
+                                    font-size: 23px;
+                                    font-weight: 750;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 0px;
+                                Text { text: "ASTHEN"; color: #f0f6fb; font-size: 13px; font-weight: 760; }
+                                Text { text: "CENTRAL"; color: #81b5d8; font-size: 9px; letter-spacing: 1.4px; }
+                            }
+                        }
+                    }
+                    Rectangle { height: 10px; background: #00000000; }
+                    NavItem { icon: @image-url("../icons/home.svg"); label: "Visão geral"; selected: root.page == 0; clicked => { root.page = 0; root.navigate(0); } }
+                    NavItem { icon: @image-url("../icons/updates.svg"); label: "Atualizações"; selected: root.page == 1; clicked => { root.page = 1; root.navigate(1); } }
+                    NavItem { icon: @image-url("../icons/activity.svg"); label: "Atividade"; selected: root.page == 2; clicked => { root.page = 2; root.navigate(2); } }
+                    NavItem { icon: @image-url("../icons/settings.svg"); label: "Configurações"; selected: root.page == 3; clicked => { root.page = 3; root.navigate(3); } }
+                    Rectangle { vertical-stretch: 1; background: #00000000; }
+                    Rectangle {
+                        height: 58px;
+                        border-width: 1px;
+                        border-color: #1b344a;
+                        border-radius: 7px;
+                        background: #0b1d2d;
+                        VerticalLayout {
+                            padding: 9px;
+                            spacing: 4px;
+                            Text { text: "ASTHEN Central"; color: #b7c8d5; font-size: 10px; font-weight: 650; }
+                            Text { text: "v" + root.app-version; color: #71889b; font-size: 9px; }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 1px;
+                background: #1c3348;
+            }
+
+            VerticalLayout {
+                spacing: 0px;
+                Rectangle {
+                    height: 48px;
+                    background: #0a1b2a;
+                    border-color: #1b3044;
+                    border-width: 0px;
+                    HorizontalLayout {
+                        padding: 17px;
+                        spacing: 8px;
+                        Text {
+                            text: root.page == 0 ? "Visão geral" : (root.page == 1 ? "Atualizações" : (root.page == 2 ? "Atividade" : "Configurações"));
+                            color: #e3edf5;
+                            font-size: 12px;
+                            font-weight: 650;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Rectangle {
+                            height: 24px;
+                            border-radius: 12px;
+                            background: root.discord-online ? #12392f : (root.bot-running ? #493a25 : #172a3b);
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 6px;
+                                Rectangle { width: 6px; height: 6px; y: 9px; border-radius: 3px; background: root.discord-online ? #5ac89b : (root.bot-running ? #d5a45c : #71879a); }
+                                Text { text: root.discord-online ? "Bot online" : (root.bot-running ? "Conectando" : "Bot offline"); color: root.discord-online ? #9ae1c1 : (root.bot-running ? #e2c18b : #a4b5c4); font-size: 9px; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #071421;
+                    vertical-stretch: 1;
+                    ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        vertical-scrollbar-policy: as-needed;
+                        horizontal-scrollbar-policy: always-off;
+                        VerticalLayout {
+                            width: parent.width;
+                            padding: root.width < 1040px ? 15px : 22px;
+                            spacing: 12px;
+
+                        if root.page == 0: VerticalLayout {
+                            spacing: 11px;
+                            HorizontalLayout {
+                                height: 30px;
+                                Text { text: "Estado do sistema"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.runtime-line; color: #8098ac; font-size: 10px; vertical-alignment: center; }
+                            }
+
+                            Rectangle {
+                                height: 104px;
+                                border-radius: 9px;
+                                border-width: 1px;
+                                border-color: #203a51;
+                                background: #0b1e2f;
+                                HorizontalLayout {
+                                    padding: 15px;
+                                    spacing: 13px;
+                                    Rectangle {
+                                        width: 52px; height: 52px;
+                                        border-radius: 9px;
+                                        background: #143d5d;
+                                        Text { text: "A"; color: #a8dafa; font-size: 31px; font-weight: 780; horizontal-alignment: center; vertical-alignment: center; }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 4px;
+                                        Text { text: "ASTHEN BOT"; color: #eef5fb; font-size: 16px; font-weight: 720; }
+                                        Text { text: "v" + root.bot-version + "  ·  " + root.bot-state; color: root.discord-online ? #83d6b3 : (root.bot-running ? #e2c18b : #99adbe); font-size: 10px; font-weight: 650; }
+                                        Text { text: root.bot-description; color: #8399ac; font-size: 10px; }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    ActionButton { width: 72px; label: "Iniciar"; fill: #246da4; enabled: !root.busy && !root.bot-running; clicked => { root.start-bot(); } }
+                                    ActionButton { width: 84px; label: "Reiniciar"; fill: #1a3348; outline: true; enabled: root.local-control && root.bot-running && !root.busy; clicked => { root.restart-bot(); } }
+                                    ActionButton { width: 66px; label: "Parar"; fill: #5b303b; text-color: #efbdc4; outline: true; enabled: root.local-control && root.bot-running && !root.busy; clicked => { root.stop-bot(); } }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 45px;
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: #1c344a;
+                                background: #0a1c2b;
+                                HorizontalLayout {
+                                    padding-left: 13px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
+                                    Text { text: "▣"; color: #8db5d3; font-size: 15px; vertical-alignment: center; }
+                                    Text { text: root.folder-path; color: #b4c5d3; font-size: 10px; vertical-alignment: center; overflow: elide; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    ActionButton { width: 110px; label: "Selecionar pasta"; fill: #17334b; outline: true; clicked => { root.choose-folder(); } }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 9px;
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/discord.svg"); label: "Discord"; state: root.discord-state; detail: root.discord-detail; online: root.discord-online; warning: root.bot-running && !root.discord-online; }
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/minecraft.svg"); label: "Minecraft Bedrock"; state: root.minecraft-state; detail: root.minecraft-detail; online: root.minecraft-online; warning: root.bot-running && !root.minecraft-online; }
+                                StatusTile { horizontal-stretch: 1; icon: @image-url("../icons/supabase.svg"); label: "Supabase"; state: root.supabase-state; detail: root.supabase-detail; online: root.supabase-online; warning: false; }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 3;
+                                    spacing: 9px;
+                                    Rectangle {
+                                        height: 126px;
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #1d354a;
+                                        background: #0a1c2b;
+                                        VerticalLayout {
+                                            padding: 12px;
+                                            spacing: 9px;
+                                            Text { text: "Desempenho"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
+                                            HorizontalLayout {
+                                                spacing: 9px;
+                                                MetricBlock { horizontal-stretch: 1; caption: "Memória"; value: root.memory-value; unit: "MB"; footnote: "RSS do bot"; glyph: "RAM"; }
+                                                MetricBlock { horizontal-stretch: 1; caption: "CPU"; value: root.cpu-value; unit: "%"; footnote: "CPU do bot"; glyph: "CPU"; }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 84px;
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #1d354a;
+                                        background: #0a1c2b;
+                                        VerticalLayout {
+                                            padding: 12px;
+                                            spacing: 6px;
+                                            Text { text: "Atividade recente"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
+                                            Text { text: root.recent-activity; color: #8ca3b7; font-size: 10px; vertical-alignment: center; overflow: elide; }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 9px;
+                                    Rectangle {
+                                        height: 126px;
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #1d354a;
+                                        background: #0a1c2b;
+                                        VerticalLayout {
+                                            padding: 12px;
+                                            spacing: 9px;
+                                            Text { text: "Contadores"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
+                                            HorizontalLayout {
+                                                Text { text: "Pedidos aguardando"; color: #91a6b8; font-size: 10px; vertical-alignment: center; }
+                                                Rectangle { horizontal-stretch: 1; }
+                                                Text { text: root.pending-value; color: #eff6fc; font-size: 19px; font-weight: 700; }
+                                            }
+                                            HorizontalLayout {
+                                                Text { text: "Servidores Discord"; color: #91a6b8; font-size: 10px; vertical-alignment: center; }
+                                                Rectangle { horizontal-stretch: 1; }
+                                                Text { text: root.server-value; color: #eff6fc; font-size: 19px; font-weight: 700; }
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 84px;
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #1d354a;
+                                        background: #0a1c2b;
+                                        VerticalLayout {
+                                            padding: 11px;
+                                            spacing: 5px;
+                                            Text { text: "Arquivos"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
+                                            HorizontalLayout {
+                                                ActionButton { horizontal-stretch: 1; label: "Abrir bot"; fill: #17334b; outline: true; clicked => { root.open-bot-folder(); } }
+                                                ActionButton { horizontal-stretch: 1; label: "Dados"; fill: #17334b; outline: true; clicked => { root.open-data-folder(); } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.page == 1: VerticalLayout {
+                            spacing: 12px;
+                            HorizontalLayout {
+                                height: 32px;
+                                Text { text: "Atualizações"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: root.update-status; color: #849bae; font-size: 10px; vertical-alignment: center; }
+                                ActionButton { width: 112px; label: "Verificar agora"; fill: #173c59; outline: true; clicked => { root.refresh-updates(); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 248px;
+                                    border-radius: 9px;
+                                    border-width: 1px;
+                                    border-color: #203a51;
+                                    background: #0b1e2f;
+                                    VerticalLayout {
+                                        padding: 16px;
+                                        spacing: 11px;
+                                        HorizontalLayout {
+                                            Rectangle { width: 32px; height: 32px; border-radius: 7px; background: #143d5d; Text { text: "A"; color: #a8dafa; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
+                                            VerticalLayout { spacing: 3px; Text { text: "ASTHEN BOT"; color: #eaf3fa; font-size: 12px; font-weight: 700; } Text { text: "Pacote do bot Discord"; color: #8098ac; font-size: 9px; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Text { text: root.update-bot-available ? "Atualização" : "Em dia"; color: root.update-bot-available ? #8fc9ed : #83d4ad; font-size: 10px; font-weight: 650; }
+                                        }
+                                        HorizontalLayout {
+                                            VerticalLayout { spacing: 4px; Text { text: "Instalada"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-bot-current; color: #edf5fb; font-size: 20px; font-weight: 700; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            VerticalLayout { spacing: 4px; Text { text: "Disponível"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-bot-latest; color: #c3deef; font-size: 20px; font-weight: 700; } }
+                                        }
+                                        Text { text: root.update-bot-notes; color: #91a7ba; font-size: 10px; }
+                                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                                        ActionButton { horizontal-stretch: 1; label: root.update-bot-available ? "Atualizar bot" : "Bot atualizado"; fill: #226da5; enabled: root.update-bot-available && !root.bot-running && !root.busy; clicked => { root.install-bot-update(); } }
+                                    }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 248px;
+                                    border-radius: 9px;
+                                    border-width: 1px;
+                                    border-color: #203a51;
+                                    background: #0b1e2f;
+                                    VerticalLayout {
+                                        padding: 16px;
+                                        spacing: 11px;
+                                        HorizontalLayout {
+                                            Rectangle { width: 32px; height: 32px; border-radius: 7px; background: #153448; Text { text: "A"; color: #a7d9e9; font-size: 20px; horizontal-alignment: center; vertical-alignment: center; } }
+                                            VerticalLayout { spacing: 3px; Text { text: "ASTHEN CENTRAL"; color: #eaf3fa; font-size: 12px; font-weight: 700; } Text { text: "Aplicativo desktop"; color: #8098ac; font-size: 9px; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Text { text: root.update-app-available ? "Atualização" : "Em dia"; color: root.update-app-available ? #8fc9ed : #83d4ad; font-size: 10px; font-weight: 650; }
+                                        }
+                                        HorizontalLayout {
+                                            VerticalLayout { spacing: 4px; Text { text: "Instalada"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-app-current; color: #edf5fb; font-size: 20px; font-weight: 700; } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            VerticalLayout { spacing: 4px; Text { text: "Disponível"; color: #8299ad; font-size: 9px; } Text { text: "v" + root.update-app-latest; color: #c3deef; font-size: 20px; font-weight: 700; } }
+                                        }
+                                        Text { text: root.update-app-notes; color: #91a7ba; font-size: 10px; }
+                                        Rectangle { vertical-stretch: 1; background: #00000000; }
+                                        ActionButton { horizontal-stretch: 1; label: root.update-app-available ? "Atualizar Central" : "Central atualizada"; fill: #226da5; enabled: root.update-app-available && !root.busy; clicked => { root.install-app-update(); } }
+                                    }
+                                }
+                            }
+                            if root.operation-visible: Rectangle {
+                                height: 58px;
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: #21415c;
+                                background: #0a1c2c;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 6px;
+                                    HorizontalLayout {
+                                        Text { text: root.operation-message; color: #bcd6e9; font-size: 10px; }
+                                        Rectangle { horizontal-stretch: 1; }
+                                        Text { text: root.operation-progress + "%"; color: #8bc8ed; font-size: 10px; }
+                                    }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        height: 5px;
+                                        border-radius: 3px;
+                                        background: #20394f;
+                                        Rectangle { width: parent.width * root.operation-progress / 100; height: parent.height; border-radius: 3px; background: #368ec6; }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 40px;
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: #1c394f;
+                                background: #0a1b2b;
+                                HorizontalLayout {
+                                    padding: 10px;
+                                    spacing: 8px;
+                                    Text { text: "✓"; color: #73c9a4; font-size: 14px; }
+                                    Text { text: "Downloads verificados por SHA-256 antes de substituir os arquivos."; color: #8ea6ba; font-size: 10px; vertical-alignment: center; }
+                                }
+                            }
+                        }
+
+                        if root.page == 2: VerticalLayout {
+                            spacing: 11px;
+                            HorizontalLayout {
+                                height: 32px;
+                                Text { text: "Atividade"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; }
+                                ActionButton { width: 94px; label: "Atualizar"; fill: #173c59; outline: true; clicked => { root.navigate(2); } }
+                            }
+                            Rectangle {
+                                vertical-stretch: 1;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: #203a51;
+                                background: #0a1c2b;
+                                VerticalLayout {
+                                    padding: 13px;
+                                    spacing: 8px;
+                                    HorizontalLayout {
+                                        Text { text: "Horário"; color: #7f99ad; font-size: 9px; width: 82px; }
+                                        Text { text: "Origem"; color: #7f99ad; font-size: 9px; width: 90px; }
+                                        Text { text: "Evento"; color: #7f99ad; font-size: 9px; }
+                                    }
+                                    Rectangle { height: 1px; background: #1d354a; }
+                                    Text {
+                                        text: root.activity-log;
+                                        color: #b4c6d5;
+                                        font-size: 10px;
+                                        vertical-alignment: top;
+                                        wrap: word-wrap;
+                                        vertical-stretch: 1;
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.page == 3: VerticalLayout {
+                            spacing: 11px;
+                            HorizontalLayout {
+                                height: 32px;
+                                Text { text: "Configurações"; color: #f0f5fa; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                                Rectangle { horizontal-stretch: 1; }
+                                ActionButton { width: 96px; label: "Recarregar"; fill: #173c59; outline: true; clicked => { root.navigate(3); } }
+                            }
+                            Rectangle {
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: #203a51;
+                                background: #0b1e2f;
+                                height: 172px;
+                                VerticalLayout {
+                                    padding: 14px;
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        Text { text: "Conexões"; color: #e4eef7; font-size: 12px; font-weight: 700; }
+                                        Rectangle { horizontal-stretch: 1; }
+                                        ActionButton { width: 88px; label: "Abrir .env"; fill: #173c59; outline: true; enabled: root.env-file-ready; clicked => { root.open-env(); } }
+                                    }
+                                    Text { text: root.env-file-state; color: #a9c0d2; font-size: 10px; }
+                                    Text { text: root.env-path; color: #6e8ba3; font-size: 9px; overflow: elide; }
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); label: "Discord"; state: root.env-discord-state; detail: "Token + App ID"; online: root.env-discord-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/supabase.svg"); label: "Supabase"; state: root.env-supabase-state; detail: "URL + chave"; online: root.env-supabase-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/minecraft.svg"); label: "Bridge"; state: root.env-bridge-state; detail: "Chave + porta"; online: root.env-bridge-ready; }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle {
+                                    horizontal-stretch: 1; height: 125px;
+                                    border-radius: 8px; border-width: 1px; border-color: #203a51; background: #0b1e2f;
+                                    VerticalLayout {
+                                        padding: 14px; spacing: 9px;
+                                        Text { text: "Pasta do bot"; color: #e4eef7; font-size: 12px; font-weight: 700; }
+                                        Text { text: root.folder-path; color: #8ea6ba; font-size: 10px; overflow: elide; }
+                                        HorizontalLayout {
+                                            ActionButton { horizontal-stretch: 1; label: "Trocar pasta"; fill: #173c59; outline: true; clicked => { root.choose-folder(); } }
+                                            ActionButton { horizontal-stretch: 1; label: "Abrir dados"; fill: #173c59; outline: true; clicked => { root.open-data-folder(); } }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1; height: 125px;
+                                    border-radius: 8px; border-width: 1px; border-color: #203a51; background: #0b1e2f;
+                                    VerticalLayout {
+                                        padding: 14px; spacing: 8px;
+                                        Text { text: "Inicialização"; color: #e4eef7; font-size: 12px; font-weight: 700; }
+                                        CheckBox {
+                                            text: "Iniciar com o Windows";
+                                            checked: root.autostart-enabled;
+                                            toggled => { root.toggle-autostart(self.checked); }
+                                        }
+                                        Text { text: "Também pode ser desativado em Aplicativos de Inicialização no Gerenciador de Tarefas."; color: #718ba1; font-size: 9px; }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                height: 56px;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: #203a51;
+                                background: #0b1e2f;
+                                HorizontalLayout {
+                                    padding: 11px;
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        spacing: 3px;
+                                        Text { text: "Plugins locais"; color: #e4eef7; font-size: 11px; font-weight: 700; }
+                                        Text { text: "Gerenciar extensões instaladas"; color: #7f97ab; font-size: 9px; }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    ActionButton { width: 112px; label: "Abrir pasta"; fill: #173c59; outline: true; clicked => { root.open-plugins(); } }
+                                }
+                            }
+                                        }
+                                        }
+                                    }
+                                }
+
+                if root.toast-visible: HorizontalLayout {
+                    height: 42px;
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    Rectangle { horizontal-stretch: 1; background: #00000000; }
+                    Rectangle {
+                        width: 350px;
+                        height: 34px;
+                        border-radius: 7px;
+                        border-width: 1px;
+                        border-color: #274a65;
+                        background: #102b40;
+                        Text { x: 12px; text: root.toast-message; color: #d9e9f5; font-size: 10px; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TrayIcon inherits SystemTrayIcon {
+    icon: @image-url("../icons/icon.svg");
+    tooltip: "ASTHEN Central";
+
+    callback show-window();
+    callback start-bot();
+    callback stop-bot();
+    callback quit-app();
+
+    Menu {
+        MenuItem {
+            title: "Abrir ASTHEN Central";
+            activated => { root.show-window(); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: "Iniciar bot";
+            activated => { root.start-bot(); }
+        }
+        MenuItem {
+            title: "Parar bot";
+            activated => { root.stop-bot(); }
+        }
+        MenuSeparator {}
+        MenuItem {
+            title: "Sair";
+            activated => { root.quit-app(); }
+        }
+    }
+}

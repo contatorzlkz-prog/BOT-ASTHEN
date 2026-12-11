@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
-import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
+import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -728,10 +728,55 @@ async function main() {
   let stopWeeklyShopRefresh = null;
   let stopMaintenance = null;
   let stopManagerStatus = null;
+  let catalogRetryTimer = null;
+
+  stopManagerStatus = startManagerStatusPublisher(client, getBridgeStatus, {
+    getCatalogStatus: () => {
+      const total = {
+        syncedCount: 0,
+        visibleCount: 0,
+        saleableCount: 0,
+        unavailableCount: 0,
+        hiddenCount: 0
+      };
+      // Discord guilds mirror the same Minecraft server catalog. Use the
+      // highest per-guild count instead of adding the same kits repeatedly.
+      for (const guild of client.guilds.cache.values()) {
+        const status = getPluginCatalogStatus(guild.id);
+        for (const key of Object.keys(total)) {
+          total[key] = Math.max(total[key], Number(status[key]) || 0);
+        }
+      }
+      return total;
+    }
+  });
+
+  function retryPendingCatalogSync() {
+    if (catalogRetryTimer) return;
+    catalogRetryTimer = setInterval(async () => {
+      if (!client.isReady()) return;
+      if (!catalogSync.hasPending()) {
+        clearInterval(catalogRetryTimer);
+        catalogRetryTimer = null;
+        return;
+      }
+      try {
+        const result = await catalogSync.flush();
+        if (!result.deferred && !catalogSync.hasPending()) {
+          clearInterval(catalogRetryTimer);
+          catalogRetryTimer = null;
+        }
+      } catch (error) {
+        console.error('[Asthen Catálogo] Não foi possível concluir a sincronização pendente:', error.message);
+      }
+    }, 2000);
+    catalogRetryTimer.unref?.();
+  }
+
   client.once(Events.ClientReady, async readyClient => {
     console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
-    stopManagerStatus = startManagerStatusPublisher(readyClient, getBridgeStatus);
-    await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
+    const initialCatalog = await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
+    if (initialCatalog.deferred || catalogSync.hasPending()) retryPendingCatalogSync();
     await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
     for (const guild of readyClient.guilds.cache.values()) {
       try {
@@ -848,6 +893,8 @@ async function main() {
       managerControl?.close();
       stopWeeklyShopRefresh?.();
       stopMaintenance?.();
+      if (catalogRetryTimer) clearInterval(catalogRetryTimer);
+      catalogRetryTimer = null;
       try {
         await bridgeServer?.close();
       } catch (error) {
@@ -892,7 +939,17 @@ async function main() {
           .catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
-        await catalogSync.receive(kits);
+        const result = await catalogSync.receive(kits);
+        if (result.invalid) {
+          console.error('[Asthen Catálogo] O plugin enviou um formato de kit inválido; o último catálogo válido foi preservado.');
+        } else if (result.failed) {
+          console.error('[Asthen Catálogo] Alguns kits foram recebidos, mas não puderam ser salvos em todos os servidores.');
+        } else if (result.deferred) {
+          retryPendingCatalogSync();
+        }
+        if (Number(result.rejectedCount) > 0) {
+          console.warn('[Asthen Catálogo] ' + result.rejectedCount + ' kit(s) ignorados por nome incompatível com a integração.');
+        }
       }
     });
     if (client.isReady()) {

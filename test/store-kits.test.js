@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   getGuildConfig,
+  getPluginCatalogStatus,
   getStoreDataDir,
   getShopKits,
   loadStore,
@@ -340,4 +341,100 @@ test('estado antigo de bloqueio manual não sobrepõe a disponibilidade do Minec
   assert.equal(refreshed.manuallyUnavailable, false);
   assert.equal(refreshed.enabled, true);
   assert.equal(refreshed.forSale, true);
+});
+
+
+test('catálogo separa kits recebidos, exibidos e realmente disponíveis para venda', () => {
+  const guildId = testGuildId();
+  const result = syncPluginKits(guildId, [
+    { name: 'Kit_Venda', enabled: true, items: 8, price_cents: 1250, for_sale: true },
+    { name: 'Kit_Pausado', enabled: false, items: 5, price_cents: 900, for_sale: false },
+    { name: 'Kit_Sem_Preco', enabled: true, items: 2, price_cents: null, for_sale: false }
+  ]);
+
+  assert.equal(result.receivedCount, 3);
+  assert.equal(result.acceptedCount, 3);
+  assert.equal(result.rejectedCount, 0);
+  assert.deepEqual(getPluginCatalogStatus(guildId), {
+    syncedCount: 3,
+    visibleCount: 3,
+    saleableCount: 1,
+    unavailableCount: 2,
+    hiddenCount: 0
+  });
+  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), [
+    'Kit_Venda',
+    'Kit_Pausado',
+    'Kit_Sem_Preco'
+  ]);
+});
+
+test('payload com preço em centavos como texto é normalizado e fica vendável', () => {
+  const guildId = testGuildId();
+  const result = syncPluginKits(guildId, [
+    { name: 'Kit_Oficial', enabled: 'true', items_count: 11, price_cents: '2590', for_sale: 'true' }
+  ]);
+
+  assert.equal(result.acceptedCount, 1);
+  assert.equal(result.saleableCount, 1);
+  assert.equal(result.kits[0].price, 'R$ 25,90');
+  assert.equal(result.kits[0].itemCount, 11);
+});
+
+test('payload não reconhecido não apaga o último catálogo válido', () => {
+  const guildId = testGuildId();
+  const valid = syncPluginKits(guildId, [
+    { name: 'Kit_Valido', enabled: true, items: 4, price_cents: 500, for_sale: true }
+  ]);
+  const before = getGuildConfig(guildId).kits.map(kit => ({ ...kit }));
+
+  const invalid = syncPluginKits(guildId, [
+    { kitName: 'Kit_Sem_Campo_Name', active: true, priceCents: 500 },
+    { name: 'nome com espaços', enabled: true, price_cents: 500 }
+  ]);
+
+  assert.equal(invalid.invalid, true);
+  assert.equal(invalid.receivedCount, 2);
+  assert.equal(invalid.acceptedCount, 0);
+  assert.equal(invalid.rejectedCount, 2);
+  assert.deepEqual(getGuildConfig(guildId).kits, before);
+  assert.equal(getPluginCatalogStatus(guildId).saleableCount, 1);
+  assert.equal(valid.saleableCount, 1);
+});
+
+
+test('kit ausente no último snapshot não conta como sincronizado, mesmo permanecendo visível como indisponível', () => {
+  const guildId = testGuildId();
+  const original = syncPluginKits(guildId, [
+    { name: 'Kit_Atual', enabled: true, items: 8, price_cents: 1500, for_sale: true },
+    { name: 'Kit_Removido', enabled: true, items: 2, price_cents: 500, for_sale: true }
+  ]);
+  assert.equal(original.saleableCount, 2);
+
+  const next = syncPluginKits(guildId, [
+    { name: 'Kit_Atual', enabled: true, items: 8, price_cents: 1500, for_sale: true }
+  ]);
+  assert.equal(next.syncedCount, 1);
+  assert.equal(next.visibleCount, 2);
+  assert.equal(next.saleableCount, 1);
+  assert.equal(next.unavailableCount, 1);
+  assert.ok(getShopKits(guildId).some(kit => kit.name === 'Kit_Removido' && kit.missingFromPlugin));
+});
+
+test('um payload parcialmente inválido preserva todo o último catálogo válido', () => {
+  const guildId = testGuildId();
+  syncPluginKits(guildId, [
+    { name: 'Kit_Valido', enabled: true, items: 4, price_cents: 500, for_sale: true }
+  ]);
+  const before = getGuildConfig(guildId).kits.map(kit => ({ ...kit }));
+
+  const invalid = syncPluginKits(guildId, [
+    { name: 'Kit_Valido', enabled: true, items: 4, price_cents: 500, for_sale: true },
+    { name: 'nome inválido', enabled: true, items: 2, price_cents: 200, for_sale: true }
+  ]);
+
+  assert.equal(invalid.invalid, true);
+  assert.equal(invalid.acceptedCount, 0);
+  assert.equal(invalid.rejectedCount, 1);
+  assert.deepEqual(getGuildConfig(guildId).kits, before);
 });

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "version": "2.25.27",
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.27/ASTHEN-BOT-v2.25.27.zip",
+  "sha256": "69c959aa38e77209d036bfbac730d789a3176f47ed3b068271d2b1eb9c1d6a2c",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/v2.25.27",
+  "notes": "Correção da sincronização inicial do catálogo de kits."
+}

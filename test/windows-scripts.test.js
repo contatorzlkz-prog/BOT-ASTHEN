@@ -86,7 +86,7 @@ test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual
 
 test('o mesmo INICIAR.bat funciona em modo oculto pela Central sem travar em erros', () => {
   const launcher = read('INICIAR.bat');
-  const central = read('desktop/src-tauri/src/main.rs');
+  const central = read('desktop/src-tauri/src/bin/native.rs');
   assert.ok(central.includes('call INICIAR.bat'));
   assert.ok(central.includes('.env("ASTHEN_MANAGER_MODE", "1")'));
   assert.ok(central.includes('creation_flags(0x08000000)'));
@@ -96,21 +96,22 @@ test('o mesmo INICIAR.bat funciona em modo oculto pela Central sem travar em err
 });
 
 test('a Central não anuncia atualização do bot sem pasta local vinculada', () => {
-  const central = read('desktop/src-tauri/src/main.rs');
-  assert.ok(central.includes('if !is_bot_folder(&paths.bot)'));
-  assert.ok(central.includes('current_version: "—".to_string()'));
+  const central = read('desktop/src-tauri/src/bin/native.rs');
+  assert.ok(central.includes('let bot_folder_ready = is_bot_folder(&paths.bot);'));
+  assert.ok(central.includes('if bot_folder_ready'));
+  assert.ok(central.includes('Selecione a pasta do bot para verificar atualizações.'));
 });
 
 
 test('CMD e Central compartilham data e backups na pasta extraída do bot', () => {
   const launcher = read('INICIAR.bat');
   const installer = read('INSTALAR.bat');
-  const central = read('desktop/src-tauri/src/main.rs');
+  const central = read('desktop/src-tauri/src/bin/native.rs');
   assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
   assert.ok(launcher.includes('set "ASTHEN_BACKUP_DIR=%CD%\\backups"'));
   assert.ok(installer.includes('if not exist backups mkdir backups'));
-  assert.ok(central.includes('let data = bot.join("data");'));
-  assert.ok(central.includes('let backups = bot.join("backups");'));
-  assert.ok(central.includes('.env("ASTHEN_DATA_DIR", &paths.data)'));
-  assert.ok(central.includes('.env("ASTHEN_BACKUP_DIR", &paths.backups)'));
+  assert.ok(central.includes('paths.bot.join("data")'));
+  assert.ok(central.includes('paths.bot.join("backups")'));
+  assert.ok(central.includes('.env("ASTHEN_DATA_DIR", paths.bot.join("data"))'));
+  assert.ok(central.includes('.env("ASTHEN_BACKUP_DIR", paths.bot.join("backups"))'));
 });

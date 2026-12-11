@@ -3,6 +3,15 @@
 # Changelog
 
 
+## 2.25.28 — 10/12/2026 · Central nativa e sincronização verificável
+
+- Migra a interface da ASTHEN Central para Slint/Rust e bandeja nativa, removendo o WebView do caminho visual.
+- Exibe estados separados de processo, conexão Discord, Bridge Minecraft e presença compartilhada; só marca o bot como online após o Discord confirmar Ready.
+- Mede CPU/RAM do processo real e separa kits recebidos pelo plugin, gravados no catálogo e disponíveis para venda.
+- Prepara o runtime Node e dependências incluídos no instalador antes do primeiro início e ao trocar a pasta, com progresso.
+- Verifica atualizações por manifestos públicos e SHA-256, preservando .env, dados, plugins e backups.
+- Acrescenta reconciliação com repetição quando a primeira lista de kits chega antes do cache Discord estar pronto.
+
 ## 2.25.27 — 10/12/2026 · Sincronização confiável do catálogo
 
 - Preserva a lista completa enviada pelo DiscordKitBridge quando ela chega antes de o Discord terminar de carregar os servidores.
