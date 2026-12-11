@@ -76,6 +76,62 @@ async function supabaseRequest(config, path, options = {}, table = config.table)
   }
 }
 
+const RUNTIME_PRESENCE_TABLE = 'asthen_runtime_presence';
+
+export async function publishRuntimePresence(payload) {
+  const config = getSupabaseConfig();
+  if (!config) return false;
+
+  const response = await supabaseRequest(config, '?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({
+      id: 'main',
+      payload,
+      updated_at: new Date().toISOString()
+    })
+  }, RUNTIME_PRESENCE_TABLE);
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error('Supabase não aceitou o estado do ASTHEN BOT (HTTP '
+      + response.status + ').' + (detail ? ' ' + detail.slice(0, 300) : ''));
+  }
+  return true;
+}
+
+export async function clearRuntimePresence(instanceId) {
+  const id = String(instanceId || '').trim();
+  const config = getSupabaseConfig();
+  if (!config || !id) return false;
+
+  const query = new URLSearchParams({
+    id: 'eq.main',
+    'payload->>instanceId': 'eq.' + id
+  });
+  const now = new Date().toISOString();
+  const response = await supabaseRequest(config, '?' + query.toString(), {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      payload: {
+        online: false,
+        instanceId: id,
+        updatedAt: now,
+        expiresAt: 0
+      },
+      updated_at: now
+    })
+  }, RUNTIME_PRESENCE_TABLE);
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error('Não foi possível encerrar o estado compartilhado do bot (HTTP '
+      + response.status + ').' + (detail ? ' ' + detail.slice(0, 300) : ''));
+  }
+  return true;
+}
+
 
 function snapshotHasData(snapshot) {
   return Boolean(snapshot && (
