@@ -15,6 +15,7 @@ import { startManagerControl } from './manager-control.js';
 import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
+import { createPluginCatalogSynchronizer } from './plugin-catalog-sync.js';
 
 let releaseRuntimeLock = null;
 const unregisteredSweepConfirmations = new Map();
@@ -710,6 +711,18 @@ async function main() {
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent
   ] });
+  const catalogSync = createPluginCatalogSynchronizer({
+    isReady: () => client.isReady(),
+    getGuilds: () => client.guilds.cache.values(),
+    syncGuild: syncPluginKits,
+    refreshGuildPanel: refreshShopCatalogPanel,
+    onSyncError: (guild, error, stage) => {
+      const label = stage === 'refresh'
+        ? 'Kits sincronizados, mas não foi possível conferir o painel da loja em '
+        : 'Não foi possível salvar os kits sincronizados em ';
+      console.error('[Asthen API] ' + label + guild.name + ':', error.message);
+    }
+  });
   let bridgeServer = null;
   let shutdownPromise = null;
   let stopWeeklyShopRefresh = null;
@@ -718,6 +731,7 @@ async function main() {
   client.once(Events.ClientReady, async readyClient => {
     console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
     stopManagerStatus = startManagerStatusPublisher(readyClient, getBridgeStatus);
+    await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
     await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
     for (const guild of readyClient.guilds.cache.values()) {
       try {
@@ -878,16 +892,7 @@ async function main() {
           .catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
-        for (const guild of client.guilds.cache.values()) {
-          const result = syncPluginKits(guild.id, kits);
-          if (result.changed) {
-            try {
-              await refreshShopCatalogPanel(guild);
-            } catch (error) {
-              console.error('[Asthen API] Kits sincronizados, mas o painel da loja não pôde ser atualizado em ' + guild.name + ':', error.message);
-            }
-          }
-        }
+        await catalogSync.receive(kits);
       }
     });
     if (client.isReady()) {
