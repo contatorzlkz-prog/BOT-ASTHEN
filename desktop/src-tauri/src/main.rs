@@ -214,6 +214,7 @@ fn save_bot_folder_link(link_file: &Path, folder: &Path) -> Result<(), String> {
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let temporary = link_file.with_extension("tmp");
     fs::write(&temporary, folder.to_string_lossy().as_bytes()).map_err(|error| error.to_string())?;
+    if link_file.exists() { fs::remove_file(link_file).map_err(|error| error.to_string())?; }
     fs::rename(temporary, link_file).map_err(|error| error.to_string())
 }
 
@@ -1077,7 +1078,7 @@ fn check_bot_updates_blocking(paths: &RuntimePaths) -> Result<BotUpdateInfo, Str
 fn remove_managed_bot_files(bot: &Path) -> Result<(), String> {
     for name in ["src","bot-integration","windows","linux","docs","assets","supabase","test",
         "package.json","package-lock.json","VERSION.txt","README.md","CHANGELOG.md",
-        "INSTALAR.bat","INICIAR.bat","INICIAR-TUNEL.bat","RESTAURAR.bat","INSTALAR-AUTOSTART.bat","REMOVER-AUTOSTART.bat"] {
+        "node_modules","node.exe","INSTALAR.bat","INICIAR.bat","INICIAR-TUNEL.bat","RESTAURAR.bat","INSTALAR-AUTOSTART.bat","REMOVER-AUTOSTART.bat"] {
         let target = bot.join(name);
         if target.is_dir() { fs::remove_dir_all(&target).map_err(|error| format!("Não foi possível substituir {name}: {error}"))?; }
         else if target.exists() { fs::remove_file(&target).map_err(|error| format!("Não foi possível substituir {name}: {error}"))?; }
