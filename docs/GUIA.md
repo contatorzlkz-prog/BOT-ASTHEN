@@ -64,7 +64,6 @@ O código registra cinco comandos de topo; os comandos administrativos usam a pe
 
 | Comando | Descrição |
 |---|---|
-| `/registrar` | Abre o cadastro permanente opcional do nick Minecraft. |
 | `/kit configurar` | Abre a interface para editar nome exibido, descrição e imagem comercial dos kits sincronizados. |
 | `/videos publicar link:<URL> frame:<anexo opcional>` | Publica um vídeo do TikTok. Use dentro de `#comandos-adm`; a publicação vai para `#vídeos-novos`. |
 | `/backup status` | Lista backups e verifica integridade. |
