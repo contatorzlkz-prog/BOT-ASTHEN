@@ -93,7 +93,7 @@ test('o runtime WPF gerencia o bot por stdin sem criar outro processo de gerenci
   assert.ok(service.includes('WriteLineAsync("shutdown")'));
   assert.ok(service.includes('SendManagerActionAsync'));
   assert.ok(manager.includes("raw.toLowerCase() === 'shutdown'"));
-  assert.ok(manager.includes("command.type !== 'central-action'"));
+  assert.ok(manager.includes("command?.type !== 'central-action'"));
   assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
 });
 

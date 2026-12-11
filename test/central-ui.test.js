@@ -10,7 +10,7 @@ test('Central usa WPF/XAML e mantém o runtime nativo do Windows', () => {
   const window = read('desktop/wpf/MainWindow.xaml');
   const code = read('desktop/wpf/MainWindow.xaml.cs');
 
-  assert.ok(project.includes('<TargetFrameworkVersion>v4.8</TargetFrameworkVersion>'));
+  assert.ok(project.includes('<TargetFramework>net48</TargetFramework>'));
   assert.ok(project.includes('PresentationFramework'));
   assert.ok(project.includes('PresentationCore'));
   assert.ok(project.includes('<ApplicationDefinition Include="App.xaml">'));
@@ -69,7 +69,7 @@ test('aprovar, recusar e fechar usam as rotinas existentes do ASTHEN BOT', () =>
 
   assert.ok(service.includes('SendManagerActionAsync'));
   assert.ok(service.includes('ASTHEN_CENTRAL_RESULT:'));
-  assert.ok(manager.includes("command.type !== 'central-action'"));
+  assert.ok(manager.includes("command?.type !== 'central-action'"));
   assert.ok(manager.includes('onCommand(command)'));
   assert.ok(index.includes('handleCentralAction(client, command)'));
   assert.ok(actions.includes('export async function handleCentralAction'));
@@ -105,7 +105,7 @@ test('inicialização, bandeja e ações locais podem ser controladas pela Centr
   assert.ok(code.includes('CreateTrayIcon'));
   assert.ok(code.includes('HideToTray'));
   assert.ok(code.includes('Autostart_Changed'));
-  assert.ok(app.includes('AutostartCheckBox'));
+  assert.ok(read('desktop/wpf/MainWindow.xaml').includes('AutostartCheckBox'));
 });
 
 test('runtime local e instalação preservam dados e credenciais existentes', () => {
