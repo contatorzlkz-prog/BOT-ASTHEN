@@ -12,7 +12,7 @@ import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from '
 import { startManagerStatusPublisher } from './manager-status.js';
 import { loadLocalPlugins } from './plugins.js';
 import { startManagerControl } from './manager-control.js';
-import { refreshMinecraftNickInfoPanel } from './player-identity.js';
+import { refreshMinecraftNickInfoPanel, reconcileGuildMinecraftIdentities, reconcileStoredMinecraftNicknames, reconcileMinecraftIdentity, handleMinecraftNicknameUpdate } from './player-identity.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
 import { createPluginCatalogSynchronizer } from './plugin-catalog-sync.js';
@@ -699,12 +699,45 @@ async function main() {
       } catch (error) {
         console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
       }
+      try {
+        await measureSlowTask('sincronização dos nicks Minecraft em ' + guild.id,
+          () => reconcileGuildMinecraftIdentities(guild));
+      } catch (error) {
+        console.error('[Asthen Nick] Não foi possível sincronizar os nicks de ' + guild.name + ':', error.message);
+      }
     }
     stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
     stopMaintenance = startMaintenance(readyClient);
     await measureSlowTask('recuperação de notificações pendentes', () => retryPendingTicketNotifications(readyClient));
     await measureSlowTask('identificação dos painéis internos de pedidos', () => synchronizeOpenOrderStaffPanels(readyClient));
     if (bridgeServer) await measureSlowTask('retomada de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
+  });
+
+  client.on(Events.GuildMemberAdd, async member => {
+    try {
+      await reconcileMinecraftIdentity(member);
+    } catch (error) {
+      console.error('[Asthen Nick] Falha ao sincronizar o nick de um novo membro:', error.message);
+    }
+  });
+
+  client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
+    try {
+      await handleMinecraftNicknameUpdate(oldMember, newMember);
+    } catch (error) {
+      console.error('[Asthen Nick] Falha ao manter o apelido Minecraft:', error.message);
+    }
+  });
+
+  client.on(Events.GuildRoleUpdate, async (oldRole, newRole) => {
+    const botMember = newRole.guild.members.me;
+    if (!botMember?.roles?.cache?.has?.(newRole.id) || oldRole.position === newRole.position) return;
+    try {
+      await measureSlowTask('reconciliação de apelidos após mudança de hierarquia em ' + newRole.guild.id,
+        () => reconcileStoredMinecraftNicknames(newRole.guild));
+    } catch (error) {
+      console.error('[Asthen Nick] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
+    }
   });
 
   client.on(Events.InteractionCreate, async interaction => {
