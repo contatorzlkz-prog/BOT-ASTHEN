@@ -1,4 +1,4 @@
--- ASTHEN BOT 2.25.8 — configuração atual do Supabase
+-- ASTHEN BOT 2.25.26 — configuração atual do Supabase
 -- Execute este arquivo completo em Supabase > SQL Editor > New query.
 -- Cria ou atualiza somente as estruturas necessárias para estado e estoque semanal.
 -- Não apaga nem altera tabelas antigas como asthen_bot_kits.
