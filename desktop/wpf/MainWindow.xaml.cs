@@ -298,7 +298,7 @@ namespace AsthenCentral
             Border item = new Border
             {
                 Background = prominent
-                    ? new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
+                    ? (Brush)new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
                     : new SolidColorBrush(Color.FromArgb(20, 160, 205, 239)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(prominent ? (byte)110 : (byte)45, 142, 202, 242)),
                 BorderThickness = new Thickness(1),
@@ -331,7 +331,7 @@ namespace AsthenCentral
             item.MouseLeave += delegate
             {
                 item.Background = prominent
-                    ? new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
+                    ? (Brush)new LinearGradientBrush(Color.FromRgb(49, 129, 184), Color.FromRgb(30, 87, 137), 0)
                     : new SolidColorBrush(Color.FromArgb(20, 160, 205, 239));
             };
             item.MouseLeftButtonUp += async delegate { await action(); };
@@ -731,7 +731,7 @@ namespace AsthenCentral
             return entry;
         }
 
-        private static LogEntry ParseLogEntry(string raw)
+        private LogEntry ParseLogEntry(string raw)
         {
             string value = raw ?? "";
             string time = DateTime.Now.ToString("HH:mm:ss");
