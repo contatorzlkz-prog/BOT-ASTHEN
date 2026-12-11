@@ -434,7 +434,7 @@ test('um payload parcialmente inválido preserva todo o último catálogo válid
   ]);
 
   assert.equal(invalid.invalid, true);
-  assert.equal(invalid.acceptedCount, 1);
+  assert.equal(invalid.acceptedCount, 0);
   assert.equal(invalid.rejectedCount, 1);
   assert.deepEqual(getGuildConfig(guildId).kits, before);
 });

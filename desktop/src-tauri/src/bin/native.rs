@@ -1236,21 +1236,34 @@ fn check_update(current: &str, url: &str, app_update: bool) -> Result<UpdateData
 }
 
 fn check_updates(runtime: &Runtime, tx: &Sender<UiMessage>) {
-    let bot_version = {
-        let paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    let paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    let bot_folder_ready = is_bot_folder(&paths.bot);
+    let bot_version = if bot_folder_ready {
         fs::read_to_string(paths.bot.join("VERSION.txt"))
-            .unwrap_or_else(|_| "0.0.0".into())
-            .trim()
-            .to_string()
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    } else {
+        None
     };
-    let app_version = env!("CARGO_PKG_VERSION").to_string();
     let tx_bot = tx.clone();
     thread::spawn(move || {
-        send(
-            &tx_bot,
-            UiMessage::BotUpdate(check_update(&bot_version, BOT_MANIFEST_URL, false)),
-        );
+        let result = match bot_version {
+            Some(version) => check_update(&version, BOT_MANIFEST_URL, false),
+            None => Ok(UpdateData {
+                current: "—".into(),
+                latest: "—".into(),
+                available: false,
+                notes: "Selecione a pasta do bot para verificar atualizações.".into(),
+                asset_url: String::new(),
+                sha256: String::new(),
+                release_url: String::new(),
+            }),
+        };
+        send(&tx_bot, UiMessage::BotUpdate(result));
     });
+
+    let app_version = env!("CARGO_PKG_VERSION").to_string();
     let tx_app = tx.clone();
     thread::spawn(move || {
         send(

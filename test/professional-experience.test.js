@@ -276,14 +276,26 @@ test('a central publica estado compacto de Discord e Minecraft sem ler o console
   }, () => ({
     running: true, pluginOnline: true, pending: 3, kits: [{}, {}],
     lastPluginContactAt: '2026-12-10T00:00:00.000Z'
-  }), { intervalMs: 60000 });
+  }), {
+    intervalMs: 60000,
+    getCatalogStatus: () => ({
+      syncedCount: 2,
+      visibleCount: 2,
+      saleableCount: 1,
+      unavailableCount: 1,
+      hiddenCount: 0
+    })
+  });
   try {
     const state = JSON.parse(readFileSync(path.join(root, 'runtime-status.json'), 'utf8'));
     assert.equal(state.discord.connected, true);
     assert.equal(state.discord.guildCount, 2);
     assert.equal(state.minecraft.pluginOnline, true);
     assert.equal(state.minecraft.pending, 3);
+    assert.equal(state.minecraft.receivedKitCount, 2);
     assert.equal(state.minecraft.kitCount, 2);
+    assert.equal(state.minecraft.listedKitCount, 2);
+    assert.equal(state.minecraft.forSaleKitCount, 1);
   } finally {
     stop();
     if (previous === undefined) delete process.env.ASTHEN_DATA_DIR;
