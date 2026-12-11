@@ -6,9 +6,12 @@ import {
   savePlayerRegistration,
   updateGuildConfig
 } from './store.js';
-import { withRegistrationLocks } from './registration-locks.js';
+import { makeRegistrationPanel } from './ui.js';
+import { withPlayerIdentityLocks } from './player-identity-locks.js';
 
 const FLAGS = PermissionsBitField.Flags;
+const REGISTRATION_CHANNEL_ID = '1575653966853972029';
+const INFO_PANEL_VERSION = 'minecraft-nick-info-v1';
 
 export function validateMinecraftNick(value) {
   const nick = String(value ?? '');
@@ -70,7 +73,7 @@ async function sendIdentityLog(guild, member, nick, source, errors) {
     .setDescription(
       '**Jogador:** <@' + member.id + '>\n' +
       '**Minecraft:** ' + nick + '\n' +
-      '**Origem:** ' + String(source || 'ticket').slice(0, 80) +
+      '**Origem:** ' + String(source || 'pedido').slice(0, 80) +
       (errors.length ? '\n\n**Apelido pendente:** ' + errors.join('; ') : '')
     )
     .setTimestamp();
@@ -82,8 +85,8 @@ async function sendIdentityLog(guild, member, nick, source, errors) {
   }
 }
 
-export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'ticket') {
-  const persisted = await withRegistrationLocks({
+export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'pedido') {
+  const persisted = await withPlayerIdentityLocks({
     guildId: member.guild.id,
     userId: member.id,
     minecraftNick
@@ -105,108 +108,58 @@ export async function saveMinecraftIdentityForMember(member, minecraftNick, sour
   return { record, previous, sync: { errors } };
 }
 
-export async function reconcileMinecraftIdentity(member, record = getPlayerRegistration(member.id, member.guild.id)) {
-  if (!record?.minecraft_nick || String(record.guild_id || '') !== String(member.guild.id)) {
-    return { identified: false, errors: [], unchanged: true };
-  }
-  const errors = [];
-  try {
-    await syncMinecraftNickname(member, record.minecraft_nick);
-  } catch (error) {
-    errors.push(error.message || 'Não foi possível atualizar o apelido do Discord.');
-  }
-  return { identified: true, errors };
-}
-
-export async function reconcileGuildMinecraftIdentities(guild) {
-  const members = await guild.members.fetch();
-  let identified = 0;
-  let pending = 0;
-  const pendingDetails = [];
-
-  for (const member of members.values()) {
-    try {
-      const result = await reconcileMinecraftIdentity(member);
-      if (result.identified) identified += 1;
-      if (result.errors.length) {
-        pending += 1;
-        pendingDetails.push(...result.errors.slice(0, 2));
-      }
-    } catch (error) {
-      pending += 1;
-      pendingDetails.push(error.message);
-    }
-  }
-
-  if (pending) {
-    console.warn('[Asthen Nick] ' + pending + ' apelido(s) pendente(s)' +
-      (pendingDetails.length ? ': ' + pendingDetails.slice(0, 2).join(' · ') : '.'));
-  }
-  return { identified, pending, total: members.size };
-}
-
-export async function reconcileStoredMinecraftNicknames(guild) {
-  const members = await guild.members.fetch();
-  let checked = 0;
-  let updated = 0;
-  let pending = 0;
-
-  for (const member of members.values()) {
-    const record = getPlayerRegistration(member.id, guild.id);
-    if (!record?.minecraft_nick || member.nickname === record.minecraft_nick
-        || member.displayName === record.minecraft_nick) continue;
-    checked += 1;
-    try {
-      if (await syncMinecraftNickname(member, record.minecraft_nick)) updated += 1;
-    } catch {
-      pending += 1;
-    }
-  }
-  return { checked, updated, pending, total: members.size };
-}
-
-export async function handleMinecraftNicknameUpdate(oldMember, newMember) {
-  if (!oldMember || !newMember || oldMember.nickname === newMember.nickname) return;
-  const record = getPlayerRegistration(newMember.id, newMember.guild.id);
-  if (!record?.minecraft_nick || newMember.nickname === record.minecraft_nick) return;
-  await syncMinecraftNickname(newMember, record.minecraft_nick);
-}
-
-export async function removeLegacyRegistrationPanel(guild) {
-  if (!guild?.id || !guild.channels) return 0;
+export async function refreshMinecraftNickInfoPanel(guild) {
+  if (!guild?.id || !guild.channels) return false;
   const config = getGuildConfig(guild.id);
-  let channel = config.registrationChannelId
+  const channel = (config.registrationChannelId
     ? guild.channels.cache.get(config.registrationChannelId)
       || await guild.channels.fetch(config.registrationChannelId).catch(() => null)
-    : null;
+    : null) || guild.channels.cache.get(REGISTRATION_CHANNEL_ID)
+      || await guild.channels.fetch(REGISTRATION_CHANNEL_ID).catch(() => null);
 
-  if (!channel) {
-    channel = guild.channels.cache.find(item =>
-      String(item.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase().replace(/[^a-z0-9]/g, '') === 'registro'
-    ) || null;
+  if (!channel?.isTextBased?.() || !channel.messages?.fetch || !channel.send) return false;
+
+  const botId = guild.client?.user?.id;
+  const isInfoOrLegacyPanel = message => {
+    if (!message || message.author?.id !== botId) return false;
+    const oldPanelButton = message.components?.some(row => row.components?.some(component => {
+      const id = component.customId || component.data?.custom_id || '';
+      return id === 'registration:open' || id === 'registration:skip';
+    }));
+    const title = message.embeds?.[0]?.title || '';
+    return oldPanelButton || title === 'Sobre o nick Minecraft';
+  };
+
+  let recent;
+  try {
+    recent = await channel.messages.fetch({ limit: 100 });
+  } catch (error) {
+    console.warn('[Asthen Nick] Não foi possível localizar a mensagem de #registro:', error.message);
+    return false;
   }
-  let removed = 0;
-  if (channel?.isTextBased?.() && channel.messages?.fetch) {
-    const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-    for (const message of messages?.values?.() || []) {
-      if (message.author?.id !== guild.client.user?.id) continue;
-      const isLegacyPanel = message.components?.some(row => row.components?.some(component => {
-        const id = component.customId || component.data?.custom_id || '';
-        return id === 'registration:open' || id === 'registration:skip';
-      }));
-      if (!isLegacyPanel) continue;
-      await message.delete().then(() => { removed += 1; }).catch(error => {
-        console.warn('[Asthen Nick] Não foi possível remover o painel antigo:', error.message);
+
+  const matches = [...recent.values()].filter(isInfoOrLegacyPanel);
+  let message = config.registrationPanelMessageId
+    ? matches.find(item => item.id === config.registrationPanelMessageId) || null
+    : null;
+  if (!message) message = matches[0] || null;
+
+  if (message) {
+    await message.edit(makeRegistrationPanel());
+    for (const duplicate of matches) {
+      if (duplicate.id === message.id) continue;
+      await duplicate.delete().catch(error => {
+        console.warn('[Asthen Nick] Não foi possível remover um painel antigo duplicado:', error.message);
       });
     }
+  } else {
+    message = await channel.send(makeRegistrationPanel());
   }
 
-  if (config.registrationPanelMessageId || config.registrationPanelVersion) {
-    updateGuildConfig(guild.id, {
-      registrationPanelMessageId: null,
-      registrationPanelVersion: null
-    });
-  }
-  return removed;
+  updateGuildConfig(guild.id, {
+    registrationChannelId: channel.id,
+    registrationPanelMessageId: message.id,
+    registrationPanelVersion: INFO_PANEL_VERSION
+  });
+  return true;
 }
