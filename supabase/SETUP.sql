@@ -20,6 +20,19 @@ alter table public.asthen_bot_state enable row level security;
 revoke all on table public.asthen_bot_state from public, anon, authenticated;
 grant all on table public.asthen_bot_state to service_role;
 
+-- Presença compartilhada: permite que a Central mostre o estado real do bot
+-- mesmo quando o processo está rodando em outro computador.
+create table if not exists public.asthen_runtime_presence (
+  id text primary key constraint asthen_runtime_presence_singleton check (id = 'main'),
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.asthen_runtime_presence enable row level security;
+revoke all on table public.asthen_runtime_presence from public, anon, authenticated;
+grant select, insert, update, delete on table public.asthen_runtime_presence to service_role;
+
+
 create table if not exists public.asthen_bot_weekly_stock (
   guild_id text not null,
   kit_id text not null,
