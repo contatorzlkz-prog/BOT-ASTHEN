@@ -719,10 +719,8 @@ export function updateGuildConfig(guildId, changes) {
     const legacyRoleId = String(safeChanges.staffRoleId || '').trim();
     delete safeChanges.staffRoleId;
     if (legacyRoleId) {
+      // Migrate only the old ticket permission cleanup marker; player roles are no longer managed.
       config.pendingTicketRoleCleanupId = legacyRoleId;
-      config.registrationBypassRoleIds = (config.registrationBypassRoleIds || [])
-        .map(String)
-        .filter(roleId => roleId !== legacyRoleId);
     }
   }
   Object.assign(config, safeChanges, { updatedAt: new Date().toISOString() });
