@@ -679,7 +679,7 @@ fn push_log(runtime: &Runtime, tx: &Sender<UiMessage>, source: &str, message: &s
             logs.pop_front();
         }
     }
-    *runtime.last_log.lock().unwrap_or_else(|error| error.into_inner()) = clean;
+    *runtime.last_log.lock().unwrap_or_else(|error| error.into_inner()) = clean.clone();
     if let Ok(paths) = runtime.paths.lock() {
         let _ = fs::create_dir_all(&paths.logs);
         let path = paths.logs.join("central.log");
@@ -705,12 +705,14 @@ fn load_recent_logs(runtime: &Runtime) {
     let Ok(file) = fs::File::open(path) else {
         return;
     };
-    let lines: Vec<String> = BufReader::new(file)
+    let mut lines: Vec<String> = BufReader::new(file)
         .lines()
         .filter_map(Result::ok)
-        .rev()
-        .take(160)
         .collect();
+    if lines.len() > 160 {
+        let excess = lines.len() - 160;
+        lines.drain(..excess);
+    }
     let mut logs = runtime.logs.lock().unwrap_or_else(|error| error.into_inner());
     for line in lines.into_iter().rev() {
         logs.push_back(line);
