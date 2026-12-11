@@ -119,8 +119,11 @@ function ensureGuildConfig(guildId) {
 
   if (!Array.isArray(config.kits)) config.kits = [];
   // Discard obsolete player-role settings. ASTHEN no longer grants or removes server roles.
-  delete config.memberRoleId;
-  delete config.registrationBypassRoleIds;
+  if ('memberRoleId' in config || 'registrationBypassRoleIds' in config) {
+    delete config.memberRoleId;
+    delete config.registrationBypassRoleIds;
+    migratedLegacyPermissions = true;
+  }
   delete config.hiddenPluginKits;
   delete config.pluginSyncReceived;
 
