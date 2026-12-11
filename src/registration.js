@@ -11,7 +11,7 @@ import { makeRegistrationPanel } from './ui.js';
 import { ticketOwnerId } from './permissions.js';
 import { withRegistrationLocks } from './registration-locks.js';
 
-const REGISTRATION_PANEL_VERSION = 'registration-flow-v2';
+const REGISTRATION_PANEL_VERSION = 'registration-flow-v3';
 
 const FLAGS = PermissionsBitField.Flags;
 
@@ -113,7 +113,8 @@ async function sendRegistrationLog(guild, { title, description, color = 0x7652c7
 }
 
 async function updateMemberTicketVisibility(member, registered, config = getGuildConfig(member.guild.id)) {
-  const canView = Boolean(registered || memberCanBypassRegistration(member, config));
+  // O registro Minecraft é opcional: o proprietário sempre mantém acesso aos próprios tickets.
+  const canView = true;
   let updated = 0;
   const failed = [];
   for (const channel of member.guild.channels.cache.values()) {
@@ -126,7 +127,7 @@ async function updateMemberTicketVisibility(member, registered, config = getGuil
         SendMessages: canView,
         AttachFiles: canView,
         EmbedLinks: canView
-      }, 'ASTHEN: acesso ao ticket condicionado ao registro Minecraft');
+      }, 'ASTHEN: ticket acessível independentemente do registro Minecraft');
       updated += 1;
     } catch (error) {
       failed.push('#' + channel.name + ': ' + error.message);
@@ -196,10 +197,26 @@ async function updateMemberRole(member, shouldHaveRole, config) {
   if (role.managed || !botMember.roles.highest || botMember.roles.highest.comparePositionTo(role) <= 0) {
     throw new Error('O cargo de membro precisa estar abaixo do cargo mais alto do bot.');
   }
-  if (shouldHaveRole) await member.roles.add(role, 'ASTHEN: jogador Minecraft registrado');
-  else await member.roles.remove(role, 'ASTHEN: jogador ainda não registrado');
+  if (shouldHaveRole) await member.roles.add(role, 'ASTHEN: acesso ao servidor liberado');
+  else await member.roles.remove(role, 'ASTHEN: remoção de acesso solicitada');
   return { role, visibilityError };
 }
+
+export async function grantMemberAccessWithoutRegistration(member) {
+  if (!member?.guild?.id) {
+    throw new Error('Não foi possível identificar o servidor deste jogador.');
+  }
+  const config = getGuildConfig(member.guild.id);
+  const roleSync = await updateMemberRole(member, true, config);
+  const tickets = await updateMemberTicketVisibility(member, true, config);
+  return {
+    role: roleSync.role,
+    visibilityError: roleSync.visibilityError || null,
+    ticketsUpdated: tickets.updated,
+    errors: tickets.failed
+  };
+}
+
 export async function syncMinecraftNickname(member, minecraftNick) {
   const nick = String(minecraftNick ?? '');
   if (!validateMinecraftNick(nick)) {
@@ -408,33 +425,14 @@ export async function reconcileRegisteredNicknames(guild) {
   return { checked, updated, pending, total: members.size };
 }
 
-export async function sweepUnregisteredMembers(guild, { execute = false } = {}) {
+export async function sweepUnregisteredMembers(guild) {
   if (!guild?.id || !guild.members?.fetch) {
     throw new Error('Não foi possível acessar os membros deste servidor.');
   }
 
-  const config = getGuildConfig(guild.id);
-  const role = await resolveMemberRole(guild, config);
-  if (!role) {
-    throw new Error('Não encontrei o cargo Membro. Verifique o ID ' + DEFAULT_MEMBER_ROLE_ID +
-      ' ou mantenha um cargo chamado Membro no servidor.');
-  }
-
-  let botMember = guild.members.me;
-  if (!botMember && typeof guild.members.fetchMe === 'function') {
-    botMember = await guild.members.fetchMe().catch(() => null);
-  }
-  if (!botMember?.permissions?.has?.(FLAGS.ManageRoles)) {
-    throw new Error('O bot precisa da permissão Gerenciar cargos para executar esta verificação.');
-  }
-  if (role.managed || !botMember.roles?.highest
-      || typeof botMember.roles.highest.comparePositionTo !== 'function'
-      || botMember.roles.highest.comparePositionTo(role) <= 0) {
-    throw new Error('Mova o cargo do bot para acima do cargo Membro antes de executar este comando.');
-  }
-
+  // Registro é opcional. Esta rotina é apenas informativa e nunca envia DMs,
+  // remove cargos ou altera permissões de jogadores sem cadastro.
   const members = await guild.members.fetch();
-  const targets = [];
   const stats = {
     total: members.size,
     registered: 0,
@@ -460,77 +458,14 @@ export async function sweepUnregisteredMembers(guild, { execute = false } = {}) 
       continue;
     }
 
-    // A legacy row without guild_id cannot safely be attributed to this server.
-    // Leave that member untouched rather than treating an ambiguous record as absent.
     if (hasUnresolvedLegacyPlayerRegistration(member.id)) {
       stats.legacySkipped += 1;
       continue;
     }
 
-    targets.push(member);
-    if (member.roles?.cache?.has?.(role.id)) stats.roleCandidates += 1;
+    stats.unregistered += 1;
   }
 
-  stats.unregistered = targets.length;
-  if (!execute || !targets.length) return stats;
-
-  const registrationChannel = config.registrationChannelId
-    ? guild.channels.cache.get(config.registrationChannelId)
-      || await guild.channels.fetch(config.registrationChannelId).catch(() => null)
-    : null;
-  const registrationUrl = registrationChannel
-    ? 'https://discord.com/channels/' + guild.id + '/' + registrationChannel.id
-    : null;
-
-  const reminderEmbed = new EmbedBuilder()
-    .setColor(0x753389)
-    .setTitle('Registro Minecraft pendente')
-    .setDescription(
-      'Falta vincular seu nick Minecraft. Abra #registro, confirme seu nick e conclua o cadastro para liberar o acesso de Membro.'
-    )
-    .setFooter({ text: 'Minecraft Bedrock' })
-    .setTimestamp();
-
-  const reminderPayload = {
-    embeds: [reminderEmbed],
-    components: registrationUrl
-      ? [new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setLabel('Abrir registro')
-          .setStyle(ButtonStyle.Link)
-          .setURL(registrationUrl)
-      )]
-      : [],
-    allowedMentions: { parse: [] }
-  };
-
-  let nextIndex = 0;
-  const workerCount = Math.min(3, targets.length);
-  const workers = Array.from({ length: workerCount }, async () => {
-    while (nextIndex < targets.length) {
-      const member = targets[nextIndex++];
-      const hasRole = member.roles?.cache?.has?.(role.id) === true;
-
-      const dmTask = Promise.resolve().then(() => member.send(reminderPayload));
-      const roleTask = hasRole
-        ? Promise.resolve().then(() => member.roles.remove(
-          role,
-          'ASTHEN: membro sem registro Minecraft confirmado'
-        ))
-        : Promise.resolve(null);
-
-      const [dmResult, roleResult] = await Promise.allSettled([dmTask, roleTask]);
-      if (dmResult.status === 'fulfilled') stats.dmsSent += 1;
-      else stats.dmFailures += 1;
-
-      if (hasRole) {
-        if (roleResult.status === 'fulfilled') stats.rolesRemoved += 1;
-        else stats.roleRemovalFailures += 1;
-      }
-    }
-  });
-
-  await Promise.all(workers);
   return stats;
 }
 
