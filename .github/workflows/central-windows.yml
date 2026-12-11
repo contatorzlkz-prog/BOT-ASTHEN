@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - desktop/src-tauri/**
-      - desktop/native-shell/**
-      - desktop/scripts/**
+      - desktop/winforms/**
       - desktop/CENTRAL_VERSION.txt
+      - desktop/update-central.json
       - src/**
       - bot-integration/**
+      - windows/**
       - package.json
       - package-lock.json
       - VERSION.txt
@@ -19,12 +19,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: asthen-release-manifests
+  group: asthen-central-release
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Build ASTHEN Central nativa (Windows x64)
+    name: ASTHEN Central WinForms · Windows x64
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -32,83 +32,83 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Node.js
+      - name: Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
 
-      - name: Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
+      - name: MSBuild
+        uses: microsoft/setup-msbuild@v2
 
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop/src-tauri -> target
-
-      - name: Generate Windows icon
+      - name: Gerar ícone nativo
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check Pillow
-          python desktop/scripts/generate-icon.py
+          python desktop/winforms/scripts/generate-icon.py
 
-      - name: Sincronizar versões
-        run: node desktop/scripts/set-version.mjs
+      - name: Sincronizar versão da Central
+        run: node desktop/winforms/scripts/set-version.mjs
 
-      - name: Preparar runtime local do ASTHEN BOT
-        run: node desktop/src-tauri/scripts/prepare.mjs
+      - name: Preparar runtime local do bot
+        run: node desktop/winforms/scripts/prepare.mjs
 
-      - name: Compilar interface Slint/Rust
+      - name: Compilar WinForms x64
         shell: pwsh
         run: |
-          cargo build --manifest-path desktop/src-tauri/Cargo.toml --release --bin asthen-central-native
-          New-Item -ItemType Directory -Force desktop/src-tauri/resources/native | Out-Null
-          Copy-Item desktop/src-tauri/target/release/asthen-central-native.exe desktop/src-tauri/resources/native/asthen-central-native.exe
+          msbuild desktop/winforms/ASTHEN-CENTRAL.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          $out = Resolve-Path desktop/winforms/bin/Release
+          New-Item -ItemType Directory -Force "$out\resources\bot" | Out-Null
+          Copy-Item desktop/winforms/resources/bot/* "$out\resources\bot" -Recurse -Force
+          New-Item -ItemType Directory -Force "$out\assets" | Out-Null
+          Copy-Item desktop/winforms/assets/* "$out\assets" -Recurse -Force
+          if (-not (Test-Path "$out\ASTHEN-CENTRAL.exe")) { throw "Executável WinForms não foi gerado." }
+          if (-not (Test-Path "$out\resources\bot\node.exe")) { throw "Runtime Node não foi empacotado." }
+          if (-not (Test-Path "$out\resources\bot\node_modules\discord.js\package.json")) { throw "Dependências do bot não foram empacotadas." }
 
-      - name: Build NSIS installer and publish release
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: desktop/src-tauri
-          tagName: central-v__VERSION__
-          releaseName: ASTHEN Central v__VERSION__
-          releaseBody: |
-            Interface nativa Slint/Rust para Windows x64.
-            Status real do bot, integração com o catálogo e atualizações verificadas por SHA-256.
-          releaseDraft: false
-          prerelease: false
-          args: --bundles nsis
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe não encontrado." }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
 
-      - name: Publish stable installer name and checksum
-        id: installer
+      - name: Criar instalador Windows
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
+          $env:APP_VERSION = $version
+          $env:CENTRAL_SOURCE = (Resolve-Path desktop/winforms/bin/Release).Path
+          $env:CENTRAL_OUTPUT = Join-Path $PWD "dist"
+          New-Item -ItemType Directory -Force $env:CENTRAL_OUTPUT | Out-Null
+          & $env:ISCC desktop/winforms/Installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "O Inno Setup falhou ao criar o instalador." }
+
+      - name: Publicar instalador e SHA-256
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $version = (Select-String -Path desktop/src-tauri/Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches.Groups[1].Value
+          $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $tag = "central-v$version"
-          $built = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
-          if (-not $built) { throw "O instalador NSIS não foi encontrado." }
-          $name = "ASTHEN-CENTRAL-v$version-setup.exe"
-          Copy-Item $built.FullName $name -Force
-          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name" | Set-Content "$name.sha256" -NoNewline -Encoding ascii
-          gh release upload $tag $name "$name.sha256" --clobber
+          $installer = "dist/ASTHEN-CENTRAL-v$version-setup.exe"
+          if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ASTHEN-CENTRAL-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
+          gh release create $tag "$installer" "$installer.sha256" --title "ASTHEN Central v$version" --notes "Central nativa em C# WinForms/.NET Framework 4.8. Interface GDI+ sem WebGL ou navegador embutido. O runtime do bot e os dados locais são preservados."
+          if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
-          "name=$name" >> $env:GITHUB_OUTPUT
+          "installer=ASTHEN-CENTRAL-v$version-setup.exe" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
 
-      - name: Update Central manifest and README download
+      - name: Atualizar manifesto e README
         shell: pwsh
         env:
+          VERSION: ${{ steps.publish.outputs.version }}
+          INSTALLER: ${{ steps.publish.outputs.installer }}
+          SHA256: ${{ steps.publish.outputs.sha256 }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.installer.outputs.version }}
-          INSTALLER: ${{ steps.installer.outputs.name }}
-          SHA256: ${{ steps.installer.outputs.sha256 }}
         run: |
           $manifest = @{
             schema_version = 1
@@ -116,35 +116,15 @@ jobs:
             asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
             sha256 = $env:SHA256
             release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
-            notes = "Interface nativa Slint/Rust, status confirmado do Discord e atualização verificada."
+            notes = "Central C# WinForms nativa, renderização GDI+, sem WebGL ou navegador embutido. Dados e .env locais preservados."
           } | ConvertTo-Json -Depth 4
           Set-Content desktop/update-central.json $manifest -Encoding utf8
-
-          $readme = Get-Content README.md -Raw
-          $readme = [regex]::Replace(
-            $readme,
-            'https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v[^/]+/ASTHEN-CENTRAL-[^"]+-setup\.exe',
-            "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
-            1
-          )
-          Set-Content README.md $readme -Encoding utf8
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Rebase publication on the latest main to prevent non-fast-forward failures.
           git fetch origin main
           git reset --hard origin/main
-
-          $manifest = @{
-            schema_version = 1
-            version = $env:VERSION
-            asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
-            sha256 = $env:SHA256
-            release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
-            notes = "Central nativa Slint/Rust com Real Glass WebGL2 otimizado por captura reduzida."
-          } | ConvertTo-Json -Depth 4
           Set-Content desktop/update-central.json $manifest -Encoding utf8
-
           $readme = Get-Content README.md -Raw
           $readme = [regex]::Replace(
             $readme,
@@ -155,6 +135,12 @@ jobs:
           Set-Content README.md $readme -Encoding utf8
           git add desktop/update-central.json README.md
           if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: publish ASTHEN Central manifest"
+            git commit -m "chore: publish ASTHEN Central WinForms manifest"
             git push origin HEAD:main
           }
+
+      - name: Resumo do instalador
+        shell: pwsh
+        run: |
+          Write-Host "ASTHEN Central v$(Get-Content desktop/CENTRAL_VERSION.txt)"
+          Write-Host "SHA-256: ${{ steps.publish.outputs.sha256 }}"
