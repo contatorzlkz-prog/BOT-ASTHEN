@@ -774,7 +774,7 @@ async function main() {
   }
 
   client.once(Events.ClientReady, async readyClient => {
-    console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).
+    console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
     const initialCatalog = await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
     if (initialCatalog.deferred || catalogSync.hasPending()) retryPendingCatalogSync();
     await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
