@@ -5,9 +5,13 @@ cd /d "%~dp0"
 if not defined ASTHEN_DATA_DIR set "ASTHEN_DATA_DIR=%CD%\data"
 if not defined ASTHEN_BACKUP_DIR set "ASTHEN_BACKUP_DIR=%CD%\backups"
 title ASTHEN BOT
-where node >nul 2>nul
-if errorlevel 1 goto need_install
-node -e "process.exit(Number(process.versions.node.split('.')[0]) >=22?0:1)" >nul 2>nul
+set "NODE_EXE="
+if exist "%~dp0node.exe" set "NODE_EXE=%~dp0node.exe"
+if not defined NODE_EXE (
+  for /f "delims=" %%N in ('where node 2^>nul') do if not defined NODE_EXE set "NODE_EXE=%%N"
+)
+if not defined NODE_EXE goto need_install
+"%NODE_EXE%" -e "process.exit(Number(process.versions.node.split('.')[0]) >=22?0:1)" >nul 2>nul
 if errorlevel 1 goto old_node
 if not exist node_modules goto need_install
 if not exist ".env" goto need_install
@@ -18,7 +22,7 @@ if not errorlevel 1 goto need_token
 
 echo Iniciando o ASTHEN BOT... (feche esta janela para desligar o bot)
 echo.
-node src/index.js
+"%NODE_EXE%" src/index.js
 echo.
 echo O bot foi encerrado. Se apareceu um erro acima, leia a mensagem.
 if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 0
