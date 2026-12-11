@@ -976,9 +976,7 @@ async function openCatalog(interaction) {
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
       return interaction.editReply({
-        content: existingDraft.minecraftNick
-          ? 'Identificação Minecraft: **' + existingDraft.minecraftNick + '**\nConfira os dados do pedido.'
-          : 'Escolha o kit e informe seu nick Minecraft antes de finalizar a compra.',
+        content: 'Seu pedido está pronto para continuar. Confira os dados antes de finalizar.',
         embeds: [makePurchaseReviewEmbed(existingDraft)],
         components: [makePurchaseReviewControls(existingDraft)]
       });
@@ -1006,7 +1004,7 @@ async function continuePurchase(interaction) {
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return replyPrivate(
     interaction,
-    'Identificação Minecraft: **' + minecraftNick + '**. Confira os dados antes de continuar.',
+    'Confira os dados do pedido antes de continuar.',
     [makePurchaseReviewControls(draft)],
     [makePurchaseReviewEmbed(draft)]
   );
@@ -1077,7 +1075,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
   return interaction.editReply({
-    content: 'Confira o kit e o nick Minecraft. Ao confirmar, o bot abre seu ticket privado de pagamento.',
+    content: 'Confira o kit. Ao finalizar, seu ticket privado de pagamento será aberto.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
@@ -1125,23 +1123,17 @@ async function confirmSelectedKit(interaction, requestedRevision) {
   }
 
   const player = getInteractionPlayerRegistration(interaction);
-  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || '';
-  if (!minecraftNick) {
-    return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
-  }
-
-  draft.minecraftNick = minecraftNick;
+  draft.minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
   draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'Identificação Minecraft: **' + minecraftNick + '**\nConfira o kit e confirme o pedido.',
+    content: 'Confira o kit e finalize quando estiver pronto.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
 }
-
 async function switchPurchaseKit(interaction, requestedRevision) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft || draft.revision !== requestedRevision) {
