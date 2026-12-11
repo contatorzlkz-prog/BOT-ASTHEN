@@ -2209,7 +2209,7 @@ fn run_ui() -> Result<(), String> {
     } else {
         ui.show().map_err(|error| error.to_string())?;
     }
-    tray.show().map_err(|error| error.to_string())?;
+    // SystemTrayIcon is registered automatically when Slint's event loop starts.
 
     let setup_worker = perform_initial_setup(runtime.clone(), tx.clone());
     start_status_worker(runtime.clone(), tx.clone());
