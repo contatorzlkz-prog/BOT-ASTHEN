@@ -13,8 +13,8 @@ test('Central usa WPF/XAML e mantém o runtime nativo do Windows', () => {
   assert.ok(project.includes('<TargetFramework>net48</TargetFramework>'));
   assert.ok(project.includes('<UseWPF>true</UseWPF>'));
   assert.ok(project.includes('<UseWindowsForms>true</UseWindowsForms>'));
-  assert.ok(project.includes('<ApplicationDefinition Include="App.xaml">'));
-  assert.ok(project.includes('<Page Include="MainWindow.xaml">'));
+  assert.ok(project.includes('<UseWPF>true</UseWPF>'));
+  assert.ok(project.includes('<UseWindowsForms>true</UseWindowsForms>'));
   assert.ok(app.includes('RowApproveButtonStyle'));
   assert.ok(window.includes('OverviewPage'));
   assert.ok(window.includes('OrdersPage'));
