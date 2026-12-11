@@ -4,30 +4,30 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('Central usa Slint como interface nativa, sem WebView HTML/CSS/JavaScript', () => {
-  const slint = read('desktop/src-tauri/ui/main.slint');
-  const cargo = read('desktop/src-tauri/Cargo.toml');
-  const build = read('desktop/src-tauri/build.rs');
-  const config = JSON.parse(read('desktop/src-tauri/tauri.conf.json'));
+test('Central é WinForms nativo, sem WebView, HTML ou WebGL', () => {
+  const project = read('desktop/winforms/ASTHEN-CENTRAL.csproj');
+  const form = read('desktop/winforms/CentralForm.cs');
+  const service = read('desktop/winforms/CentralService.cs');
 
-  assert.ok(cargo.includes('slint = { version = "=1.19.1"'));
-  assert.ok(build.includes('slint_build::compile("ui/main.slint")'));
-  assert.ok(slint.includes('export component MainWindow inherits Window'));
-  assert.ok(slint.includes('inherits SystemTrayIcon'));
-  assert.ok(slint.includes('vertical-scrollbar-policy: as-needed'));
-  assert.deepEqual(config.app.windows, []);
-  assert.equal(config.build.frontendDist, '../native-shell');
+  assert.ok(project.includes('<TargetFrameworkVersion>v4.8</TargetFrameworkVersion>'));
+  assert.ok(project.includes('System.Windows.Forms'));
+  assert.ok(project.includes('System.Drawing'));
+  assert.ok(form.includes('SmoothingMode.AntiAlias'));
+  assert.ok(form.includes('NotifyIcon'));
+  assert.ok(form.includes('ModernButton'));
+  assert.ok(!form.toLowerCase().includes('webgl'));
+  assert.ok(!form.includes('WebView'));
+  assert.ok(!service.toLowerCase().includes('webview'));
 });
 
-test('status só é ONLINE quando o Discord confirma Ready', () => {
-  const native = read('desktop/src-tauri/src/bin/native.rs');
+test('status só é ONLINE quando o Discord confirma Ready e heartbeat continua válido', () => {
+  const service = read('desktop/winforms/CentralService.cs');
   const publisher = read('src/manager-status.js');
   const index = read('src/index.js');
 
-  assert.ok(native.includes('"CONECTANDO".to_string()'));
-  assert.ok(native.includes('.get("connected")'));
-  assert.ok(native.includes('watch_bot_connection'));
-  assert.ok(native.includes('ensure_bot_runtime'));
+  assert.ok(service.includes('Bool(discord, "connected")'));
+  assert.ok(service.includes('IsFresh'));
+  assert.ok(service.includes('"expiresAt"'));
   assert.ok(publisher.includes('Boolean(client?.isReady?.())'));
   assert.ok(publisher.includes('rssMb'));
   assert.ok(publisher.includes('cpuPercent'));
@@ -38,63 +38,93 @@ test('status só é ONLINE quando o Discord confirma Ready', () => {
 test('monitoramento do Minecraft diferencia Bridge, kits recebidos, catálogo e venda', () => {
   const store = read('src/store.js');
   const publisher = read('src/manager-status.js');
-  const native = read('desktop/src-tauri/src/bin/native.rs');
+  const service = read('desktop/winforms/CentralService.cs');
 
   assert.ok(store.includes('export function getPluginCatalogStatus'));
   assert.ok(publisher.includes('receivedKitCount'));
   assert.ok(publisher.includes('listedKitCount'));
   assert.ok(publisher.includes('forSaleKitCount'));
-  assert.ok(native.includes('receivedKitCount'));
-  assert.ok(native.includes('listedKitCount'));
-  assert.ok(native.includes('saleable_kits'));
+  assert.ok(service.includes('"receivedKitCount"'));
+  assert.ok(service.includes('"listedKitCount"'));
+  assert.ok(service.includes('"forSaleKitCount"'));
+  assert.ok(service.includes('asthen_runtime_presence'));
 });
 
-test('runtime local é preparado antes de iniciar e não exige npm install a cada clique', () => {
-  const native = read('desktop/src-tauri/src/bin/native.rs');
-  const prepare = read('desktop/src-tauri/scripts/prepare.mjs');
+test('runtime local é preparado antes de iniciar e o Node é incluído no instalador', () => {
+  const service = read('desktop/winforms/CentralService.cs');
+  const prepare = read('desktop/winforms/scripts/prepare.mjs');
   const workflow = read('.github/workflows/central-windows.yml');
 
-  assert.ok(native.includes('ensure_bot_runtime(runtime, tx)?'));
-  assert.ok(native.includes('watch_bot_connection'));
-  assert.ok(native.includes('attach_bot_folder'));
+  assert.ok(service.includes('await PrepareAsync()'));
+  assert.ok(service.includes('Arguments = "src/index.js"'));
+  assert.ok(service.includes('ASTHEN_MANAGER_MODE'));
+  assert.ok(service.includes('ASTHEN_DATA_DIR'));
+  assert.ok(service.includes('node.exe'));
   assert.ok(prepare.includes('npm ci --omit=dev --no-audit --no-fund'));
-  assert.ok(workflow.includes('cargo build --manifest-path desktop/src-tauri/Cargo.toml --release --bin asthen-central-native'));
+  assert.ok(workflow.includes('msbuild desktop/winforms/ASTHEN-CENTRAL.csproj'));
+  assert.ok(workflow.includes('resources\\bot\\node.exe'));
 });
 
-test('inicialização do Windows pode ser desativada sem ser reativada em todo boot', () => {
-  const native = read('desktop/src-tauri/src/bin/native.rs');
-  const slint = read('desktop/src-tauri/ui/main.slint');
+test('inicialização do Windows pode ser ligada e desligada pelo aplicativo', () => {
+  const service = read('desktop/winforms/CentralService.cs');
+  const form = read('desktop/winforms/CentralForm.cs');
 
-  assert.ok(native.includes('initialize_default_autostart'));
-  assert.ok(native.includes('autostart-initialized'));
-  assert.ok(native.includes('StartupApproved'));
-  assert.ok(slint.includes('Iniciar com o Windows'));
+  assert.ok(service.includes('Registry.CurrentUser.OpenSubKey(RunKey, true)'));
+  assert.ok(service.includes('public void SetAutostart(bool enabled)'));
+  assert.ok(service.includes('ASTHEN Central'));
+  assert.ok(form.includes('Iniciar a Central e o bot com o Windows'));
 });
 
-test('atualização usa manifesto versionado e verifica SHA-256 antes de substituir arquivos', () => {
-  const native = read('desktop/src-tauri/src/bin/native.rs');
+test('atualização usa manifesto oficial e verifica SHA-256 antes de instalar', () => {
+  const service = read('desktop/winforms/CentralService.cs');
   const workflow = read('.github/workflows/central-windows.yml');
   const botManifest = JSON.parse(read('desktop/update-bot.json'));
   const appManifest = JSON.parse(read('desktop/update-central.json'));
 
-  assert.ok(native.includes('BOT_MANIFEST_URL'));
-  assert.ok(native.includes('APP_MANIFEST_URL'));
-  assert.ok(native.includes('Sha256::digest'));
-  assert.ok(native.includes('enclosed_name()'));
+  assert.ok(service.includes('BotManifestUrl'));
+  assert.ok(service.includes('AppManifestUrl'));
+  assert.ok(service.includes('SHA256.Create()'));
+  assert.ok(service.includes('DownloadVerifiedAsync'));
+  assert.ok(service.includes('asset.StartsWith(prefix'));
   assert.ok(workflow.includes('ASTHEN-CENTRAL-v$version-setup.exe'));
-  assert.ok(botManifest.sha256.length === 64);
-  assert.ok(appManifest.sha256.length === 64);
+  assert.equal(botManifest.sha256.length, 64);
+  assert.equal(appManifest.sha256.length, 64);
 });
 
-test('o instalador Tauri só empacota a UI nativa e os recursos privados do bot', () => {
-  const config = JSON.parse(read('desktop/src-tauri/tauri.conf.json'));
-  const launcher = read('desktop/src-tauri/src/main.rs');
-  assert.equal(config.bundle.resources['resources/bot/'], 'bot/');
-  assert.equal(config.bundle.resources['resources/native/'], 'native/');
-  assert.ok(launcher.includes('asthen-central-native.exe'));
-  assert.ok(!launcher.includes('WebviewWindow'));
+test('instalador Inno Setup preserva dados existentes e fecha a Central antiga', () => {
+  const installer = read('desktop/winforms/Installer.iss');
+  const service = read('desktop/winforms/CentralService.cs');
+  const workflow = read('.github/workflows/central-windows.yml');
+
+  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'));
+  assert.ok(installer.includes('taskkill.exe'));
+  assert.ok(installer.includes('recursesubdirs'));
+  assert.ok(service.includes('PreservedRoot'));
+  assert.ok(service.includes('".env"'));
+  assert.ok(service.includes('"data"'));
+  assert.ok(service.includes('"backups"'));
+  assert.ok(service.includes('"plugins"'));
+  assert.ok(workflow.includes('Inno Setup'));
 });
 
+test('a Central usa a arte do Bedrock e carrega o avatar do próprio bot no Discord', () => {
+  const form = read('desktop/winforms/CentralForm.cs');
+  const service = read('desktop/winforms/CentralService.cs');
+
+  assert.ok(form.includes('minecraft-bedrock.gif'));
+  assert.ok(form.includes('BrandArt.Discord'));
+  assert.ok(form.includes('BrandArt.Supabase'));
+  assert.ok(service.includes('https://discord.com/api/v10/users/@me'));
+  assert.ok(service.includes('https://cdn.discordapp.com/avatars/'));
+});
+
+test('status compartilhado de outro computador é identificado separadamente do processo local', () => {
+  const service = read('desktop/winforms/CentralService.cs');
+  assert.ok(service.includes('Remote = remoteFresh && !local'));
+  assert.ok(service.includes('read_shared_presence') === false);
+  assert.ok(service.includes('asthen_runtime_presence'));
+  assert.ok(service.includes('result.LocalControl = local'));
+});
 
 test('status Minecraft diferencia kits recebidos de kits salvos e vendáveis na loja', () => {
   const interactions = read('src/interactions.js');

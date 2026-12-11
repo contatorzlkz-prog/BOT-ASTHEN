@@ -72,7 +72,6 @@ test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
   assert.ok(builder.includes('REQUIRED_FILES'));
 });
 
-
 test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual', () => {
   const launcher = read('INICIAR.bat');
   assert.ok(launcher.includes('where node'));
@@ -84,34 +83,34 @@ test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual
   assert.ok(!launcher.includes('ASTHEN-CENTRAL.exe'));
 });
 
-test('o mesmo INICIAR.bat funciona em modo oculto pela Central sem travar em erros', () => {
+test('o mesmo runtime pode ser iniciado em segundo plano pela Central com stdin gerenciado', () => {
   const launcher = read('INICIAR.bat');
-  const central = read('desktop/src-tauri/src/bin/native.rs');
-  assert.ok(central.includes('call INICIAR.bat'));
-  assert.ok(central.includes('.env("ASTHEN_MANAGER_MODE", "1")'));
-  assert.ok(central.includes('creation_flags(0x08000000)'));
+  const central = read('desktop/winforms/CentralService.cs');
+  assert.ok(central.includes('Arguments = "src/index.js"'));
+  assert.ok(central.includes('ASTHEN_MANAGER_MODE'));
+  assert.ok(central.includes('ASTHEN_DATA_DIR'));
+  assert.ok(central.includes('WriteLineAsync("shutdown")'));
+  assert.ok(central.includes('taskkill.exe'));
   assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 0'));
   assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 1'));
-  assert.ok(central.includes('taskkill'));
 });
 
 test('a Central não anuncia atualização do bot sem pasta local vinculada', () => {
-  const central = read('desktop/src-tauri/src/bin/native.rs');
-  assert.ok(central.includes('let bot_folder_ready = is_bot_folder(&paths.bot);'));
-  assert.ok(central.includes('if bot_folder_ready'));
-  assert.ok(central.includes('Selecione a pasta do bot para verificar atualizações.'));
+  const central = read('desktop/winforms/CentralService.cs');
+  const form = read('desktop/winforms/CentralForm.cs');
+  assert.ok(central.includes('if (!IsBotFolder(BotPath))'));
+  assert.ok(central.includes('BotManifestUrl'));
+  assert.ok(form.includes('service.CheckUpdateAsync(false)'));
 });
 
-
-test('CMD e Central compartilham data e backups na pasta extraída do bot', () => {
+test('CMD e Central compartilham data e backups na pasta do bot', () => {
   const launcher = read('INICIAR.bat');
   const installer = read('INSTALAR.bat');
-  const central = read('desktop/src-tauri/src/bin/native.rs');
+  const central = read('desktop/winforms/CentralService.cs');
   assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
   assert.ok(launcher.includes('set "ASTHEN_BACKUP_DIR=%CD%\\backups"'));
   assert.ok(installer.includes('if not exist backups mkdir backups'));
-  assert.ok(central.includes('paths.bot.join("data")'));
-  assert.ok(central.includes('paths.bot.join("backups")'));
-  assert.ok(central.includes('.env("ASTHEN_DATA_DIR", paths.bot.join("data"))'));
-  assert.ok(central.includes('.env("ASTHEN_BACKUP_DIR", paths.bot.join("backups"))'));
+  assert.ok(central.includes('Path.Combine(BotPath, "data")'));
+  assert.ok(central.includes('Path.Combine(BotPath, "backups")'));
+  assert.ok(central.includes('ASTHEN_DATA_DIR'));
 });

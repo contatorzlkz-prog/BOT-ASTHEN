@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.28/ASTHEN-BOT-v2.25.28.zip">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.29/ASTHEN-BOT-v2.25.29.zip">
     <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do ASTHEN BOT">
   </a>
 </p>
@@ -72,18 +72,21 @@ O comando com prefixo exige **Message Content Intent** ativado no Discord Develo
 
 ## ASTHEN Central para Windows
 
-A ASTHEN Central é um aplicativo opcional para Windows, feito em Rust/Tauri. Ela abre em janela própria, fica na bandeja, monitora o bot, mostra logs e atualizações e pode iniciar o bot sem exibir o CMD.
+A ASTHEN Central é um aplicativo desktop em **C# WinForms/.NET Framework 4.8**, com desenho nativo GDI+. Não usa HTML, WebView, Chromium ou WebGL, e não depende de placa de vídeo moderna. O instalador é feito para Windows x64 e utiliza o .NET Framework já incluído no Windows 10 21H2. <https://learn.microsoft.com/dotnet/framework/install/on-windows>
 
-**O bot não depende da Central.** O `INICIAR.bat` funciona sozinho: ao executar manualmente, abre o CMD e inicia `node src/index.js`. A Central chama esse mesmo arquivo em segundo plano, usando o modo gerenciado para ocultar a janela. Os dois caminhos executam o mesmo bot e compartilham as pastas `data/` e `backups/` da extração; estado, fila e plugins não ficam separados entre CMD e aplicativo.
+A interface fica na bandeja, mostra o estado confirmado do Discord, a Bridge do Minecraft, o Supabase, métricas, atividade e atualizações. O avatar do bot é carregado pela API do Discord quando o token local está configurado; a presença compartilhada do Supabase identifica quando o host remoto está ativo. **Ações de iniciar e parar continuam locais nesta versão; presença remota é somente leitura.**
 
-A ASTHEN Central empacota Node.js e dependências do bot para iniciar sem exigir Node instalado globalmente. O `INICIAR.bat` ainda pode usar Node do sistema quando a pasta não tiver runtime local; `INSTALAR.bat` continua disponível para o uso independente pelo CMD. As atualizações do bot preservam `.env`, `data/`, plugins e backups; as atualizações do aplicativo são separadas.
+**O bot não depende da Central.** O `INICIAR.bat` continua funcionando sozinho pelo CMD. O aplicativo inicia o mesmo `node.exe src/index.js` em segundo plano, usando o modo gerenciado por stdin. Os dois caminhos compartilham a pasta do bot, `data/`, `backups/`, plugins e o mesmo `.env`.
+
+O instalador inclui Node.js e dependências para o host sem Node global. Na instalação, a Central preserva `.env`, `data/`, `backups/`, plugins e logs. A versão da Central é independente da versão do bot; cada uma tem seu próprio manifesto e verificação SHA-256.
 
 ## Instalação no Windows
 
-1. Baixe o ZIP acima e extraia a pasta.
-2. Execute `INSTALAR.bat` uma vez para preparar Node.js, dependências e configurações locais.
-3. A Central detecta automaticamente as credenciais existentes no `.env`. Para editar, use **Abrir .env** nas Configurações. Os tokens não precisam ser copiados para o aplicativo.
-4. Para usar o CMD, execute `INICIAR.bat`. Para usar o aplicativo, abra a ASTHEN Central e clique em **Iniciar**. A Central é opcional.
+1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.30-setup.exe**.
+2. Abra a Central. O runtime local do bot é preparado automaticamente, preservando os dados existentes.
+3. A Central reconhece as credenciais do `.env`; use **Abrir .env** em Configurações para editar o arquivo.
+4. Clique em **Iniciar** para executar o bot em segundo plano. Fechar a janela apenas minimiza para a bandeja; use **Sair** no menu da bandeja para fechar a Central e parar o processo gerenciado.
+
 
 ### Bot e Minecraft no mesmo PC host
 
