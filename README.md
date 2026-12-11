@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.29/ASTHEN-CENTRAL-v2.25.29-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.30/ASTHEN-CENTRAL-v2.25.30-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -113,5 +113,6 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
 <p align="center"><sub>ASTHEN BOT · 2.25.29</sub></p>
+
 
 

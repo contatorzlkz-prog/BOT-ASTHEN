@@ -1,8 +1,8 @@
 {
-  "sha256": "87861c546dfe9632d5c252544b017e3eba2b375607a5d7c7834b5d3d2e5bd80a",
-  "notes": "Central nativa Slint/Rust com Real Glass WebGL2 otimizado por captura reduzida.",
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.30/ASTHEN-CENTRAL-v2.25.30-setup.exe",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.30",
+  "notes": "Central C# WinForms nativa, renderização GDI+, sem WebGL ou navegador embutido. Dados e .env locais preservados.",
+  "sha256": "5dc3ac96cca5ee117dacc0f28a1c45c9318259f0ab1bd09bced703df06dc35c8",
   "schema_version": 1,
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.29",
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.29/ASTHEN-CENTRAL-v2.25.29-setup.exe",
-  "version": "2.25.29"
+  "version": "2.25.30"
 }
