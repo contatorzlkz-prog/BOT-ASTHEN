@@ -7,7 +7,7 @@ import { clearRuntimePresence, publishRuntimePresence } from './supabase.js';
 export function startManagerStatusPublisher(
   client,
   getBridgeStatus,
-  { intervalMs = 4000, getCatalogStatus = () => ({}) } = {}
+  { intervalMs = 4000, getCatalogStatus = () => ({}), getTicketStatus = () => ({}) } = {}
 ) {
   const dataDir = path.resolve(
     process.env.ASTHEN_DATA_DIR?.trim() || path.resolve(process.cwd(), 'data')
@@ -59,10 +59,16 @@ export function startManagerStatusPublisher(
     try {
       const bridge = typeof getBridgeStatus === 'function' ? getBridgeStatus() : {};
       let catalog = {};
+      let tickets = {};
       try {
         catalog = typeof getCatalogStatus === 'function' ? getCatalogStatus() || {} : {};
       } catch {
         catalog = {};
+      }
+      try {
+        tickets = typeof getTicketStatus === 'function' ? getTicketStatus() || {} : {};
+      } catch {
+        tickets = {};
       }
 
       const updatedAt = new Date().toISOString();
@@ -79,6 +85,7 @@ export function startManagerStatusPublisher(
           username: client?.user?.tag || null,
           guildCount: client?.guilds?.cache?.size || 0
         },
+        tickets,
         minecraft: {
           apiRunning: bridge.running === true,
           pluginOnline: bridge.pluginOnline === true,

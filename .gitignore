@@ -17,3 +17,10 @@ Thumbs.db
 /data/logs/
 /data/asthen.pid
 /data/asthen.pid.tmp
+
+# Build local da Central WPF
+/desktop/wpf/bin-wpf/
+/desktop/wpf/obj-wpf/
+/desktop/wpf/resources/bot/
+/desktop/wpf/assets/icon.ico
+/desktop/wpf/assets/icon.png

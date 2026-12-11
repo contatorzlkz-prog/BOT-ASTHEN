@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - desktop/winforms/**
+      - desktop/wpf/**
       - desktop/CENTRAL_VERSION.txt
       - desktop/update-central.json
       - src/**
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: ASTHEN Central WinForms · Windows x64
+    name: ASTHEN Central WPF · Windows x64
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -44,24 +44,24 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check Pillow
-          python desktop/winforms/scripts/generate-icon.py
+          python desktop/wpf/scripts/generate-icon.py
 
-      - name: Sincronizar versão da Central
-        run: node desktop/winforms/scripts/set-version.mjs
+      - name: Sincronizar versão
+        run: node desktop/wpf/scripts/set-version.mjs
 
       - name: Preparar runtime local do bot
-        run: node desktop/winforms/scripts/prepare.mjs
+        run: node desktop/wpf/scripts/prepare.mjs
 
-      - name: Compilar WinForms x64
+      - name: Compilar aplicativo WPF x64
         shell: pwsh
         run: |
-          msbuild desktop/winforms/ASTHEN-CENTRAL.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-          $out = Resolve-Path desktop/winforms/bin/Release
+          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          $out = Resolve-Path desktop/wpf/bin-wpf/Release
           New-Item -ItemType Directory -Force "$out\resources\bot" | Out-Null
-          Copy-Item desktop/winforms/resources/bot/* "$out\resources\bot" -Recurse -Force
+          Copy-Item desktop/wpf/resources/bot/* "$out\resources\bot" -Recurse -Force
           New-Item -ItemType Directory -Force "$out\assets" | Out-Null
-          Copy-Item desktop/winforms/assets/* "$out\assets" -Recurse -Force
-          if (-not (Test-Path "$out\ASTHEN-CENTRAL.exe")) { throw "Executável WinForms não foi gerado." }
+          Copy-Item desktop/wpf/assets/* "$out\assets" -Recurse -Force
+          if (-not (Test-Path "$out\ASTHEN-CENTRAL.exe")) { throw "Executável WPF não foi gerado." }
           if (-not (Test-Path "$out\resources\bot\node.exe")) { throw "Runtime Node não foi empacotado." }
           if (-not (Test-Path "$out\resources\bot\node_modules\discord.js\package.json")) { throw "Dependências do bot não foram empacotadas." }
 
@@ -78,10 +78,10 @@ jobs:
         run: |
           $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $env:APP_VERSION = $version
-          $env:CENTRAL_SOURCE = (Resolve-Path desktop/winforms/bin/Release).Path
+          $env:CENTRAL_SOURCE = (Resolve-Path desktop/wpf/bin-wpf/Release).Path
           $env:CENTRAL_OUTPUT = Join-Path $PWD "dist"
           New-Item -ItemType Directory -Force $env:CENTRAL_OUTPUT | Out-Null
-          & $env:ISCC desktop/winforms/Installer.iss
+          & $env:ISCC desktop/wpf/Installer.iss
           if ($LASTEXITCODE -ne 0) { throw "O Inno Setup falhou ao criar o instalador." }
 
       - name: Publicar instalador e SHA-256
@@ -96,7 +96,7 @@ jobs:
           if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  ASTHEN-CENTRAL-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
-          gh release create $tag "$installer" "$installer.sha256" --title "ASTHEN Central v$version" --notes "Central nativa em C# WinForms/.NET Framework 4.8. Interface GDI+ sem WebGL ou navegador embutido. O runtime do bot e os dados locais são preservados."
+          gh release create $tag "$installer" "$installer.sha256" --title "ASTHEN Central v$version" --notes "Central desktop WPF/XAML com .NET Framework 4.8. Ícones vetoriais, transições leves, gráficos de desempenho e fila operacional de tickets. Sem Chromium, WebView ou WebGL. Dados locais do bot preservados."
           if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
           "installer=ASTHEN-CENTRAL-v$version-setup.exe" >> $env:GITHUB_OUTPUT
@@ -108,7 +108,6 @@ jobs:
           VERSION: ${{ steps.publish.outputs.version }}
           INSTALLER: ${{ steps.publish.outputs.installer }}
           SHA256: ${{ steps.publish.outputs.sha256 }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $manifest = @{
             schema_version = 1
@@ -116,9 +115,8 @@ jobs:
             asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
             sha256 = $env:SHA256
             release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
-            notes = "Central C# WinForms nativa, renderização GDI+, sem WebGL ou navegador embutido. Dados e .env locais preservados."
+            notes = "Central WPF/XAML desktop, .NET Framework 4.8, gráficos e painel de tickets. Sem WebView ou WebGL. Dados locais preservados."
           } | ConvertTo-Json -Depth 4
-          Set-Content desktop/update-central.json $manifest -Encoding utf8
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -135,12 +133,12 @@ jobs:
           Set-Content README.md $readme -Encoding utf8
           git add desktop/update-central.json README.md
           if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: publish ASTHEN Central WinForms manifest"
+            git commit -m "chore: publish ASTHEN Central WPF manifest"
             git push origin HEAD:main
           }
 
       - name: Resumo do instalador
         shell: pwsh
         run: |
-          Write-Host "ASTHEN Central v$(Get-Content desktop/CENTRAL_VERSION.txt)"
+          Write-Host "ASTHEN Central WPF v$(Get-Content desktop/CENTRAL_VERSION.txt)"
           Write-Host "SHA-256: ${{ steps.publish.outputs.sha256 }}"

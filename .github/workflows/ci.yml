@@ -41,15 +41,12 @@ jobs:
       - name: Run automated tests
         run: timeout 120s npm test
 
-  winforms-windows:
-    name: Compile C# WinForms on Windows
+  wpf-windows:
+    name: Compile WPF/XAML on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -57,11 +54,11 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check Pillow
-          python desktop/winforms/scripts/generate-icon.py
+          python desktop/wpf/scripts/generate-icon.py
       - name: Synchronize app version
-        run: node desktop/winforms/scripts/set-version.mjs
-      - name: Compile WinForms app
+        run: node desktop/wpf/scripts/set-version.mjs
+      - name: Compile WPF app
         shell: pwsh
         run: |
-          msbuild desktop/winforms/ASTHEN-CENTRAL.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-          if (-not (Test-Path desktop/winforms/bin/Release/ASTHEN-CENTRAL.exe)) { throw "WinForms EXE não foi gerado." }
+          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+          if (-not (Test-Path desktop/wpf/bin-wpf/Release/ASTHEN-CENTRAL.exe)) { throw "WPF EXE não foi gerado." }

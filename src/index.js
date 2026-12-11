@@ -6,7 +6,7 @@ import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } fro
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { handleInteraction, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
+import { handleInteraction, handleCentralAction, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from './bridge.js';
 import { startManagerStatusPublisher } from './manager-status.js';
@@ -649,6 +649,48 @@ async function main() {
         }
       }
       return total;
+    },
+    getTicketStatus: () => {
+      const all = listTickets();
+      const open = all.filter(ticket => ticket.status === 'open');
+      const pendingOrders = open.filter(ticket => ticket.type === 'shop' && ticket.orderStatus === 'pending');
+      const today = new Date();
+      const todayStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+      const openedToday = all.filter(ticket => {
+        const created = Date.parse(ticket.createdAt || '');
+        return Number.isFinite(created) && created >= todayStart.getTime();
+      });
+      const recent = open
+        .slice()
+        .sort((a, b) => Date.parse(b.updatedAt || b.createdAt || 0) - Date.parse(a.updatedAt || a.createdAt || 0))
+        .slice(0, 30)
+        .map(ticket => ({
+          channelId: ticket.channelId,
+          guildId: ticket.guildId,
+          type: ticket.type === 'shop' ? 'shop' : 'support',
+          status: ticket.status,
+          orderStatus: ticket.orderStatus || null,
+          kitName: ticket.kitDisplayName || ticket.kitName || null,
+          minecraftNick: ticket.minecraftNick || null,
+          price: ticket.kitPrice || null,
+          deliveryStatus: ticket.deliveryStatus || null,
+          canClose: ticket.type !== 'shop' || (
+            ticket.orderStatus === 'approved' && (
+              ['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
+              || Boolean(ticket.stockReleasedAt)
+            )
+          ),
+          createdAt: ticket.createdAt || null,
+          updatedAt: ticket.updatedAt || ticket.createdAt || null
+        }));
+      return {
+        openCount: open.length,
+        supportOpen: open.filter(ticket => ticket.type !== 'shop').length,
+        shopOpen: open.filter(ticket => ticket.type === 'shop').length,
+        ordersPending: pendingOrders.length,
+        openedToday: openedToday.length,
+        recent
+      };
     }
   });
 
@@ -814,7 +856,8 @@ async function main() {
     return shutdownPromise;
   };
   const managerControl = startManagerControl({
-    onShutdown: reason => shutdown(reason)
+    onShutdown: reason => shutdown(reason),
+    onCommand: command => handleCentralAction(client, command)
   });
   process.once('SIGINT', () => { void shutdown('SIGINT'); });
   process.once('SIGTERM', () => { void shutdown('SIGTERM'); });

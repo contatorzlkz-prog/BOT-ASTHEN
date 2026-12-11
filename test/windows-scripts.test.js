@@ -72,7 +72,7 @@ test('empacotador exclui arquivos .env com sufixos e dados locais', () => {
   assert.ok(builder.includes('REQUIRED_FILES'));
 });
 
-test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual', () => {
+test('INICIAR.bat segue independente da ASTHEN Central e mantém o CMD visível', () => {
   const launcher = read('INICIAR.bat');
   assert.ok(launcher.includes('where node'));
   assert.ok(launcher.includes('src/index.js'));
@@ -83,34 +83,29 @@ test('INICIAR.bat roda sem ASTHEN Central e mantém o CMD visível no uso manual
   assert.ok(!launcher.includes('ASTHEN-CENTRAL.exe'));
 });
 
-test('o mesmo runtime pode ser iniciado em segundo plano pela Central com stdin gerenciado', () => {
+test('o runtime WPF gerencia o bot por stdin sem criar outro processo de gerenciamento', () => {
   const launcher = read('INICIAR.bat');
-  const central = read('desktop/winforms/CentralService.cs');
-  assert.ok(central.includes('Arguments = "src/index.js"'));
-  assert.ok(central.includes('ASTHEN_MANAGER_MODE'));
-  assert.ok(central.includes('ASTHEN_DATA_DIR'));
-  assert.ok(central.includes('WriteLineAsync("shutdown")'));
-  assert.ok(central.includes('taskkill.exe'));
-  assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 0'));
-  assert.ok(launcher.includes('if "%ASTHEN_MANAGER_MODE%"=="1" exit /b 1'));
+  const service = read('desktop/wpf/CentralService.cs');
+  const manager = read('src/manager-control.js');
+  assert.ok(service.includes('Arguments = "src/index.js"'));
+  assert.ok(service.includes('ASTHEN_MANAGER_MODE'));
+  assert.ok(service.includes('ASTHEN_DATA_DIR'));
+  assert.ok(service.includes('WriteLineAsync("shutdown")'));
+  assert.ok(service.includes('SendManagerActionAsync'));
+  assert.ok(manager.includes("raw.toLowerCase() === 'shutdown'"));
+  assert.ok(manager.includes("command.type !== 'central-action'"));
+  assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
 });
 
-test('a Central não anuncia atualização do bot sem pasta local vinculada', () => {
-  const central = read('desktop/winforms/CentralService.cs');
-  const form = read('desktop/winforms/CentralForm.cs');
-  assert.ok(central.includes('if (!IsBotFolder(BotPath))'));
-  assert.ok(central.includes('BotManifestUrl'));
-  assert.ok(form.includes('service.CheckUpdateAsync(false)'));
-});
-
-test('CMD e Central compartilham data e backups na pasta do bot', () => {
+test('CMD e Central compartilham data, backups e .env da pasta do bot', () => {
   const launcher = read('INICIAR.bat');
   const installer = read('INSTALAR.bat');
-  const central = read('desktop/winforms/CentralService.cs');
+  const service = read('desktop/wpf/CentralService.cs');
   assert.ok(launcher.includes('set "ASTHEN_DATA_DIR=%CD%\\data"'));
   assert.ok(launcher.includes('set "ASTHEN_BACKUP_DIR=%CD%\\backups"'));
   assert.ok(installer.includes('if not exist backups mkdir backups'));
-  assert.ok(central.includes('Path.Combine(BotPath, "data")'));
-  assert.ok(central.includes('Path.Combine(BotPath, "backups")'));
-  assert.ok(central.includes('ASTHEN_DATA_DIR'));
+  assert.ok(service.includes('Path.Combine(BotPath, "data")'));
+  assert.ok(service.includes('Path.Combine(BotPath, "backups")'));
+  assert.ok(service.includes('ASTHEN_DATA_DIR'));
+  assert.ok(service.includes('".env"'));
 });

@@ -1745,6 +1745,97 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
   }
 }
 
+
+function createCentralActionInteraction(guild, channelId) {
+  const centralUser = {
+    id: 'central',
+    username: 'ASTHEN Central',
+    tag: 'ASTHEN Central',
+    toString() { return 'ASTHEN Central'; }
+  };
+  const interaction = {
+    guild,
+    guildId: guild.id,
+    channelId,
+    customId: '',
+    user: centralUser,
+    memberPermissions: { has: () => true },
+    message: null,
+    deferred: false,
+    replied: false,
+    __centralResult: null,
+    deferReply: async function () { this.deferred = true; return this; },
+    reply: async function (payload) { this.replied = true; this.__centralResult = payload; return this; },
+    followUp: async function (payload) { this.__centralResult = payload; return this; },
+    editReply: async function (payload) { this.__centralResult = payload; return this; }
+  };
+  return interaction;
+}
+
+/**
+ * Ações solicitadas pelo operador local da ASTHEN Central.
+ * Reutiliza as mesmas rotinas de decisão/arquivamento usadas pelos botões do Discord,
+ * preservando reserva de estoque, entrega, transcrição e histórico.
+ */
+export async function handleCentralAction(client, command) {
+  const action = String(command?.action || '');
+  const channelId = String(command?.channelId || '');
+  if (!/^\d{17,20}$/.test(channelId)) throw new Error('Ticket inválido.');
+
+  const ticket = getTicket(channelId);
+  if (!ticket || ticket.status !== 'open') throw new Error('Este ticket não está aberto.');
+  const guild = client.guilds.cache.get(ticket.guildId)
+    ?? await client.guilds.fetch(ticket.guildId).catch(() => null);
+  if (!guild) throw new Error('O servidor do Discord não está disponível.');
+  const channel = await fetchTextChannel(guild, channelId);
+  if (!channel) throw new Error('O canal do ticket não existe ou não está acessível.');
+
+  const interaction = createCentralActionInteraction(guild, channelId);
+
+  if (action === 'ticket.close') {
+    if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
+      throw new Error('Pedido pendente: use Aprovar ou Recusar para registrar uma decisão.');
+    }
+    await closeTicket(interaction);
+    const latest = getTicket(channelId);
+    if (latest?.status !== 'closed') {
+      throw new Error(String(interaction.__centralResult?.content || 'O fechamento não foi concluído. Confira o histórico.'));
+    }
+    return { action, channelId, status: 'closed', message: 'Ticket arquivado com transcrição.' };
+  }
+
+  if (action === 'order.approve' || action === 'order.reject') {
+    if (ticket.type !== 'shop' || ticket.orderStatus !== 'pending') {
+      throw new Error('Este pedido não está aguardando aprovação.');
+    }
+    const config = getGuildConfig(ticket.guildId || guild.id);
+    const logsChannel = await fetchTextChannel(guild, config.logsChannelId);
+    if (!logsChannel) throw new Error('O canal #logs não está disponível.');
+    const context = await findExistingOrderStaffPanel(logsChannel, ticket);
+    if (!context.message) throw new Error('O painel original do pedido não foi encontrado em #logs. Nenhuma cópia foi criada.');
+    interaction.message = context.message;
+    await decideOrder(interaction, action === 'order.approve' ? 'approved' : 'rejected');
+    const latest = getTicket(channelId);
+    if (action === 'order.approve' && latest?.orderStatus !== 'approved') {
+      throw new Error(String(interaction.__centralResult?.content || 'A aprovação não foi concluída.'));
+    }
+    if (action === 'order.reject' && latest?.orderStatus !== 'rejected') {
+      throw new Error(String(interaction.__centralResult?.content || 'A recusa não foi concluída.'));
+    }
+    return {
+      action,
+      channelId,
+      orderStatus: latest.orderStatus,
+      deliveryStatus: latest.deliveryStatus || null,
+      message: action === 'order.approve'
+        ? 'Pagamento aprovado. A entrega segue pelo plugin Minecraft.'
+        : 'Pedido recusado e ticket arquivado.'
+    };
+  }
+
+  throw new Error('Ação desconhecida.');
+}
+
 async function decideOrder(interaction, decision) {
   const channelId = getActionTicketChannelId(interaction);
   const ticket = getTicket(channelId);
