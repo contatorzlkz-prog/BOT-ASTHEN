@@ -46,6 +46,9 @@
         "compression": "lzma",
         "startMenuFolder": "ASTHEN Central"
       }
+    },
+    "resources": {
+      "resources/bot/": "bot/"
     }
   }
 }
