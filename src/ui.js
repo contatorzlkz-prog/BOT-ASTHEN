@@ -98,17 +98,24 @@ function canBuyKit(kit) {
 export function makeRegistrationPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Registro Minecraft')
+    .setTitle('Bem-vindo ao ASTHEN')
     .setDescription(
-      'Vincule seu Discord ao nick Minecraft para liberar o acesso ao servidor.\n\n' +
-      'Informe seu nick, confira os dados e confirme. Após a validação, o cargo Membro será liberado e este canal ficará oculto para você.'
+      'O registro Minecraft é opcional. Você pode liberar seu acesso agora ou vincular seu nick.\n\n' +
+      'Para comprar kits, o nick será solicitado somente durante o pedido. Você também pode usar /registrar depois.'
     )
     .setFooter({ text: 'Minecraft Bedrock' });
-  const button = new ButtonBuilder()
+  const registerButton = new ButtonBuilder()
     .setCustomId('registration:open')
     .setLabel('Registrar Minecraft')
     .setStyle(ButtonStyle.Primary);
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
+  const skipButton = new ButtonBuilder()
+    .setCustomId('registration:skip')
+    .setLabel('Entrar sem registrar')
+    .setStyle(ButtonStyle.Secondary);
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(registerButton, skipButton)]
+  };
 }
 
 export function makeSupportPanel() {
@@ -404,7 +411,7 @@ export function makePurchaseReviewEmbed(draft) {
   } else {
     fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
   }
-  fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Não cadastrado'), inline: true });
+  fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Informe antes de finalizar'), inline: true });
 
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
@@ -443,6 +450,7 @@ export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Finalizar compra').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('shop:edit-nick:' + revision).setLabel('Editar nick').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
