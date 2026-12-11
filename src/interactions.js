@@ -73,7 +73,7 @@ import { PIX_KEY_DEFAULT, PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { exportTicketTranscript } from './transcripts.js';
 import { createBackup, listBackups } from './maintenance.js';
-import { registerPlayerForMember, validateMinecraftNick, validateRegistrationForMember, refreshRegistrationPanel } from './registration.js';
+import { grantMemberAccessWithoutRegistration, registerPlayerForMember, validateMinecraftNick, validateRegistrationForMember, refreshRegistrationPanel } from './registration.js';
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -940,9 +940,6 @@ function makeMinecraftNickModal(customId, currentNick = '') {
 
 async function openCatalog(interaction) {
   const player = getInteractionPlayerRegistration(interaction);
-  if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Antes de usar a loja, conclua seu registro Minecraft em #registro.');
-  }
 
   // Acknowledge the Discord interaction before channel lookups or the Supabase stock request.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -975,13 +972,15 @@ async function openCatalog(interaction) {
     const currentKit = stockedKits.find(kit => kit.id === existingDraft.kit?.id);
     if (currentKit) {
       existingDraft.kit = { ...existingDraft.kit, ...currentKit };
-      existingDraft.minecraftNick = player.minecraft_nick;
+      existingDraft.minecraftNick = existingDraft.minecraftNick || player?.minecraft_nick || null;
       existingDraft.platform = 'bedrock';
       existingDraft.stage = 'review';
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
       return interaction.editReply({
-        content: 'Identificação Minecraft: **' + player.minecraft_nick + '**\nConfira os dados do pedido.',
+        content: existingDraft.minecraftNick
+          ? 'Identificação Minecraft: **' + existingDraft.minecraftNick + '**\nConfira os dados do pedido.'
+          : 'Escolha o kit e informe seu nick Minecraft antes de finalizar a compra.',
         embeds: [makePurchaseReviewEmbed(existingDraft)],
         components: [makePurchaseReviewControls(existingDraft)]
       });
@@ -1001,11 +1000,12 @@ async function continuePurchase(interaction) {
   if (draft.stage === 'creating') return replyPrivate(interaction, 'Seu pedido já está sendo criado. Aguarde alguns instantes.');
 
   const player = getInteractionPlayerRegistration(interaction);
-  if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Seu registro Minecraft não foi encontrado. Conclua o cadastro em #registro para continuar.');
+  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || '';
+  if (!minecraftNick) {
+    return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
   }
 
-  draft.minecraftNick = player.minecraft_nick;
+  draft.minecraftNick = minecraftNick;
   draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
@@ -1023,9 +1023,6 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   const kit = config.kits.find(item => item.id === kitId);
 
   const player = getInteractionPlayerRegistration(interaction);
-  if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Antes de comprar, conclua seu registro Minecraft em #registro.');
-  }
   if (!isKitPurchasable(kit)) {
     return replyPrivate(interaction, 'Este kit está indisponível para compra. Ele continua no catálogo para consulta.');
   }
@@ -1078,7 +1075,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       weeklyLimit: stockedKit.weeklyLimit,
       weeklyWeekStart: stockedKit.weeklyWeekStart
     },
-    minecraftNick: player.minecraft_nick,
+    minecraftNick: player?.minecraft_nick || null,
     platform: 'bedrock',
     stage: 'review',
     revision: randomUUID().slice(0, 8)
@@ -1134,11 +1131,12 @@ async function confirmSelectedKit(interaction, requestedRevision) {
   }
 
   const player = getInteractionPlayerRegistration(interaction);
-  if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Seu registro Minecraft não foi encontrado. Conclua o cadastro em #registro.');
+  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || '';
+  if (!minecraftNick) {
+    return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
   }
 
-  draft.minecraftNick = player.minecraft_nick;
+  draft.minecraftNick = minecraftNick;
   draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
@@ -1333,8 +1331,9 @@ async function confirmPurchase(interaction, requestedRevision) {
   }
 
   const player = getInteractionPlayerRegistration(interaction);
-  if (!player?.minecraft_nick) {
-    return replyPrivate(interaction, 'Seu registro Minecraft não foi encontrado. Conclua o cadastro em #registro.');
+  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || '';
+  if (!minecraftNick) {
+    return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
   }
 
   const lockKey = interaction.guildId + ':' + interaction.user.id;
@@ -1342,7 +1341,7 @@ async function confirmPurchase(interaction, requestedRevision) {
     return replyPrivate(interaction, 'Seu pedido já está sendo processado. Aguarde o link do ticket.');
   }
   purchaseCreationInFlight.add(lockKey);
-  draft.minecraftNick = player.minecraft_nick;
+  draft.minecraftNick = minecraftNick;
   draft.platform = 'bedrock';
 
   let couponReservation = null;
@@ -1482,7 +1481,7 @@ async function confirmPurchase(interaction, requestedRevision) {
       user: interaction.user,
       type: 'shop',
       kit: orderKit,
-      minecraftNick: player.minecraft_nick,
+      minecraftNick,
       platform: 'bedrock',
       coupon: couponTicketData
     });
@@ -1528,7 +1527,7 @@ async function confirmPurchase(interaction, requestedRevision) {
       result.channel,
       interaction.user,
       orderKit,
-      player.minecraft_nick,
+      minecraftNick,
       'bedrock',
       couponTicketData
     );
@@ -2689,6 +2688,61 @@ async function openSupportTicket(interaction, kind) {
   });
 }
 
+async function handleRegistrationSkip(interaction) {
+  if (!interaction.guild) return replyPrivate(interaction, 'Use esta opção dentro do servidor ASTHEN.');
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  try {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    const result = await grantMemberAccessWithoutRegistration(member);
+    const notice = result.visibilityError
+      ? '\n\nO acesso foi liberado, mas não foi possível ocultar #registro automaticamente.'
+      : '';
+    return interaction.editReply({
+      content:
+        '**Acesso liberado!** Você já pode entrar no ASTHEN sem registrar seu nick.\n' +
+        'Para comprar um kit, informe o nick somente no pedido. Para vincular sua conta depois, use **/registrar**.' +
+        notice
+    });
+  } catch (error) {
+    return interaction.editReply({
+      content: 'Não foi possível liberar seu acesso automaticamente. Avise a equipe: ' +
+        String(error.message || 'erro desconhecido')
+    });
+  }
+}
+
+async function handleShopNickSubmit(interaction, requestedRevision) {
+  if (!interaction.guild) return replyPrivate(interaction, 'Use a loja dentro do servidor ASTHEN.');
+  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+  if (!draft || draft.revision !== requestedRevision || draft.stage === 'creating') {
+    return replyPrivate(interaction, 'Esta compra expirou ou já está sendo processada. Abra a loja novamente.');
+  }
+
+  const minecraftNick = interaction.fields.getTextInputValue('minecraft-nick');
+  if (!validateMinecraftNick(minecraftNick)) {
+    return replyPrivate(interaction, 'Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
+  }
+
+  try {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    validateRegistrationForMember(member, minecraftNick);
+  } catch (error) {
+    return replyPrivate(interaction, error.message || 'Não foi possível validar o nick Minecraft.');
+  }
+
+  draft.minecraftNick = minecraftNick;
+  draft.platform = 'bedrock';
+  draft.stage = 'review';
+  draft.revision = randomUUID().slice(0, 8);
+  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+  return interaction.reply({
+    content: 'Nick informado somente para esta compra. Para salvar o vínculo como registro permanente, use **/registrar**.',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePurchaseReviewControls(draft)],
+    flags: MessageFlags.Ephemeral
+  });
+}
+
 async function handleRegistrationSubmit(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use o registro dentro do servidor ASTHEN.');
   const minecraftNick = interaction.fields.getTextInputValue('minecraft-nick');
@@ -2857,6 +2911,10 @@ async function handleTikTokCommand(interaction) {
 }
 async function handleCommand(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use este comando dentro do servidor.');
+  if (interaction.commandName === 'registrar') {
+    const player = getInteractionPlayerRegistration(interaction);
+    return interaction.showModal(makeMinecraftNickModal('registration:submit', player?.minecraft_nick || ''));
+  }
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
   if (interaction.commandName === 'cupom') return handleCouponCommand(interaction);
   if (interaction.commandName === 'videos') return handleTikTokCommand(interaction);
@@ -2882,6 +2940,7 @@ export async function handleInteraction(interaction) {
       const player = getInteractionPlayerRegistration(interaction);
       return interaction.showModal(makeMinecraftNickModal('registration:submit', player?.minecraft_nick || ''));
     }
+    if (interaction.customId === 'registration:skip') return handleRegistrationSkip(interaction);
     if (interaction.customId.startsWith('support:open:')) {
       return openSupportTicket(interaction, interaction.customId.split(':')[2]);
     }
@@ -2906,8 +2965,16 @@ export async function handleInteraction(interaction) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('shop:edit-nick:')) {
+      const revision = interaction.customId.split(':')[2];
+      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+      if (!draft || draft.revision !== revision || draft.stage !== 'review') {
+        return replyPrivate(interaction, 'Esta tela ficou desatualizada. Abra o catálogo novamente.');
+      }
       const player = getInteractionPlayerRegistration(interaction);
-      return interaction.showModal(makeMinecraftNickModal('registration:submit', player?.minecraft_nick || ''));
+      return interaction.showModal(makeMinecraftNickModal(
+        'shop:nick-submit:' + revision,
+        draft.minecraftNick || player?.minecraft_nick || ''
+      ));
     }
     if (interaction.customId.startsWith('shop:edit-platform:')) {
       return forcePurchaseBedrock(interaction, interaction.customId.split(':').at(-1));
@@ -2965,6 +3032,9 @@ export async function handleInteraction(interaction) {
 
   if (interaction.isModalSubmit()) {
     if (interaction.customId === 'coupon-admin:create-submit') return handleCouponCreateSubmit(interaction);
+    if (interaction.customId.startsWith('shop:nick-submit:')) {
+      return handleShopNickSubmit(interaction, interaction.customId.split(':').at(-1));
+    }
     if (interaction.customId === 'registration:submit') return handleRegistrationSubmit(interaction);
     if (interaction.customId === 'order:release-stock:submit' || interaction.customId.startsWith('order:release-stock:submit:')) return submitStockRelease(interaction);
     if (interaction.customId.startsWith('kit:edit-modal:')) return handleKitEditModal(interaction);
