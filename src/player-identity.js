@@ -127,22 +127,30 @@ export async function refreshMinecraftNickInfoPanel(guild) {
       return id === 'registration:open' || id === 'registration:skip';
     }));
     const title = message.embeds?.[0]?.title || '';
-    return oldPanelButton || title === 'Sobre o nick Minecraft';
+    return oldPanelButton
+      || ['Nick Minecraft', 'Sobre o nick Minecraft', 'Bem-vindo ao ASTHEN'].includes(title);
   };
+
+  let savedMessage = null;
+  if (config.registrationPanelMessageId) {
+    savedMessage = await channel.messages.fetch(config.registrationPanelMessageId).catch(() => null);
+    if (!isInfoOrLegacyPanel(savedMessage)) savedMessage = null;
+  }
 
   let recent;
   try {
     recent = await channel.messages.fetch({ limit: 100 });
   } catch (error) {
     console.warn('[Asthen Nick] Não foi possível localizar a mensagem de #registro:', error.message);
-    return false;
+    if (!savedMessage) return false;
+    recent = new Map([[savedMessage.id, savedMessage]]);
   }
 
   const matches = [...recent.values()].filter(isInfoOrLegacyPanel);
-  let message = config.registrationPanelMessageId
-    ? matches.find(item => item.id === config.registrationPanelMessageId) || null
-    : null;
-  if (!message) message = matches[0] || null;
+  let message = savedMessage || matches[0] || null;
+  if (savedMessage && !matches.some(item => item.id === savedMessage.id)) {
+    matches.unshift(savedMessage);
+  }
 
   if (message) {
     await message.edit(makeMinecraftNickInfoPanel());
