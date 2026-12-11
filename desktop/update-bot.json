@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "version": "2.25.31",
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.31/ASTHEN-BOT-v2.25.31.zip",
-  "sha256": "26e26ca7a8ea84d6568efb7b8f3860ebf532956ba1a1e80b9c8eff205186e3c9",
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/v2.25.31",
-  "notes": "ASTHEN BOT 2.25.31"
+  "version": "2.25.32",
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.32/ASTHEN-BOT-v2.25.32.zip",
+  "sha256": "095a59ce499afbcef2672c5374d8ffff85a364b54cc8a86ea5653401a92e7944",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/v2.25.32",
+  "notes": "ASTHEN BOT 2.25.32"
 }
