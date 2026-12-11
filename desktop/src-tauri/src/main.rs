@@ -408,7 +408,7 @@ fn copy_directory(source: &Path, destination: &Path, root_level: bool) -> Result
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if root_level && [".env", "data", "backups", "plugins", "logs", "node_modules", "cloudflared.exe"].contains(&name_str.as_ref()) {
+        if root_level && [".env", "data", "backups", "plugins", "logs", "cloudflared.exe"].contains(&name_str.as_ref()) {
             continue;
         }
         let from = entry.path();
@@ -434,7 +434,9 @@ fn sync_bot_bundle(resource_dir: &Path, paths: &RuntimePaths) -> Result<(), Stri
     let installed_version = fs::read_to_string(paths.bot.join("VERSION.txt")).unwrap_or_default();
     if installed_version.trim() != source_version
         || !paths.bot.join("src/index.js").exists()
-        || !paths.bot.join("node.exe").exists() {
+        || !paths.bot.join("node.exe").exists()
+        || !paths.bot.join("node_modules/discord.js/package.json").exists()
+        || !paths.bot.join("INICIAR.bat").exists() {
         // Remove somente pastas gerenciadas pelo pacote. .env, data, plugins,
         // backups e logs ficam fora desse conjunto e continuam preservados.
         for managed in ["src", "bot-integration", "node_modules"] {
@@ -476,6 +478,88 @@ fn runtime_paths(app: &AppHandle) -> Result<RuntimePaths, String> {
 
 fn bundled_resource_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().resource_dir().map_err(|e| e.to_string())
+}
+
+fn ensure_default_env_file(bot: &Path) -> Result<(), String> {
+    let env_path = bot.join(".env");
+    if env_path.exists() { return Ok(()); }
+    let template = concat!(
+        "# Configuração local do ASTHEN BOT. Não compartilhe este arquivo.\n",
+        "DISCORD_TOKEN=\n",
+        "CLIENT_ID=\n",
+        "GUILD_ID=\n",
+        "DKB_HOST=127.0.0.1\n",
+        "DKB_PORT=8787\n",
+        "DKB_SECRET=\n",
+        "SUPABASE_URL=\n",
+        "SUPABASE_SECRET_KEY=\n",
+        "SUPABASE_TABLE=asthen_bot_state\n",
+        "SUPABASE_WEEKLY_STOCK_TABLE=asthen_bot_weekly_stock\n",
+        "ASTHEN_VERBOSE_LOGS=0\n"
+    );
+    fs::write(env_path, template).map_err(|error| format!("Não foi possível preparar o .env: {error}"))
+}
+
+const AUTOSTART_KEY: &str = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const AUTOSTART_VALUE: &str = "ASTHEN Central";
+
+#[tauri::command]
+fn get_autostart_enabled() -> Result<bool, String> {
+    let mut command = Command::new("reg.exe");
+    command.args(["query", AUTOSTART_KEY, "/v", AUTOSTART_VALUE]);
+    hide_console(&mut command);
+    let output = command.output().map_err(|error| format!("Não foi possível consultar a inicialização do Windows: {error}"))?;
+    Ok(output.status.success())
+}
+
+#[tauri::command]
+fn set_autostart_enabled(enabled: bool, state: State<CentralState>) -> Result<bool, String> {
+    if enabled {
+        let paths = get_paths(&state.inner)?;
+        let values = read_env_file(&paths.bot.join(".env"));
+        if values.get("DISCORD_TOKEN").map(|value| value.trim().is_empty()).unwrap_or(true)
+            || values.get("CLIENT_ID").map(|value| value.trim().is_empty()).unwrap_or(true) {
+            return Err("Configure DISCORD_TOKEN e CLIENT_ID no .env antes de ativar a inicialização automática.".to_string());
+        }
+        let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+        let command_value = format!("\"{}\" --autostart", executable.display());
+        let mut command = Command::new("reg.exe");
+        command.args([
+            "add", AUTOSTART_KEY, "/v", AUTOSTART_VALUE,
+            "/t", "REG_SZ", "/d", &command_value, "/f"
+        ]);
+        hide_console(&mut command);
+        let output = command.output().map_err(|error| format!("Não foi possível ativar a inicialização automática: {error}"))?;
+        if !output.status.success() {
+            return Err(format!("O Windows recusou a configuração de inicialização automática: {}",
+                String::from_utf8_lossy(&output.stderr).trim()));
+        }
+        return Ok(true);
+    }
+
+    let mut query = Command::new("reg.exe");
+    query.args(["query", AUTOSTART_KEY, "/v", AUTOSTART_VALUE]);
+    hide_console(&mut query);
+    if !query.output().map_err(|error| error.to_string())?.status.success() {
+        return Ok(false);
+    }
+    let mut command = Command::new("reg.exe");
+    command.args(["delete", AUTOSTART_KEY, "/v", AUTOSTART_VALUE, "/f"]);
+    hide_console(&mut command);
+    let output = command.output().map_err(|error| format!("Não foi possível desativar a inicialização automática: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("O Windows recusou a remoção da inicialização automática: {}",
+            String::from_utf8_lossy(&output.stderr).trim()));
+    }
+    Ok(false)
+}
+
+fn emit_bot_update_progress(app: &AppHandle, stage: &str, message: &str, percent: u8) {
+    let _ = app.emit("bot-update-progress", serde_json::json!({
+        "stage": stage,
+        "message": message,
+        "percent": percent
+    }));
 }
 
 fn start_bot_inner(app: &AppHandle, inner: &Arc<CentralInner>) -> Result<u32, String> {
@@ -1049,7 +1133,7 @@ fn install_bot_update_blocking(app: &AppHandle, inner: &Arc<CentralInner>) -> Re
         }
     }
     let paths = get_paths(inner)?;
-    if !is_bot_folder(&paths.bot) { return Err("Vincule a pasta extraída do bot antes de atualizar.".to_string()); }
+    if !is_bot_folder(&paths.bot) { return Err("Vincule a pasta do bot antes de atualizar.".to_string()); }
     let update = check_bot_updates_blocking(&paths)?;
     if !update.available { return Err("O ASTHEN BOT já está na versão mais recente.".to_string()); }
     let version = update.latest_version.clone().ok_or_else(|| "Versão ausente.".to_string())?;
@@ -1057,30 +1141,67 @@ fn install_bot_update_blocking(app: &AppHandle, inner: &Arc<CentralInner>) -> Re
     let expected = update.expected_sha256.clone().ok_or_else(|| "SHA-256 ausente.".to_string())?;
     let prefix = format!("https://github.com/{REPOSITORY}/releases/download/v{version}/");
     if !url.starts_with(&prefix) { return Err("O pacote não pertence à release oficial do ASTHEN BOT.".to_string()); }
+
+    let resources = bundled_resource_dir(app)?;
+    let bundled_bot = resources.join("bot");
+    let bundled_version = fs::read_to_string(bundled_bot.join("VERSION.txt"))
+        .unwrap_or_default().trim().to_string();
+    if bundled_version != version
+        || !bundled_bot.join("node.exe").is_file()
+        || !bundled_bot.join("node_modules/discord.js/package.json").is_file() {
+        return Err("Esta versão do bot ainda não está preparada nesta Central. Atualize a ASTHEN Central primeiro.".to_string());
+    }
+
+    emit_bot_update_progress(app, "download", "Baixando pacote do bot...", 0);
     push_log(app, inner, "central", &format!("Baixando atualização do bot {version}."));
     let client = reqwest::blocking::Client::builder().user_agent("ASTHEN-Central-Bot-Updater")
         .timeout(Duration::from_secs(180)).build().map_err(|error| error.to_string())?;
-    let bytes = client.get(&url).send().map_err(|error| error.to_string())?
-        .error_for_status().map_err(|error| error.to_string())?.bytes().map_err(|error| error.to_string())?;
-    if hex::encode(Sha256::digest(&bytes)) != expected { return Err("O SHA-256 do pacote não confere. Nenhum arquivo foi alterado.".to_string()); }
+    let mut response = client.get(&url).send().map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?;
+    let total_bytes = response.content_length().unwrap_or(0);
+    let mut bytes = Vec::with_capacity(total_bytes.min(32 * 1024 * 1024) as usize);
+    let mut chunk = [0u8; 64 * 1024];
+    let mut last_progress = Instant::now();
+    loop {
+        let read = response.read(&mut chunk).map_err(|error| error.to_string())?;
+        if read == 0 { break; }
+        bytes.extend_from_slice(&chunk[..read]);
+        if last_progress.elapsed() >= Duration::from_millis(250) {
+            let percent = if total_bytes > 0 {
+                ((bytes.len() as u64 * 40) / total_bytes).min(40) as u8
+            } else { 20 };
+            emit_bot_update_progress(app, "download", "Baixando pacote do bot...", percent);
+            last_progress = Instant::now();
+        }
+    }
+
+    emit_bot_update_progress(app, "verify", "Verificando integridade do pacote...", 45);
+    if hex::encode(Sha256::digest(&bytes)) != expected {
+        return Err("O SHA-256 do pacote não confere. Nenhum arquivo foi alterado.".to_string());
+    }
+
+    emit_bot_update_progress(app, "extract", "Validando e extraindo os arquivos...", 58);
     let staging = paths.home.join("updates").join(format!("bot-{version}-{}", now_epoch()));
     extract_bot_release(&bytes, &version, &staging)?;
+
+    emit_bot_update_progress(app, "backup", "Salvando uma cópia dos arquivos atuais...", 68);
     let current = fs::read_to_string(paths.bot.join("VERSION.txt")).unwrap_or_default().trim().to_string();
     let backup = paths.backups.join("updates").join(format!("bot-{current}-{}", now_epoch()));
     copy_directory(&paths.bot, &backup, true)?;
     remove_managed_bot_files(&paths.bot)?;
     copy_directory(&staging, &paths.bot, true)?;
-    let mut npm = Command::new("cmd.exe");
-    npm.args(["/D","/S","/C","npm install --no-audit --no-fund"]).current_dir(&paths.bot)
-        .stdout(Stdio::piped()).stderr(Stdio::piped());
-    hide_console(&mut npm);
-    let install = npm.output().map_err(|error| error.to_string())?;
-    if !install.status.success() {
+
+    emit_bot_update_progress(app, "prepare", "Preparando Node.js e dependências locais...", 82);
+    if let Err(error) = sync_bot_bundle(&resources, &paths) {
         remove_managed_bot_files(&paths.bot)?;
         copy_directory(&backup, &paths.bot, true)?;
-        return Err("As dependências não instalaram; os arquivos anteriores foram restaurados.".to_string());
+        return Err(format!("Não foi possível preparar o bot atualizado; os arquivos anteriores foram restaurados. {error}"));
     }
-    push_log(app, inner, "central", &format!("ASTHEN BOT atualizado para {version}. Backup salvo em {}.", backup.display()));
+    ensure_default_env_file(&paths.bot)?;
+    save_bot_folder_link(&paths.bot_path_file, &paths.bot)?;
+
+    emit_bot_update_progress(app, "complete", "Bot atualizado e pronto para iniciar.", 100);
+    push_log(app, inner, "central", &format!("ASTHEN BOT atualizado para {version}. Runtime pronto para iniciar. Backup salvo em {}.", backup.display()));
     Ok(version)
 }
 
@@ -1464,6 +1585,8 @@ fn main() {
             clear_logs,
             get_bot_settings,
             open_env_file,
+            get_autostart_enabled,
+            set_autostart_enabled,
             save_bot_settings,
             list_plugins,
             set_plugin_enabled,
@@ -1483,10 +1606,35 @@ fn main() {
             fs::create_dir_all(&paths.home)?;
             fs::create_dir_all(&paths.logs)?;
             fs::create_dir_all(&paths.data)?;
+
+            let bundle_result = bundled_resource_dir(app.handle())
+                .and_then(|resources| sync_bot_bundle(&resources, &paths));
+            if let Err(error) = bundle_result {
+                eprintln!("[ASTHEN Central] Não foi possível preparar o runtime empacotado: {error}");
+            } else {
+                ensure_default_env_file(&paths.bot).map_err(std::io::Error::other)?;
+                save_bot_folder_link(&paths.bot_path_file, &paths.bot).map_err(std::io::Error::other)?;
+            }
+
             let state = app.state::<CentralState>();
             *state.inner.paths.lock().map_err(|_| "state lock poisoned")? = Some(paths);
-            push_log(app.handle(), &state.inner, "central", "Central pronta. Vincule a pasta extraída do ASTHEN BOT para iniciar.");
+            push_log(app.handle(), &state.inner, "central", "Central pronta.");
             create_tray(app)?;
+
+            let launched_at_login = std::env::args().any(|arg| arg == "--autostart");
+            if launched_at_login {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+                let app_handle = app.handle().clone();
+                let inner = state.inner.clone();
+                thread::spawn(move || {
+                    thread::sleep(Duration::from_secs(2));
+                    if let Err(error) = start_bot_inner(&app_handle, &inner) {
+                        notify(&app_handle, "ASTHEN Central", &error);
+                    }
+                });
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
