@@ -59,7 +59,7 @@
     <div class="content-scroll">
       <section class="page active" id="page-home">
         <div class="page-intro">
-          <div><span class="eyebrow">ASTHEN BOT</span><h1>Visão geral</h1><p>Estado do bot e dos serviços em um só lugar.</p></div>
+          <div><h1>Visão geral</h1></div>
           <span class="state-pill neutral" id="home-status">PARADO</span>
         </div>
 
@@ -103,22 +103,11 @@
           </article>
         </section>
 
-        <section class="panel performance-panel">
-          <div class="section-heading"><div><h2>Desempenho</h2><p>Consumo do processo Node do bot</p></div><span class="live-badge"><i></i> AO VIVO</span></div>
-          <div class="chart-grid">
-            <article class="chart-card">
-              <div class="chart-top"><div><span>MEMÓRIA</span><strong id="ram-chart-value">—</strong><small>MB</small></div><span class="chart-swatch ram-swatch"></span></div>
-              <canvas id="ram-chart" aria-label="Histórico de memória"></canvas>
-              <div class="chart-foot"><span>Últimos 3 minutos</span><strong id="ram-chart-average">Aguardando dados</strong></div>
-            </article>
-            <article class="chart-card">
-              <div class="chart-top"><div><span>PROCESSADOR</span><strong id="cpu-chart-value">—</strong><small>%</small></div><span class="chart-swatch cpu-swatch"></span></div>
-              <canvas id="cpu-chart" aria-label="Histórico de processador"></canvas>
-              <div class="chart-foot"><span>Últimos 3 minutos</span><strong id="cpu-chart-average">Aguardando dados</strong></div>
-            </article>
-          </div>
-          <div class="runtime-strip"><span>Pedidos aguardando entrega</span><strong id="queue-count">0</strong><span class="runtime-separator"></span><span>Servidores Discord</span><strong id="guild-count">0</strong></div>
-        </section>
+        <div class="runtime-strip compact-strip">
+          <span>Pedidos aguardando</span><strong id="queue-count">0</strong>
+          <span class="runtime-separator"></span>
+          <span>Servidores</span><strong id="guild-count">0</strong>
+        </div>
 
         <section class="panel recent-panel">
           <div class="section-heading"><div><h2>Atividade recente</h2><p>Eventos importantes</p></div><button class="text-button" data-page="activity">Ver atividade <span>→</span></button></div>
@@ -128,7 +117,7 @@
 
       <section class="page" id="page-updates">
         <div class="page-intro page-intro-action">
-          <div><span class="eyebrow">VERSÕES</span><h1>Atualizações</h1><p>Bot e aplicativo são verificados separadamente.</p></div>
+          <div><h1>Atualizações</h1></div>
           <button class="action-button primary" id="check-updates"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5A7 7 0 0 0 18.5 15"/></svg>Verificar agora</button>
         </div>
         <div class="update-checkline"><span id="update-checked">Ainda não foi verificado</span><span id="updates-summary">Verificação automática ativada</span></div>
@@ -137,6 +126,10 @@
             <div class="update-card-top"><span class="update-product"><span class="product-icon bot-product-icon">A</span>ASTHEN BOT</span><span class="state-pill neutral" id="bot-update-state">Aguardando</span></div>
             <div class="version-pair"><div><span>Instalada</span><strong id="bot-update-current">—</strong></div><div><span>Disponível</span><strong id="bot-update-latest">—</strong></div></div>
             <p class="update-notes" id="bot-update-notes">Vincule a pasta do bot para comparar as versões.</p>
+            <div class="update-progress hidden" id="bot-update-progress" aria-live="polite">
+              <div class="update-progress-top"><span id="bot-update-progress-label">Preparando atualização...</span><strong id="bot-update-progress-value">0%</strong></div>
+              <div class="update-progress-track"><div id="bot-update-progress-bar"></div></div>
+            </div>
             <button class="action-button primary update-action" id="install-bot-update" disabled>Atualizar bot</button>
           </article>
           <article class="update-card" id="app-update-card">
@@ -151,7 +144,7 @@
 
       <section class="page" id="page-activity">
         <div class="page-intro page-intro-action">
-          <div><span class="eyebrow">REGISTROS</span><h1>Atividade</h1><p>Eventos do bot e da Central.</p></div>
+          <div><h1>Atividade</h1></div>
           <div class="page-actions"><button class="outline-button" id="refresh-logs">Atualizar</button><button class="text-button muted" id="clear-logs">Limpar</button></div>
         </div>
         <div class="activity-toolbar"><div class="filter-tabs"><button class="filter-button active" data-filter="important">Importantes</button><button class="filter-button" data-filter="all">Todos</button><button class="filter-button" data-filter="error">Avisos e erros</button></div><span id="logs-total">0 eventos</span></div>
@@ -159,35 +152,42 @@
       </section>
 
       <section class="page" id="page-settings">
-        <div class="page-intro"><div><span class="eyebrow">PREFERÊNCIAS</span><h1>Configurações</h1><p>A Central lê as credenciais diretamente do arquivo .env.</p></div></div>
+        <div class="page-intro"><div><h1>Configurações</h1></div></div>
+
+        <section class="settings-card startup-card">
+          <div class="autostart-row">
+            <div><strong>Iniciar com o Windows</strong><small>Abre na bandeja e inicia o bot automaticamente.</small></div>
+            <label class="switch-control"><input type="checkbox" id="autostart-toggle"><span></span></label>
+          </div>
+        </section>
 
         <section class="settings-card env-card">
-          <div class="section-heading"><div><h2>Conexões e credenciais</h2><p>Leitura automática · os segredos não são mostrados</p></div><button class="outline-button" id="reload-env">Atualizar leitura</button></div>
+          <div class="section-heading"><h2>Conexões</h2><button class="outline-button" id="reload-env">Atualizar</button></div>
           <div class="env-file-row"><div class="file-icon"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div><div class="env-file-copy"><strong id="env-file-state">Verificando .env...</strong><span id="env-file-path">—</span></div><button class="action-button primary" id="open-env-file" disabled>Abrir .env</button></div>
           <div class="env-status-grid">
             <div class="env-status-item"><span class="status-dot idle" id="env-discord-dot"></span><div><strong>Discord</strong><small id="env-discord-state">Verificando credenciais</small></div></div>
             <div class="env-status-item"><span class="status-dot idle" id="env-supabase-dot"></span><div><strong>Supabase</strong><small id="env-supabase-state">Verificando credenciais</small></div></div>
             <div class="env-status-item"><span class="status-dot idle" id="env-bridge-dot"></span><div><strong>Bridge Bedrock</strong><small id="env-bridge-state">Verificando credenciais</small></div></div>
           </div>
-          <div class="env-note">Não precisa copiar tokens para a Central. Ela consulta o .env da pasta vinculada e mantém as chaves somente no computador.</div>
+          
         </section>
 
         <div class="settings-grid">
           <section class="settings-card folder-settings">
-            <div class="section-heading"><div><h2>Pasta do bot</h2><p>Arquivos usados pelo CMD e pela Central</p></div></div>
+            <div class="section-heading"><h2>Pasta do bot</h2></div>
             <div class="path-field"><strong id="settings-bot-path">Nenhuma pasta selecionada</strong><div class="path-actions"><button class="outline-button" id="settings-select-folder">Trocar pasta</button><button class="icon-button" id="open-bot-folder" title="Abrir pasta"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button></div></div>
             <div class="path-foot"><button class="text-button" id="open-data-folder">Abrir dados e backups <span>→</span></button><span>Dados compartilhados entre CMD e EXE</span></div>
           </section>
 
           <section class="settings-card cloudflare-card">
-            <div class="section-heading"><div><h2>Cloudflare Tunnel</h2><p>Endereço temporário para a Bridge</p></div><span class="state-pill neutral" id="cloudflare-state">Desligado</span></div>
+            <div class="section-heading"><h2>Cloudflare Tunnel</h2><span class="state-pill neutral" id="cloudflare-state">Desligado</span></div>
             <div class="tunnel-url-row"><input type="text" id="cloudflare-url" readonly placeholder="A URL aparecerá quando o túnel iniciar"><button class="outline-button" id="copy-tunnel-url" disabled>Copiar</button></div>
             <div class="tunnel-actions"><button class="action-button primary" id="start-tunnel" disabled>Iniciar túnel</button><button class="outline-button" id="stop-tunnel" disabled>Encerrar</button></div>
             <div class="security-note">O endereço é público e temporário. Compartilhe somente com o servidor que precisa acessar a Bridge e encerre quando terminar.</div>
           </section>
 
           <section class="settings-card plugins-card">
-            <div class="section-heading"><div><h2>Plugins locais</h2><p>Extensões reconhecidas pelo bot</p></div><button class="text-button" id="open-plugins-folder">Abrir pasta <span>→</span></button></div>
+            <div class="section-heading"><h2>Plugins</h2><button class="text-button" id="open-plugins-folder">Abrir pasta <span>→</span></button></div>
             <div class="plugins-list" id="plugins-list"><div class="empty-state">Nenhum plugin encontrado.</div></div>
             <div class="plugin-footer"><span id="plugin-count">0 plugins</span><span>Reinicie o bot para aplicar mudanças.</span></div>
           </section>
