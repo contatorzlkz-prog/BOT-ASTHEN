@@ -17,15 +17,16 @@ function command(name) {
   return commandDefinitions.map(item => item.toJSON()).find(item => item.name === name);
 }
 
-test('registration panel has one clear action and renders real line breaks', () => {
+test('registration panel offers registration or immediate access and renders real line breaks', () => {
   const panel = makeRegistrationPanel();
   const description = panel.embeds[0].toJSON().description;
-  const button = panel.components[0].components[0].toJSON();
+  const buttons = panel.components[0].components.map(component => component.toJSON());
 
-  assert.ok(description.includes('\n\n'));
-  assert.equal(description.includes('\\n'), false);
-  assert.equal(button.custom_id, 'registration:open');
-  assert.equal(button.label, 'Registrar Minecraft');
+  assert.ok(description.includes('\\n\\n'));
+  assert.equal(description.includes('\\\\n'), false);
+  assert.match(description, /opcional/i);
+  assert.deepEqual(buttons.map(button => button.custom_id), ['registration:open', 'registration:skip']);
+  assert.deepEqual(buttons.map(button => button.label), ['Registrar Minecraft', 'Entrar sem registrar']);
 });
 
 test('support selector uses Minecraft server departments', () => {
@@ -47,10 +48,11 @@ test('support selector uses Minecraft server departments', () => {
 
 test('slash commands use direct names and retain administrator permissions', () => {
   const names = commandDefinitions.map(item => item.toJSON().name);
-  assert.deepEqual(names, ['kit', 'cupom', 'videos', 'backup', 'minecraft']);
+  assert.deepEqual(names, ['registrar', 'kit', 'cupom', 'videos', 'backup', 'minecraft']);
   assert.deepEqual(command('kit').options.map(option => option.name), ['configurar']);
+  assert.equal(command('registrar').default_member_permissions, undefined);
 
-  for (const name of names) {
+  for (const name of ['kit', 'cupom', 'videos', 'backup', 'minecraft']) {
     assert.equal(command(name).default_member_permissions, '8');
   }
 
