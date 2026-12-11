@@ -839,7 +839,7 @@ async function main() {
       } catch (error) {
         console.error('[Asthen Bridge] Não foi possível fechar a API de integração:', error.message);
       }
-      stopManagerStatus?.();
+      await stopManagerStatus?.();
       stopManagerStatus = null;
       try {
         const flush = flushSupabaseSync();
