@@ -112,7 +112,7 @@ test('migração remove somente o overwrite de cargo Staff em tickets ASTHEN e p
   assert.equal(ticket.permissionOverwrites.cache.has(otherRoleId), true);
   assert.equal(normalChannel.permissionOverwrites.cache.has(legacyRoleId), true);
   assert.equal(getPendingTicketRoleCleanupId(guildId), null);
-  assert.equal(getGuildConfig(guildId).registrationBypassRoleIds.includes(legacyRoleId), false);
+  assert.equal(getGuildConfig(guildId).registrationBypassRoleIds, undefined);
 });
 
 
