@@ -6,7 +6,7 @@ import {
   savePlayerRegistration,
   updateGuildConfig
 } from './store.js';
-import { makeRegistrationPanel } from './ui.js';
+import { makeMinecraftNickInfoPanel } from './ui.js';
 import { withPlayerIdentityLocks } from './player-identity-locks.js';
 
 const FLAGS = PermissionsBitField.Flags;
@@ -145,7 +145,7 @@ export async function refreshMinecraftNickInfoPanel(guild) {
   if (!message) message = matches[0] || null;
 
   if (message) {
-    await message.edit(makeRegistrationPanel());
+    await message.edit(makeMinecraftNickInfoPanel());
     for (const duplicate of matches) {
       if (duplicate.id === message.id) continue;
       await duplicate.delete().catch(error => {
@@ -153,7 +153,7 @@ export async function refreshMinecraftNickInfoPanel(guild) {
       });
     }
   } else {
-    message = await channel.send(makeRegistrationPanel());
+    message = await channel.send(makeMinecraftNickInfoPanel());
   }
 
   updateGuildConfig(guild.id, {
