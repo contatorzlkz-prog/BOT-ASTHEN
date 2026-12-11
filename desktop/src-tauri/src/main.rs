@@ -812,15 +812,20 @@ fn get_dashboard_blocking(app: AppHandle, inner: Arc<CentralInner>) -> Result<Da
         }
     }
 
-    let local_runtime: Option<Value> = if local_running {
-        fs::read_to_string(paths.data.join("runtime-status.json")).ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
+    let local_runtime: Option<Value> = fs::read_to_string(paths.data.join("runtime-status.json")).ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let local_file_presence = local_runtime.as_ref().map(|payload| {
+        payload.get("online").and_then(Value::as_bool) == Some(true)
+            && payload.get("expiresAt").and_then(Value::as_u64).unwrap_or(0)
+                > now_epoch().saturating_mul(1000)
+    }).unwrap_or(false);
+    let shared_runtime = if local_running || local_file_presence { None } else { read_shared_presence(&paths) };
+    let runtime = if local_running || local_file_presence {
+        local_runtime.as_ref()
     } else {
-        None
+        shared_runtime.as_ref()
     };
-    let shared_runtime = if local_running { None } else { read_shared_presence(&paths) };
-    let runtime = local_runtime.as_ref().or(shared_runtime.as_ref());
-    let running = local_running || shared_runtime.is_some();
+    let running = local_running || local_file_presence || shared_runtime.is_some();
     let discord = runtime.and_then(|v| v.get("discord"));
     let minecraft = runtime.and_then(|v| v.get("minecraft"));
 
@@ -836,7 +841,7 @@ fn get_dashboard_blocking(app: AppHandle, inner: Arc<CentralInner>) -> Result<Da
     Ok(Dashboard {
         bot_running: running,
         local_bot_running: local_running,
-        shared_presence: shared_runtime.is_some(),
+        shared_presence: local_file_presence || shared_runtime.is_some(),
         discord_connected: discord.and_then(|v| v.get("connected")).and_then(Value::as_bool).unwrap_or(false),
         discord_user: discord.and_then(|v| v.get("username")).and_then(Value::as_str).map(str::to_string),
         guild_count: discord.and_then(|v| v.get("guildCount")).and_then(Value::as_u64).unwrap_or(0),
