@@ -40,6 +40,17 @@ test('SETUP.sql cria snapshot e estoque sem depender da tabela redundante de kit
 });
 
 
+test('migração compartilhada do estado do bot mantém RLS e acesso apenas ao service_role', () => {
+  const migration = readFileSync(
+    new URL('../supabase/migrations/20261211000307_asthen_runtime_presence.sql', import.meta.url),
+    'utf8'
+  );
+  assert.match(migration, /create table if not exists public\\.asthen_runtime_presence/i);
+  assert.match(migration, /alter table public\\.asthen_runtime_presence enable row level security/i);
+  assert.match(migration, /revoke all on table public\\.asthen_runtime_presence from public, anon, authenticated/i);
+  assert.match(migration, /grant select, insert, update, delete on table public\\.asthen_runtime_presence to service_role/i);
+});
+
 test('reserva e liberação do estoque são versionadas e usam privilégios mínimos', () => {
   const setup = readFileSync(new URL('../supabase/SETUP.sql', import.meta.url), 'utf8');
   const migration = readFileSync(
