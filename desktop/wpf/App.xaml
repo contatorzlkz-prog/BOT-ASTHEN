@@ -180,8 +180,7 @@
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
-            <Setter Property="CharacterSpacing" Value="900"/>
-        </Style>
+</Style>
 
 
         <Style x:Key="RowApproveButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">

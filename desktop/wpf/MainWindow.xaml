@@ -31,7 +31,7 @@
                         </Grid>
                     </Border>
                 </DataTemplate>
-ryboard>
+
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
