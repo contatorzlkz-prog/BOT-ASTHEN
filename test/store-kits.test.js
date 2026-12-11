@@ -33,7 +33,7 @@ test('store preserves old products instead of deleting demo or manual entries', 
   );
 });
 
-test('allowlist da loja mantém apenas Mochila e bloqueia kits de sincronizações futuras', () => {
+test('lista de permissão antiga não esconde kits sincronizados pelo plugin', () => {
   const guildId = testGuildId();
   updateGuildConfig(guildId, {
     shopKitAllowlist: [' Mochila '],
@@ -50,18 +50,23 @@ test('allowlist da loja mantém apenas Mochila e bloqueia kits de sincronizaçõ
   ];
 
   const firstSync = syncPluginKits(guildId, pluginCatalog);
-  assert.deepEqual(firstSync.kits.map(kit => kit.name), ['Mochila']);
-  assert.deepEqual(getGuildConfig(guildId).kits.map(kit => kit.name), ['Mochila']);
-  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Mochila']);
+  assert.deepEqual(firstSync.kits.map(kit => kit.name), ['Kit_Ferro', 'Mochila', 'Kit_Nether']);
+  assert.equal(getGuildConfig(guildId).shopKitAllowlist, null);
+  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Kit_Ferro', 'Mochila', 'Kit_Nether']);
 
   const laterSync = syncPluginKits(guildId, [
     ...pluginCatalog,
     { name: 'Kit_Novo', enabled: true, items: 4, price: 2, price_cents: 200, for_sale: true }
   ]);
-  assert.deepEqual(laterSync.kits.map(kit => kit.name), ['Mochila']);
-  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Mochila']);
+  assert.deepEqual(
+    laterSync.kits.map(kit => kit.name),
+    ['Kit_Ferro', 'Mochila', 'Kit_Nether', 'Kit_Novo']
+  );
+  assert.deepEqual(
+    getShopKits(guildId).map(kit => kit.name),
+    ['Kit_Ferro', 'Mochila', 'Kit_Nether', 'Kit_Novo']
+  );
 });
-
 test('plugin kits are imported and keep Discord shop metadata across full syncs', () => {
   const guildId = testGuildId();
   const first = syncPluginKits(guildId, [
