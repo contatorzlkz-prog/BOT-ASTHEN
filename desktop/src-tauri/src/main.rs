@@ -14,7 +14,6 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use sysinfo::{Pid, ProcessesToUpdate, System};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -44,7 +43,6 @@ struct CentralInner {
     control: Mutex<Option<ChildStdin>>,
     tunnel: Mutex<Option<Child>>,
     tunnel_url: Mutex<Option<String>>,
-    system: Mutex<System>,
     logs: Mutex<VecDeque<LogEntry>>,
     sequence: AtomicU64,
 }
@@ -62,7 +60,6 @@ impl Default for CentralState {
                 control: Mutex::new(None),
                 tunnel: Mutex::new(None),
                 tunnel_url: Mutex::new(None),
-                system: Mutex::new(System::new()),
                 logs: Mutex::new(VecDeque::new()),
                 sequence: AtomicU64::new(1),
             }),
@@ -84,9 +81,8 @@ struct LogEntry {
 #[serde(rename_all = "camelCase")]
 struct Dashboard {
     bot_running: bool,
-    pid: Option<u32>,
-    cpu_percent: Option<f32>,
-    memory_mb: Option<f64>,
+    local_bot_running: bool,
+    shared_presence: bool,
     discord_connected: bool,
     discord_user: Option<String>,
     guild_count: u64,
@@ -617,18 +613,17 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Abrir ASTHEN Central", true, None::<&str>)?;
     let start = MenuItem::with_id(app, "start", "Iniciar bot", true, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", "Parar bot", true, None::<&str>)?;
-    let tunnel_start = MenuItem::with_id(app, "tunnel-start", "Gerar endereço Cloudflare", true, None::<&str>)?;
-    let tunnel_stop = MenuItem::with_id(app, "tunnel-stop", "Encerrar túnel", true, None::<&str>)?;
     let folder = MenuItem::with_id(app, "folder", "Abrir pasta do bot", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair completamente", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &start, &stop, &tunnel_start, &tunnel_stop, &folder, &quit])?;
+    let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &start, &stop, &folder, &quit])?;
 
     let icon = app.default_window_icon().expect("ícone da central ausente").clone();
     TrayIconBuilder::new()
-        .tooltip("ASTHEN Central")
+        .tooltip("ASTHEN Central · gerenciamento do bot")
         .icon(icon)
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        // Clique esquerdo abre; o menu nativo fica no clique direito.
+        .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             match event.id.as_ref() {
                 "show" => show_main_window(app),
@@ -641,26 +636,16 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
                 "stop" => {
                     if let Some(state) = app.try_state::<CentralState>() {
-                        if let Err(error) = stop_bot_inner(app, &state.inner) { notify(app, "ASTHEN Central", &error); }
+                        if let Err(error) = stop_bot_inner(app, &state.inner) {
+                            notify(app, "ASTHEN Central", &error);
+                        }
                     }
-                }
-                "tunnel-start" => {
-                    if let Some(state) = app.try_state::<CentralState>() {
-                        let app_handle = app.clone();
-                        let inner = state.inner.clone();
-                        thread::spawn(move || {
-                            if let Err(error) = start_tunnel_inner(&app_handle, &inner) {
-                                notify(&app_handle, "ASTHEN Central", &error);
-                            }
-                        });
-                    }
-                }
-                "tunnel-stop" => {
-                    if let Some(state) = app.try_state::<CentralState>() { let _ = stop_tunnel_inner(app, &state.inner); }
                 }
                 "folder" => {
                     if let Some(state) = app.try_state::<CentralState>() {
-                        if let Ok(paths) = get_paths(&state.inner) { let _ = Command::new("explorer.exe").arg(paths.bot).spawn(); }
+                        if let Ok(paths) = get_paths(&state.inner) {
+                            let _ = Command::new("explorer.exe").arg(paths.bot).spawn();
+                        }
                     }
                 }
                 "quit" => {
@@ -686,77 +671,111 @@ fn create_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-#[tauri::command]
-fn get_dashboard(app: AppHandle, state: State<CentralState>) -> Result<Dashboard, String> {
-    let paths = get_paths(&state.inner)?;
-    let mut pid = None;
-    let mut running = false;
+fn read_shared_presence(paths: &RuntimePaths) -> Option<Value> {
+    let env = read_env_file(&paths.bot.join(".env"));
+    let url = env.get("SUPABASE_URL")
+        .or_else(|| env.get("SUPABASE_PROJECT_URL"))?
+        .trim()
+        .trim_end_matches('/')
+        .trim_end_matches("/rest/v1");
+    let key = env.get("SUPABASE_SECRET_KEY")
+        .or_else(|| env.get("SUPABASE_SERVICE_ROLE_KEY"))
+        .or_else(|| env.get("SUPABASE_KEY"))?
+        .trim();
+    if !url.starts_with("https://") || key.is_empty() {
+        return None;
+    }
+
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("ASTHEN-Central-Presence")
+        .timeout(Duration::from_secs(2))
+        .build()
+        .ok()?;
+    let mut request = client
+        .get(format!("{url}/rest/v1/asthen_runtime_presence?id=eq.main&select=payload&limit=1"))
+        .header("apikey", key)
+        .header("Accept", "application/json");
+    if !key.starts_with("sb_secret_") {
+        request = request.header("Authorization", format!("Bearer {key}"));
+    }
+    let rows: Vec<Value> = request.send().ok()?.error_for_status().ok()?.json().ok()?;
+    let payload = rows.first()?.get("payload")?.clone();
+    let expires_at = payload.get("expiresAt").and_then(Value::as_u64).unwrap_or(0);
+    if payload.get("online").and_then(Value::as_bool) != Some(true)
+        || expires_at <= now_epoch().saturating_mul(1000) {
+        return None;
+    }
+    Some(payload)
+}
+
+fn get_dashboard_blocking(app: AppHandle, inner: Arc<CentralInner>) -> Result<Dashboard, String> {
+    let paths = get_paths(&inner)?;
+    let mut local_running = false;
     {
-        let mut guard = state.inner.child.lock().map_err(|e| e.to_string())?;
+        let mut guard = inner.child.lock().map_err(|e| e.to_string())?;
         if let Some(child) = guard.as_mut() {
             match child.try_wait() {
-                Ok(None) => { running = true; pid = Some(child.id()); }
+                Ok(None) => local_running = true,
                 Ok(Some(status)) => {
                     *guard = None;
-                    if let Ok(mut control) = state.inner.control.lock() { *control = None; }
-                    push_log(&app, &state.inner, "central", &format!("O processo do bot foi encerrado ({}).", status));
-                    notify(&app, "ASTHEN Central", "O processo do bot foi encerrado.");
+                    if let Ok(mut control) = inner.control.lock() { *control = None; }
+                    push_log(&app, &inner, "central", &format!("O processo do bot foi encerrado ({}).", status));
+                    notify(&app, "ASTHEN Central", "O bot foi encerrado.");
                 }
-                Err(error) => push_log(&app, &state.inner, "stderr", &format!("Não foi possível consultar o processo: {error}")),
+                Err(error) => push_log(&app, &inner, "stderr", &format!("Não foi possível consultar o processo: {error}")),
             }
         }
     }
 
-    let mut memory_mb = None;
-    let mut cpu_percent = None;
-    let mut display_pid = pid;
-    if let Some(wrapper_id) = pid {
-        let wrapper = Pid::from_u32(wrapper_id);
-        let mut system = state.inner.system.lock().map_err(|e| e.to_string())?;
-        system.refresh_processes(ProcessesToUpdate::All, true);
-        let managed = system.processes().values().find(|process| {
-            process.parent() == Some(wrapper)
-                && process.name().to_string_lossy().eq_ignore_ascii_case("node.exe")
-                && process.cmd().iter().any(|arg| arg.to_string_lossy().contains("src/index.js"))
-        });
-        let target = managed.map(|process| process.pid()).unwrap_or(wrapper);
-        display_pid = Some(target.as_u32());
-        if let Some(process) = system.process(target) {
-            memory_mb = Some(process.memory() as f64 / 1_048_576.0);
-            cpu_percent = Some(process.cpu_usage());
-        }
-    }
+    let local_runtime: Option<Value> = if local_running {
+        fs::read_to_string(paths.data.join("runtime-status.json")).ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+    } else {
+        None
+    };
+    let shared_runtime = if local_running { None } else { read_shared_presence(&paths) };
+    let runtime = local_runtime.as_ref().or(shared_runtime.as_ref());
+    let running = local_running || shared_runtime.is_some();
+    let discord = runtime.and_then(|v| v.get("discord"));
+    let minecraft = runtime.and_then(|v| v.get("minecraft"));
 
-    let status_file = paths.data.join("runtime-status.json");
-    let runtime: Option<Value> = fs::read_to_string(status_file).ok()
-        .and_then(|text| serde_json::from_str(&text).ok());
-    let discord = runtime.as_ref().and_then(|v| v.get("discord"));
-    let minecraft = runtime.as_ref().and_then(|v| v.get("minecraft"));
-
-    let bot_version = fs::read_to_string(paths.bot.join("VERSION.txt"))
+    let local_version = fs::read_to_string(paths.bot.join("VERSION.txt"))
         .unwrap_or_else(|_| "—".to_string()).trim().to_string();
+    let bot_version = if shared_runtime.is_some() {
+        runtime.and_then(|v| v.get("botVersion")).and_then(Value::as_str)
+            .unwrap_or(&local_version).to_string()
+    } else {
+        local_version
+    };
 
     Ok(Dashboard {
         bot_running: running,
-        pid: display_pid,
-        cpu_percent,
-        memory_mb,
-        discord_connected: running && discord.and_then(|v| v.get("connected")).and_then(Value::as_bool).unwrap_or(false),
+        local_bot_running: local_running,
+        shared_presence: shared_runtime.is_some(),
+        discord_connected: discord.and_then(|v| v.get("connected")).and_then(Value::as_bool).unwrap_or(false),
         discord_user: discord.and_then(|v| v.get("username")).and_then(Value::as_str).map(str::to_string),
         guild_count: discord.and_then(|v| v.get("guildCount")).and_then(Value::as_u64).unwrap_or(0),
-        bridge_running: running && minecraft.and_then(|v| v.get("apiRunning")).and_then(Value::as_bool).unwrap_or(false),
-        plugin_online: running && minecraft.and_then(|v| v.get("pluginOnline")).and_then(Value::as_bool).unwrap_or(false),
+        bridge_running: minecraft.and_then(|v| v.get("apiRunning")).and_then(Value::as_bool).unwrap_or(false),
+        plugin_online: minecraft.and_then(|v| v.get("pluginOnline")).and_then(Value::as_bool).unwrap_or(false),
         pending_jobs: minecraft.and_then(|v| v.get("pending")).and_then(Value::as_u64).unwrap_or(0),
         kit_count: minecraft.and_then(|v| v.get("kitCount")).and_then(Value::as_u64).unwrap_or(0),
         last_plugin_contact: minecraft.and_then(|v| v.get("lastContactAt")).and_then(Value::as_str).map(str::to_string),
-        last_status_update: runtime.as_ref().and_then(|v| v.get("updatedAt")).and_then(Value::as_str).map(str::to_string),
+        last_status_update: runtime.and_then(|v| v.get("updatedAt")).and_then(Value::as_str).map(str::to_string),
         bot_version,
         manager_version: env!("CARGO_PKG_VERSION").to_string(),
         bot_folder: paths.bot.to_string_lossy().to_string(),
         bot_folder_ready: is_bot_folder(&paths.bot) && paths.bot.join("INICIAR.bat").is_file(),
-        cloudflare_running: state.inner.tunnel.lock().map_err(|error| error.to_string())?.is_some(),
-        cloudflare_url: state.inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone(),
+        cloudflare_running: inner.tunnel.lock().map_err(|error| error.to_string())?.is_some(),
+        cloudflare_url: inner.tunnel_url.lock().map_err(|error| error.to_string())?.clone(),
     })
+}
+
+#[tauri::command]
+async fn get_dashboard(app: AppHandle, state: State<'_, CentralState>) -> Result<Dashboard, String> {
+    let inner = state.inner.clone();
+    tauri::async_runtime::spawn_blocking(move || get_dashboard_blocking(app, inner))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 
