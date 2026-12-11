@@ -30,9 +30,9 @@ test('configuração do Supabase usa somente a tabela de snapshot e a tabela de 
 test('SETUP.sql cria snapshot e estoque sem depender da tabela redundante de kits', () => {
   const sql = readFileSync(new URL('../supabase/SETUP.sql', import.meta.url), 'utf8');
   assert.match(sql, /create table if not exists public\.asthen_bot_state/i);
-  assert.match(sql, /create table if not exists public\\.asthen_runtime_presence/i);
-  assert.match(sql, /alter table public\\.asthen_runtime_presence enable row level security/i);
-  assert.match(sql, /grant select, insert, update, delete on table public\\.asthen_runtime_presence to service_role/i);
+  assert.match(sql, /create table if not exists public\.asthen_runtime_presence/i);
+  assert.match(sql, /alter table public\.asthen_runtime_presence enable row level security/i);
+  assert.match(sql, /grant select, insert, update, delete on table public\.asthen_runtime_presence to service_role/i);
   assert.match(sql, /create table if not exists public\.asthen_bot_weekly_stock/i);
   assert.match(sql, /create table if not exists public\.asthen_bot_stock_reservations/i);
   assert.match(sql, /create or replace function public\.reserve_asthen_weekly_kit_stock/i);
