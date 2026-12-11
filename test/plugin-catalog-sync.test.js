@@ -135,3 +135,25 @@ test('processa uma nova lista recebida enquanto a atualização anterior do pain
   assert.deepEqual(synchronized, [['Kit_Antigo'], ['Kit_Atual']]);
   assert.equal(catalog.hasPending(), false);
 });
+
+
+test('descarta payload malformado sem manter uma repetição infinita', async () => {
+  let errors = 0;
+  let writes = 0;
+  const catalog = createPluginCatalogSynchronizer({
+    isReady: () => true,
+    getGuilds: () => [{ id: 'guild-a' }],
+    syncGuild: () => {
+      writes += 1;
+      return { invalid: true };
+    },
+    onSyncError: () => { errors += 1; }
+  });
+
+  const result = await catalog.receive([{ kitName: 'Kit_Invalido' }]);
+  assert.equal(result.invalid, true);
+  assert.equal(result.deferred, false);
+  assert.equal(catalog.hasPending(), false);
+  assert.equal(writes, 1);
+  assert.equal(errors, 1);
+});

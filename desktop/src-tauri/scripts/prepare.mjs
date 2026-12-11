@@ -50,4 +50,10 @@ if (install.status !== 0) {
   throw new Error('Falha ao preparar as dependências locais do bot. Código: ' + install.status);
 }
 
+const npmSource = path.join(path.dirname(process.execPath), 'node_modules', 'npm');
+if (!fs.existsSync(path.join(npmSource, 'bin', 'npm-cli.js'))) {
+  throw new Error('O Node.js utilizado na compilação não contém o npm-cli.js esperado.');
+}
+copy(npmSource, path.join(resourceDirectory, 'npm'));
+
 console.log('ASTHEN BOT ' + fs.readFileSync(path.join(resourceDirectory, 'VERSION.txt'), 'utf8').trim() + ' preparado.');

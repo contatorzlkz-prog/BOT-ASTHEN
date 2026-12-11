@@ -38,6 +38,22 @@ jobs:
             --commit "$GITHUB_SHA" \
             --version "$VERSION" \
             --output "$RUNNER_TEMP/ASTHEN-BOT-validation.zip"
-
       - name: Run automated tests
         run: timeout 120s npm test
+
+  native-windows:
+    name: Compile Slint/Rust on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+      - name: Check launcher and native app
+        shell: pwsh
+        run: |
+          cargo check --manifest-path desktop/src-tauri/Cargo.toml --bin asthen-central
+          cargo check --manifest-path desktop/src-tauri/Cargo.toml --bin asthen-central-native

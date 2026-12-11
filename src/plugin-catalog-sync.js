@@ -13,31 +13,63 @@ export function createPluginCatalogSynchronizer({
 
   let pendingKits = null;
   let running = null;
+  let lastReceipt = emptyReceipt();
+
+  function emptyReceipt() {
+    return {
+      receivedCount: 0,
+      acceptedCount: 0,
+      rejectedCount: 0,
+      synchronizedGuilds: 0,
+      refreshedGuilds: 0,
+      deferred: false,
+      failed: false,
+      invalid: false
+    };
+  }
 
   async function drain() {
-    let synchronizedGuilds = 0;
+    const totals = {
+      ...lastReceipt,
+      synchronizedGuilds: 0,
+      refreshedGuilds: 0,
+      failed: false,
+      invalid: false
+    };
 
     while (pendingKits !== null && isReady()) {
       const snapshot = pendingKits;
       pendingKits = null;
       const guilds = Array.from(getGuilds() || []);
 
-      // A Bridge can receive the first plugin POST before Discord finishes
-      // populating the guild cache. Keep the full snapshot for the ready event.
       if (!guilds.length) {
         pendingKits = snapshot;
-        return { synchronizedGuilds, deferred: true, failed: false };
+        totals.deferred = true;
+        return totals;
       }
 
       let failed = false;
       for (const guild of guilds) {
         try {
-          const result = syncGuild(guild.id, snapshot);
-          synchronizedGuilds += 1;
+          const result = await syncGuild(guild.id, snapshot);
+          if (result?.invalid) {
+            // The same malformed payload cannot be repaired by retrying it.
+            // Discard it and preserve each guild's last known-good store data.
+            totals.invalid = true;
+            onSyncError(guild, new Error('Formato de kit incompatível; catálogo anterior preservado.'), 'payload');
+            pendingKits = null;
+            lastReceipt = { ...totals, deferred: false };
+            return lastReceipt;
+          }
+
+          totals.synchronizedGuilds += 1;
+          totals.acceptedCount += Math.max(0, Number(result?.acceptedCount) || 0);
+          totals.rejectedCount += Math.max(0, Number(result?.rejectedCount) || 0);
 
           if (result?.changed && typeof refreshGuildPanel === 'function') {
             try {
               await refreshGuildPanel(guild);
+              totals.refreshedGuilds += 1;
             } catch (error) {
               onSyncError(guild, error, 'refresh');
             }
@@ -49,27 +81,26 @@ export function createPluginCatalogSynchronizer({
       }
 
       if (failed) {
-        // Do not lose the snapshot if one guild could not be written.
-        // A later receive()/flush() retries it without blocking other guilds.
         if (pendingKits === null) pendingKits = snapshot;
-        return { synchronizedGuilds, deferred: true, failed: true };
+        totals.failed = true;
+        totals.deferred = true;
+        return totals;
       }
     }
 
-    return {
-      synchronizedGuilds,
-      deferred: pendingKits !== null,
-      failed: false
-    };
+    totals.deferred = pendingKits !== null;
+    lastReceipt = { ...totals };
+    return totals;
   }
 
   function flush() {
     if (running) return running;
     if (pendingKits === null || !isReady()) {
       return Promise.resolve({
+        ...lastReceipt,
         synchronizedGuilds: 0,
-        deferred: pendingKits !== null,
-        failed: false
+        refreshedGuilds: 0,
+        deferred: pendingKits !== null
       });
     }
 
@@ -83,18 +114,19 @@ export function createPluginCatalogSynchronizer({
   function receive(kits) {
     if (!Array.isArray(kits)) {
       return Promise.resolve({
-        synchronizedGuilds: 0,
-        deferred: false,
-        failed: false,
+        ...emptyReceipt(),
         invalid: true
       });
     }
 
-    // A complete plugin snapshot replaces an older pending snapshot. Empty
-    // arrays are valid and mean the plugin currently has no kits for sale.
     pendingKits = kits.map(kit => (
       kit && typeof kit === 'object' && !Array.isArray(kit) ? { ...kit } : kit
     ));
+    lastReceipt = {
+      ...emptyReceipt(),
+      receivedCount: kits.length,
+      deferred: true
+    };
     return flush();
   }
 

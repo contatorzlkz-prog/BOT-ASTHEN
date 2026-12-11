@@ -27,6 +27,7 @@ import {
   deletePurchaseDraft,
   findOpenTicket,
   getGuildConfig,
+  getPluginCatalogStatus,
   getPlayerRegistration,
   getPurchaseDraft,
   getTicket,
@@ -1959,6 +1960,8 @@ async function handleBridgeCommand(interaction) {
 
   const status = getBridgeStatus();
   const database = getSupabaseStatus();
+  const catalog = getPluginCatalogStatus(interaction.guildId);
+  const shopKits = getShopKits(interaction.guildId);
   const colors = CONFIG.colors || {};
   const color = value => Number.parseInt(String(value || '#596579').replace('#', ''), 16);
   const pluginLabel = !status.lastPluginContactAt
@@ -1973,22 +1976,35 @@ async function handleBridgeCommand(interaction) {
       : database.weeklyStockHealth === 'not_checked'
         ? 'Aguardando verificação'
         : 'Não configurado';
-  const overall = status.running && status.pluginOnline && database.enabled && database.weeklyStockHealth === 'ready'
+  const catalogProblem = status.kits.length > 0 && catalog.syncedCount === 0;
+  const overall = status.running && status.pluginOnline && database.enabled
+    && database.weeklyStockHealth === 'ready' && !catalogProblem
     ? colors.success
     : !status.running || database.weeklyStockHealth === 'error'
       ? colors.danger : colors.pending;
-  const kitLines = status.kits.slice(0, 8).map(kit => {
-    const price = Number.isSafeInteger(kit.price_cents) && kit.price_cents > 0
-      ? 'R$ ' + (kit.price_cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const kitLines = shopKits.slice(0, 8).map(kit => {
+    const price = Number.isSafeInteger(kit.priceCents) && kit.priceCents > 0
+      ? 'R$ ' + (kit.priceCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : 'Sem preço';
-    return (kit.enabled ? '• ' : '– ') + kit.name + ' · ' + price +
-      ' · ' + (kit.for_sale === true ? 'à venda' : 'indisponível');
+    const saleable = kit.enabled === true && kit.pluginEnabled === true
+      && kit.pluginForSale === true && kit.forSale === true
+      && Number.isSafeInteger(kit.priceCents) && kit.priceCents > 0;
+    const state = saleable
+      ? 'à venda'
+      : kit.missingFromPlugin
+        ? 'não recebido nesta sincronização'
+        : kit.enabled === false
+          ? 'desativado no plugin'
+          : 'venda não configurada';
+    return (saleable ? '• ' : '– ') + String(kit.displayName || kit.name) + ' · ' + price + ' · ' + state;
   });
   const embed = new EmbedBuilder()
     .setColor(color(overall))
     .setTitle('Integração Minecraft')
     .setDescription(status.running && status.pluginOnline
-      ? 'A comunicação com o servidor está ativa.'
+      ? catalogProblem
+        ? 'A API recebeu kits, mas eles ainda não foram confirmados no catálogo da loja.'
+        : 'A comunicação com o servidor está ativa.'
       : 'A integração precisa de atenção. Consulte os indicadores abaixo.')
     .addFields(
       { name: 'API local', value: status.running ? 'Online\nhttp://' + status.host + ':' + status.port : 'Offline', inline: true },
@@ -1996,7 +2012,9 @@ async function handleBridgeCommand(interaction) {
       { name: 'Pedidos na fila', value: String(status.pending), inline: true },
       { name: 'Banco de dados', value: database.enabled ? 'Configurado' : 'Desativado', inline: true },
       { name: 'Estoque semanal', value: stockLabel, inline: true },
-      { name: 'Kits sincronizados', value: String(status.kits.length), inline: true }
+      { name: 'Recebidos pela API', value: String(status.kits.length), inline: true },
+      { name: 'No catálogo da loja', value: String(catalog.visibleCount), inline: true },
+      { name: 'Disponíveis para venda', value: String(catalog.saleableCount), inline: true }
     );
   const lastContact = status.lastPluginContactAt
     ? new Date(status.lastPluginContactAt).toLocaleString('pt-BR')
@@ -2009,9 +2027,22 @@ async function handleBridgeCommand(interaction) {
     { name: 'Pedido mais antigo', value: oldest, inline: true },
     { name: 'Última sincronização', value: status.lastKitsSyncAt ? String(status.lastKitsSyncAt) : 'Aguardando sincronização', inline: true }
   );
-  if (kitLines.length) embed.addFields({ name: 'Catálogo recebido', value: kitLines.join('\n').slice(0, 1000), inline: false });
-  if (status.kits.length > kitLines.length) {
-    embed.addFields({ name: 'Observação', value: 'Exibindo ' + kitLines.length + ' de ' + status.kits.length + ' kits.', inline: false });
+  if (kitLines.length) embed.addFields({ name: 'Itens no catálogo', value: kitLines.join('\n').slice(0, 1000), inline: false });
+  if (catalog.hiddenCount > 0) {
+    embed.addFields({ name: 'Ocultos da loja', value: String(catalog.hiddenCount) + ' kit(s) retirados do catálogo pelo administrador.', inline: true });
+  }
+  if (status.kits.length > 0 && catalog.syncedCount === 0) {
+    embed.addFields({
+      name: 'Diagnóstico do catálogo',
+      value: 'A Bridge recebeu ' + status.kits.length + ' kit(s), mas nenhum foi gravado na loja deste servidor. A última versão válida foi preservada.',
+      inline: false
+    });
+  } else if (catalog.visibleCount > 0 && catalog.saleableCount === 0) {
+    embed.addFields({
+      name: 'Diagnóstico do catálogo',
+      value: 'Os kits chegaram à loja, mas nenhum está vendável. Confira preço, ativação e venda no DiscordKitBridge.',
+      inline: false
+    });
   }
   if (database.weeklyStockHealth === 'error' || database.lastError) {
     embed.addFields({

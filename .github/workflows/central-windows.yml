@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - desktop/**
+      - desktop/src-tauri/**
+      - desktop/native-shell/**
+      - desktop/scripts/**
       - src/**
       - bot-integration/**
       - package.json
@@ -15,13 +17,19 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: asthen-release-manifests
+  cancel-in-progress: false
+
 jobs:
   build:
-    name: Build ASTHEN Central (Windows x64)
+    name: Build ASTHEN Central nativa (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Node.js
         uses: actions/setup-node@v4
@@ -46,11 +54,18 @@ jobs:
           python -m pip install --disable-pip-version-check Pillow
           python desktop/scripts/generate-icon.py
 
-      - name: Sincronizar versão do bot e da central
+      - name: Sincronizar versões
         run: node desktop/scripts/set-version.mjs
 
       - name: Preparar runtime local do ASTHEN BOT
         run: node desktop/src-tauri/scripts/prepare.mjs
+
+      - name: Compilar interface Slint/Rust
+        shell: pwsh
+        run: |
+          cargo build --manifest-path desktop/src-tauri/Cargo.toml --release --bin asthen-central-native
+          New-Item -ItemType Directory -Force desktop/src-tauri/resources/native | Out-Null
+          Copy-Item desktop/src-tauri/target/release/asthen-central-native.exe desktop/src-tauri/resources/native/asthen-central-native.exe
 
       - name: Build NSIS installer and publish release
         uses: tauri-apps/tauri-action@v0
@@ -61,13 +76,14 @@ jobs:
           tagName: central-v__VERSION__
           releaseName: ASTHEN Central v__VERSION__
           releaseBody: |
-            Aplicativo desktop oficial do ASTHEN BOT.
-            Instalação por usuário, tray do Windows e atualização verificada por SHA-256.
+            Interface nativa Slint/Rust para Windows x64.
+            Status real do bot, integração com o catálogo e atualizações verificadas por SHA-256.
           releaseDraft: false
           prerelease: false
           args: --bundles nsis
 
       - name: Publish stable installer name and checksum
+        id: installer
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -81,3 +97,41 @@ jobs:
           $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Set-Content "$name.sha256" -NoNewline -Encoding ascii
           gh release upload $tag $name "$name.sha256" --clobber
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Update Central manifest and README download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.installer.outputs.version }}
+          INSTALLER: ${{ steps.installer.outputs.name }}
+          SHA256: ${{ steps.installer.outputs.sha256 }}
+        run: |
+          $manifest = @{
+            schema_version = 1
+            version = $env:VERSION
+            asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
+            sha256 = $env:SHA256
+            release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
+            notes = "Interface nativa Slint/Rust, status confirmado do Discord e atualização verificada."
+          } | ConvertTo-Json -Depth 4
+          Set-Content desktop/update-central.json $manifest -Encoding utf8
+
+          $readme = Get-Content README.md -Raw
+          $readme = [regex]::Replace(
+            $readme,
+            'https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v[^/]+/ASTHEN-CENTRAL-[^"]+-setup\.exe',
+            "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
+            1
+          )
+          Set-Content README.md $readme -Encoding utf8
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/update-central.json README.md
+          if (-not (git diff --cached --quiet)) {
+            git commit -m "chore: publish ASTHEN Central manifest"
+            git push origin main
+          }
