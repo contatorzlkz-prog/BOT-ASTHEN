@@ -206,9 +206,9 @@ test('mensagem informativa de #registro é atualizada e as cópias antigas são 
   const start = source.indexOf('export async function refreshMinecraftNickInfoPanel(');
   assert.ok(start >= 0);
   const refresh = source.slice(start);
-  assert.match(refresh, /message\\.edit\\(makeMinecraftNickInfoPanel\\(\\)\\)/);
-  assert.match(refresh, /duplicate\\.delete\\(\\)/);
-  assert.match(refresh, /messages\\.fetch\\(config\\.registrationPanelMessageId\\)/);
+  assert.ok(refresh.includes('await message.edit(makeMinecraftNickInfoPanel())'));
+  assert.ok(refresh.includes('await duplicate.delete()'));
+  assert.ok(refresh.includes('channel.messages.fetch(config.registrationPanelMessageId)'));
 });
 
 test('decisão do pedido atualiza o painel sem publicar novos registros separados', () => {
