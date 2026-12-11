@@ -98,10 +98,10 @@ function canBuyKit(kit) {
 export function makeRegistrationPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Sobre o nick Minecraft')
+    .setTitle('Nick Minecraft')
     .setDescription(
-      'Não precisa informar seu nick agora. Pode entrar no servidor e olhar a loja normalmente.\n\n' +
-      'Quando confirmar um pedido, o bot pede seu nick para abrir o pagamento. Depois, ele fica salvo e seu apelido no Discord é atualizado.'
+      'Informar o nick é opcional para entrar e jogar. Você pode ver a loja normalmente.\n\n' +
+      'O bot só vai pedir seu nick quando você abrir o primeiro pedido de pagamento. Depois, ele fica salvo e é usado como seu apelido no Discord.'
     )
     .setFooter({ text: 'ASTHEN · Minecraft Bedrock' });
   return { embeds: [embed], components: [] };
