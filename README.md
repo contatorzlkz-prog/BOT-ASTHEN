@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.28/ASTHEN-BOT-v2.25.28.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.27">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do ASTHEN BOT">
   </a>
 </p>
 
@@ -46,7 +46,7 @@ A identidade visual usa grafite, roxo ASTHEN e tons frios discretos, sem efeitos
 
 ## Comandos do Discord
 
-Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também verifica essa permissão ao executar a ação.
+Os comandos de administração abaixo exigem a permissão nativa **Administrator**. `/registrar` é público e opcional.
 
 | Comando | O que faz |
 |---|---|
@@ -60,12 +60,13 @@ Os comandos abaixo exigem a permissão nativa **Administrator**. O bot também v
 | `/cupom desativar codigo:<código>` | Desativa um cupom sem apagar o histórico. |
 | `/cupom historico codigo:<código>` | Mostra quem utilizou o cupom, o desconto, a data e o ticket. |
 
-### Verificação de jogadores
+### Registro opcional e consulta
 
 | Comando | O que faz |
 |---|---|
-| `+desregistrados` | Mostra uma prévia dos membros sem registro Minecraft confirmado. Não altera cargos. |
-| `+desregistrados confirmar` | Confirma a prévia do mesmo administrador, válida por dois minutos. Envia uma DM e remove somente o cargo `Membro` de quem não possui registro confirmado. Não expulsa nem bane. |
+| `/registrar` | Abre o cadastro permanente opcional do nick Minecraft. |
+| `+desregistrados` | Mostra quantos membros têm ou não registro permanente. É somente leitura. |
+| `+desregistrados confirmar` | Não executa alterações. A antiga remoção automática de cargos foi desativada. |
 
 O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A permissão **Administrator** também protege a gestão de cupons, as aprovações de pedidos, o fechamento de tickets, a liberação de estoque e a recuperação de entregas. Não existe cargo Staff.
 
@@ -111,5 +112,5 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.27</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.29</sub></p>
 

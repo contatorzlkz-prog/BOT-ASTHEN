@@ -48,29 +48,32 @@ O bot pode localizar ou publicar mensagens de painel dentro dos canais existente
 
 ## 3. Registro Minecraft
 
-O jogador clica em **Registrar Minecraft**, informa o nick, revisa a prévia e confirma com **Confirmar e liberar acesso**. A confirmação é vinculada ao usuário, expira se não for concluída a tempo e não pode ser confirmada por outra conta.
+O registro é opcional. No painel `#registro`, o jogador pode clicar em **Entrar sem registrar** para receber o cargo `Membro` e acessar o servidor sem informar um nick. Quem preferir vincular a conta pode clicar em **Registrar Minecraft** ou usar `/registrar` em qualquer canal.
 
-Após o clique de confirmação, o bot aguarda três segundos, grava o cadastro e tenta aplicar o cargo `Membro`, sincronizar o apelido do Discord e atualizar o acesso do proprietário aos próprios tickets. A atribuição de `Membro` faz o canal `#registro` ficar oculto porque a permissão correspondente foi configurada manualmente no Discord.
+O registro permanente solicita o nick, valida se ele já está vinculado a outra conta do servidor e pede uma confirmação privada. Depois de confirmar, o bot salva o vínculo, sincroniza o apelido do Discord e garante o cargo `Membro`. O jogador não perde acesso por deixar o registro para depois.
 
-O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**, além de acesso a `#registro` e `#logs`. Posicione o cargo do bot acima de `Membro` e dos cargos dos jogadores. Se uma etapa falhar, o cadastro continua salvo e a pendência é reportada; corrija as permissões e deixe a reconciliação tentar novamente.
+O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**, além de acesso a `#registro` e `#logs`. Posicione o cargo do bot acima de `Membro` e dos cargos dos jogadores. Se uma etapa do registro permanente falhar, o vínculo salvo e as pendências são informados ao jogador.
 
-Para usar a varredura de não registrados, ative também **Message Content Intent** em Discord Developer Portal → sua aplicação → Bot → Privileged Gateway Intents. O bot usa essa permissão para reconhecer comandos com prefixo `+` em mensagens de qualquer canal.
+A loja também pode ser aberta sem registro. O nick Minecraft é solicitado somente ao preparar/finalizar um pedido e fica vinculado ao ticket; isso não cria um registro permanente. O jogador pode usar **Editar nick** antes de finalizar a compra.
 
-Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para os campos armazenados, validação do nick e detalhes da confirmação.
+Para reconhecer comandos administrativos com prefixo `+`, como a consulta de jogadores sem registro, ative **Message Content Intent** em Discord Developer Portal → sua aplicação → Bot → Privileged Gateway Intents.
 
-### Varredura manual de não registrados
+Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para detalhes do fluxo opcional, validação do nick e dados armazenados.
 
-- `+desregistrados`: consulta os membros e apresenta uma prévia, sem enviar DMs nem alterar cargos.
-- `+desregistrados confirmar`: confirma a prévia do mesmo administrador, válida por 2 minutos; envia a DM e remove somente o cargo `Membro` de quem não tem registro confirmado.
+### Consulta de jogadores sem registro
 
-O comando pode ser usado em qualquer canal do servidor, mas exige `Administrator`. Administradores e o proprietário também recebem a DM e entram na verificação quando não estão registrados. Contas de bot são ignoradas; registros antigos sem vínculo confiável com o servidor são preservados. A ação não expulsa nem bane ninguém. O bot precisa de `Gerenciar cargos`, e seu cargo deve ficar acima de `Membro`.
+- `+desregistrados`: mostra quantos membros têm e não têm registro permanente.
+- `+desregistrados confirmar`: informa que nenhuma ação será executada; o comando antigo de remoção foi desativado.
+
+A consulta exige `Administrator`, é somente leitura e nunca envia DMs, remove cargos ou altera permissões. Contas de bot e registros antigos sem vínculo confiável com o servidor são contabilizados separadamente.
 
 ## 4. Comandos do Discord
 
-O código registra **cinco comandos de topo**. Os comandos administrativos usam a permissão efetiva `Administrator` do Discord: qualquer cargo que tenha essa permissão ativada nas configurações do próprio cargo pode utilizá-los.
+O código registra seis comandos de topo. `/registrar` é público e opcional; os cinco comandos de administração usam a permissão efetiva `Administrator` do Discord.
 
 | Comando | Descrição |
 |---|---|
+| `/registrar` | Abre o cadastro permanente opcional do nick Minecraft. |
 | `/kit configurar` | Abre a interface para editar nome exibido, descrição e imagem comercial dos kits sincronizados. |
 | `/videos publicar link:<URL> frame:<anexo opcional>` | Publica um vídeo do TikTok. Use dentro de `#comandos-adm`; a publicação vai para `#vídeos-novos`. |
 | `/backup status` | Lista backups e verifica integridade. |
