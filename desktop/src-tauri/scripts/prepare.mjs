@@ -20,6 +20,17 @@ for (const directory of ['src', 'bot-integration']) {
 for (const filename of ['package.json', 'package-lock.json', 'VERSION.txt']) {
   fs.copyFileSync(path.join(repositoryRoot, filename), path.join(resourceDirectory, filename));
 }
+
+for (const filename of [
+  'INICIAR.bat',
+  'INSTALAR.bat',
+  'INICIAR-TUNEL.bat',
+  'RESTAURAR.bat',
+  'INSTALAR-AUTOSTART.bat',
+  'REMOVER-AUTOSTART.bat'
+]) {
+  fs.copyFileSync(path.join(repositoryRoot, filename), path.join(resourceDirectory, filename));
+}
 fs.copyFileSync(process.execPath, path.join(resourceDirectory, 'node.exe'));
 
 const install = process.platform === 'win32'
