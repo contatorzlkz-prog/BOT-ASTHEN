@@ -73,14 +73,13 @@ import { PIX_KEY_DEFAULT, PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { exportTicketTranscript } from './transcripts.js';
 import { createBackup, listBackups } from './maintenance.js';
-import { grantMemberAccessWithoutRegistration, registerPlayerForMember, validateMinecraftNick, validateRegistrationForMember, refreshRegistrationPanel } from './registration.js';
+import { saveMinecraftIdentityForMember, validateMinecraftNick } from './player-identity.js';
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from './order-messages.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from './order-staff-panels.js';
 import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
-import { RegistrationConfirmationRegistry } from './registration-pending.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
 const closingTickets = new Set();
@@ -88,7 +87,6 @@ const orderDecisionGuard = createOrderDecisionGuard();
 const deliveryAttemptsInFlight = new Set();
 const purchaseCreationInFlight = new Set();
 const stockReleaseAttemptsInFlight = new Set();
-const pendingRegistrations = new RegistrationConfirmationRegistry({ ttlMs: 5 * 60 * 1000 });
 
 function getInteractionPlayerRegistration(interaction) {
   const guildId = interaction.guildId || interaction.guild?.id;
@@ -933,7 +931,7 @@ function makeMinecraftNickModal(customId, currentNick = '') {
 
   return new ModalBuilder()
     .setCustomId(customId)
-    .setTitle('Identificação Minecraft')
+    .setTitle('Nick Minecraft')
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
@@ -2664,28 +2662,53 @@ async function retryApprovedDelivery(interaction, mode) {
   });
 }
 
-async function openSupportTicket(interaction, kind) {
+async function createSupportTicketWithNick(interaction, kind, minecraftNick, identityErrors = []) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const player = getInteractionPlayerRegistration(interaction);
   const result = await createPrivateTicket({
     guild: interaction.guild,
     user: interaction.user,
     type: kind,
-    minecraftNick: player?.minecraft_nick || null
+    minecraftNick
   });
 
   if (!result.alreadyOpen) {
     await result.channel.send({
-      embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
+      embeds: [makeSupportTicketEmbed(kind, interaction.user, minecraftNick)],
       components: [makeCloseRow()],
       allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
 
+  const nicknameNotice = identityErrors.length
+    ? '\\nO nick foi salvo, mas o apelido do Discord ficou pendente: ' + identityErrors.join('; ')
+    : '';
   return interaction.editReply({
-    content: result.alreadyOpen ? 'Você já tem um atendimento aberto.' : 'Atendimento aberto.',
+    content: (result.alreadyOpen ? 'Você já tem um atendimento aberto.' : 'Atendimento aberto.') + nicknameNotice,
     components: [makeChannelLinkRow(result.channel)]
   });
+}
+
+async function openSupportTicket(interaction, kind) {
+  const player = getInteractionPlayerRegistration(interaction);
+  if (!player?.minecraft_nick) {
+    return interaction.showModal(makeMinecraftNickModal('ticket:nick-submit:' + kind));
+  }
+  return createSupportTicketWithNick(interaction, kind, player.minecraft_nick);
+}
+
+async function handleTicketNickSubmit(interaction, kind) {
+  if (!interaction.guild) return replyPrivate(interaction, 'Use o atendimento dentro do servidor ASTHEN.');
+  if (!['compras', 'servidor', 'bugs', 'denuncias', 'outros'].includes(kind)) {
+    return replyPrivate(interaction, 'Categoria de atendimento inválida. Abra o painel novamente.');
+  }
+  const minecraftNick = interaction.fields.getTextInputValue('minecraft-nick');
+  try {
+    const member = await interaction.guild.members.fetch(interaction.user.id);
+    const identity = await saveMinecraftIdentityForMember(member, minecraftNick, 'atendimento');
+    return createSupportTicketWithNick(interaction, kind, identity.record.minecraft_nick, identity.sync.errors);
+  } catch (error) {
+    return replyPrivate(interaction, error.message || 'Não foi possível salvar seu nick Minecraft.');
+  }
 }
 
 async function handleRegistrationSkip(interaction) {
@@ -2719,167 +2742,27 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
   }
 
   const minecraftNick = interaction.fields.getTextInputValue('minecraft-nick');
-  if (!validateMinecraftNick(minecraftNick)) {
-    return replyPrivate(interaction, 'Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
-  }
-
+  let identity;
   try {
     const member = await interaction.guild.members.fetch(interaction.user.id);
-    validateRegistrationForMember(member, minecraftNick);
+    identity = await saveMinecraftIdentityForMember(member, minecraftNick, 'loja');
   } catch (error) {
-    return replyPrivate(interaction, error.message || 'Não foi possível validar o nick Minecraft.');
+    return replyPrivate(interaction, error.message || 'Não foi possível salvar seu nick Minecraft.');
   }
 
-  draft.minecraftNick = minecraftNick;
+  draft.minecraftNick = identity.record.minecraft_nick;
   draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+  const identityNotice = identity.sync.errors.length
+    ? 'Nick salvo. O apelido do Discord ficou pendente: ' + identity.sync.errors.join('; ')
+    : 'Nick salvo. Confira seu pedido.';
   return interaction.reply({
-    content: 'Nick informado somente para esta compra. Para salvar o vínculo como registro permanente, use **/registrar**.',
+    content: identityNotice,
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)],
     flags: MessageFlags.Ephemeral
-  });
-}
-
-async function handleRegistrationSubmit(interaction) {
-  if (!interaction.guild) return replyPrivate(interaction, 'Use o registro dentro do servidor ASTHEN.');
-  const minecraftNick = interaction.fields.getTextInputValue('minecraft-nick');
-  if (!validateMinecraftNick(minecraftNick)) {
-    return replyPrivate(interaction, 'Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
-  }
-
-  try {
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    validateRegistrationForMember(member, minecraftNick);
-
-    const token = randomUUID();
-    const previous = getInteractionPlayerRegistration(interaction);
-    pendingRegistrations.create({
-      token,
-      guildId: interaction.guildId,
-      userId: interaction.user.id,
-      minecraftNick
-    });
-    return interaction.reply({
-      content:
-        '**Confira seu registro Minecraft**\n' +
-        'Nick informado: **' + minecraftNick + '**\n\n' +
-        (previous ? 'Você já possui um registro. Esta confirmação atualizará o nick vinculado.' : 'Ao confirmar, seu Discord será vinculado a esse nick.') +
-        '\n\nClique em **Confirmar e liberar acesso** para concluir. Depois da confirmação final, aguarde 3 segundos: o cargo Membro será aplicado e este canal ficará oculto automaticamente para você. **O canal não será apagado do servidor.**',
-      components: [new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('registration:confirm:' + token)
-          .setLabel('Confirmar e liberar acesso')
-          .setStyle(ButtonStyle.Success),
-        new ButtonBuilder()
-          .setCustomId('registration:cancel:' + token)
-          .setLabel('Cancelar')
-          .setStyle(ButtonStyle.Secondary)
-      )],
-      flags: MessageFlags.Ephemeral
-    });
-  } catch (error) {
-    return replyPrivate(interaction, error.message || 'Não foi possível preparar seu registro Minecraft.');
-  }
-}
-
-async function handleRegistrationConfirmation(interaction, token) {
-  const pending = pendingRegistrations.get(token);
-  if (!pending) {
-    return interaction.update({
-      content: 'Esta confirmação expirou ou foi substituída por uma solicitação mais recente. Clique em Registrar Minecraft para iniciar novamente.',
-      embeds: [],
-      components: []
-    });
-  }
-  const started = pendingRegistrations.begin(token, interaction.guildId, interaction.user.id);
-  if (started.status === 'forbidden') {
-    return replyPrivate(interaction, 'Esta confirmação pertence a outro usuário.');
-  }
-  if (started.status === 'processing') {
-    return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a confirmação.');
-  }
-  if (started.status !== 'started') {
-    return interaction.update({
-      content: 'Esta confirmação expirou. Clique em Registrar Minecraft para iniciar novamente.',
-      embeds: [],
-      components: []
-    });
-  }
-  const activePending = started.pending;
-
-  try {
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    validateRegistrationForMember(member, activePending.minecraftNick);
-
-    await interaction.update({
-      content:
-        '**Confirmação final recebida.**\n\n' +
-        'Aguarde **3 segundos**. O ASTHEN vai liberar o cargo Membro; assim que ele for aplicado, este canal ficará automaticamente oculto para você. **O canal não será excluído do servidor.**',
-      embeds: [],
-      components: []
-    });
-
-    await new Promise(resolve => setTimeout(resolve, 3000));
-
-    const memberAfterDelay = await interaction.guild.members.fetch(interaction.user.id);
-    const result = await registerPlayerForMember(memberAfterDelay, activePending.minecraftNick, 'autoatendimento');
-
-    if (result.sync.errors.length) {
-      return interaction.editReply({
-        content:
-          '**Registro salvo, mas a sincronização ficou parcial.**\n' +
-          'Nick Minecraft: **' + result.record.minecraft_nick + '**\n' +
-          result.sync.errors.map(item => '• ' + item).join('\n') +
-          '\n' + (result.sync.memberRoleReady
-            ? 'O acesso por cargo está sincronizado; a pendência não bloqueia seu acesso atual.'
-            : 'O cargo Membro ainda não foi aplicado; o acesso aos canais gerais depende dessa correção.') +
-          '\nA equipe foi avisada para verificar a pendência.',
-        embeds: [],
-        components: []
-      });
-    }
-
-    return interaction.editReply({
-      content:
-        '**Registro concluído!**\n' +
-        'Nick Minecraft: **' + result.record.minecraft_nick + '**\n' +
-        'Apelido do Discord sincronizado com seu nick Minecraft. Cargo Membro liberado; #registro ficará oculto para você.',
-      embeds: [],
-      components: []
-    });
-  } catch (error) {
-    console.error('[Asthen Registro] Falha ao concluir confirmação:', error);
-    const payload = {
-      content: 'Não foi possível concluir esse registro: ' + (error.message || 'Confira o nick e tente novamente.'),
-      embeds: [],
-      components: []
-    };
-    if (interaction.deferred || interaction.replied) {
-      return interaction.editReply(payload).catch(() => null);
-    }
-    return interaction.update(payload).catch(() => null);
-  } finally {
-    // Mesmo com falha na API do Discord, a confirmação não fica travada.
-    pendingRegistrations.delete(token);
-  }
-}
-
-async function handleRegistrationCancellation(interaction, token) {
-  const pending = pendingRegistrations.get(token);
-  if (!pending || pending.userId !== interaction.user.id || pending.guildId !== interaction.guildId) {
-    return replyPrivate(interaction, 'Esta confirmação expirou ou não pertence a você.');
-  }
-  if (pending.processing) {
-    return replyPrivate(interaction, 'Seu registro já está sendo processado. Aguarde a conclusão.');
-  }
-  pendingRegistrations.cancel(token, interaction.guildId, interaction.user.id);
-  return interaction.update({
-    content: 'Registro cancelado. Nenhuma alteração foi feita. Clique em Registrar Minecraft para tentar novamente.',
-    embeds: [],
-    components: []
   });
 }
 
@@ -2911,10 +2794,6 @@ async function handleTikTokCommand(interaction) {
 }
 async function handleCommand(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use este comando dentro do servidor.');
-  if (interaction.commandName === 'registrar') {
-    const player = getInteractionPlayerRegistration(interaction);
-    return interaction.showModal(makeMinecraftNickModal('registration:submit', player?.minecraft_nick || ''));
-  }
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
   if (interaction.commandName === 'cupom') return handleCouponCommand(interaction);
   if (interaction.commandName === 'videos') return handleTikTokCommand(interaction);
@@ -2930,17 +2809,6 @@ export async function handleInteraction(interaction) {
 
   if (interaction.isButton()) {
     if (interaction.customId.startsWith('coupon-admin:')) return handleCouponAdminButton(interaction);
-    if (interaction.customId.startsWith('registration:confirm:')) {
-      return handleRegistrationConfirmation(interaction, interaction.customId.split(':').at(-1));
-    }
-    if (interaction.customId.startsWith('registration:cancel:')) {
-      return handleRegistrationCancellation(interaction, interaction.customId.split(':').at(-1));
-    }
-    if (interaction.customId === 'registration:open') {
-      const player = getInteractionPlayerRegistration(interaction);
-      return interaction.showModal(makeMinecraftNickModal('registration:submit', player?.minecraft_nick || ''));
-    }
-    if (interaction.customId === 'registration:skip') return handleRegistrationSkip(interaction);
     if (interaction.customId.startsWith('support:open:')) {
       return openSupportTicket(interaction, interaction.customId.split(':')[2]);
     }
@@ -3035,7 +2903,9 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:nick-submit:')) {
       return handleShopNickSubmit(interaction, interaction.customId.split(':').at(-1));
     }
-    if (interaction.customId === 'registration:submit') return handleRegistrationSubmit(interaction);
+    if (interaction.customId.startsWith('ticket:nick-submit:')) {
+      return handleTicketNickSubmit(interaction, interaction.customId.split(':').at(-1));
+    }
     if (interaction.customId === 'order:release-stock:submit' || interaction.customId.startsWith('order:release-stock:submit:')) return submitStockRelease(interaction);
     if (interaction.customId.startsWith('kit:edit-modal:')) return handleKitEditModal(interaction);
     if (interaction.customId.startsWith('shop:coupon-submit:')) return applyPurchaseCoupon(interaction, interaction.customId.split(':')[2]);
