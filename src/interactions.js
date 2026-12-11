@@ -1012,7 +1012,7 @@ async function continuePurchase(interaction) {
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return replyPrivate(
     interaction,
-    'Identificação Minecraft: **' + player.minecraft_nick + '**. Confira os dados antes de continuar.',
+    'Identificação Minecraft: **' + minecraftNick + '**. Confira os dados antes de continuar.',
     [makePurchaseReviewControls(draft)],
     [makePurchaseReviewEmbed(draft)]
   );
@@ -1142,7 +1142,7 @@ async function confirmSelectedKit(interaction, requestedRevision) {
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'Identificação Minecraft: **' + player.minecraft_nick + '**\nConfira o kit e confirme o pedido.',
+    content: 'Identificação Minecraft: **' + minecraftNick + '**\nConfira o kit e confirme o pedido.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
