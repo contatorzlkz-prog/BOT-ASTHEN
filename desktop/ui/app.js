@@ -9,8 +9,6 @@ let settings = null;
 let plugins = [];
 let logs = [];
 let logFilter = 'important';
-let ramHistory = [];
-let cpuHistory = [];
 let currentAppUpdate = null;
 let currentBotUpdate = null;
 let refreshing = false;
@@ -89,135 +87,6 @@ function timeLabel(value) {
   });
 }
 
-function drawChart(id, values, lineColor, fillColor, unit) {
-  const canvas = $(id);
-  if (!canvas) return;
-
-  const width = Math.max(120, canvas.clientWidth);
-  const height = Math.max(76, canvas.clientHeight);
-  const ratio = Math.max(1, window.devicePixelRatio || 1);
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
-
-  const context = canvas.getContext('2d');
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  context.clearRect(0, 0, width, height);
-
-  const left = 34;
-  const right = width - 8;
-  const top = 8;
-  const bottom = height - 20;
-  const plotWidth = right - left;
-  const plotHeight = bottom - top;
-  const valid = values.filter(Number.isFinite);
-
-  if (!valid.length) {
-    context.fillStyle = '#71869c';
-    context.font = '11px Segoe UI';
-    context.fillText('Aguardando dados', left + 6, top + 25);
-    return;
-  }
-
-  const maximum = unit === '%'
-    ? Math.max(100, ...valid) * 1.04
-    : Math.max(64, ...valid) * 1.12;
-
-  context.setLineDash([2, 5]);
-  context.lineWidth = 1;
-  context.font = '9px Segoe UI';
-  context.textAlign = 'right';
-
-  for (let index = 0; index <= 3; index += 1) {
-    const y = top + (plotHeight * index / 3);
-    context.beginPath();
-    context.moveTo(left, y);
-    context.lineTo(right, y);
-    context.strokeStyle = 'rgba(155, 190, 222, .12)';
-    context.stroke();
-    context.fillStyle = '#71869c';
-    context.fillText(
-      Math.round(maximum - (maximum * index / 3)) + (unit === '%' ? '%' : ''),
-      left - 7,
-      y + 3
-    );
-  }
-  context.setLineDash([]);
-
-  const points = values.map((value, index) => {
-    if (!Number.isFinite(value)) return null;
-    const x = left + (values.length <= 1 ? plotWidth : plotWidth * index / (values.length - 1));
-    const y = bottom - (Math.max(0, value) / maximum) * plotHeight;
-    return { x, y };
-  }).filter(Boolean);
-
-  if (points.length < 2) return;
-
-  const trace = () => {
-    context.beginPath();
-    context.moveTo(points[0].x, points[0].y);
-    for (let index = 1; index < points.length; index += 1) {
-      const previous = points[index - 1];
-      const current = points[index];
-      const middle = (previous.x + current.x) / 2;
-      context.quadraticCurveTo(previous.x, previous.y, middle, (previous.y + current.y) / 2);
-      if (index === points.length - 1) {
-        context.quadraticCurveTo(middle, (previous.y + current.y) / 2, current.x, current.y);
-      }
-    }
-  };
-
-  context.beginPath();
-  context.moveTo(points[0].x, bottom);
-  context.lineTo(points[0].x, points[0].y);
-  trace();
-  context.lineTo(points[points.length - 1].x, bottom);
-  context.closePath();
-  const gradient = context.createLinearGradient(0, top, 0, bottom);
-  gradient.addColorStop(0, fillColor);
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  context.fillStyle = gradient;
-  context.fill();
-
-  trace();
-  context.strokeStyle = lineColor;
-  context.lineWidth = 2;
-  context.lineJoin = 'round';
-  context.lineCap = 'round';
-  context.stroke();
-
-  const last = points[points.length - 1];
-  context.beginPath();
-  context.arc(last.x, last.y, 3, 0, Math.PI * 2);
-  context.fillStyle = lineColor;
-  context.fill();
-
-  context.textAlign = 'left';
-  context.fillStyle = '#71869c';
-  context.font = '9px Segoe UI';
-  context.fillText('3 min', left, height - 3);
-  context.textAlign = 'right';
-  context.fillText('agora', right, height - 3);
-}
-
-function updateCharts(memory, cpu) {
-  if (Number.isFinite(memory)) ramHistory.push(memory);
-  if (Number.isFinite(cpu)) cpuHistory.push(cpu);
-  if (ramHistory.length > 60) ramHistory.shift();
-  if (cpuHistory.length > 60) cpuHistory.shift();
-
-  drawChart('ram-chart', ramHistory, '#78bce9', 'rgba(65, 144, 203, .24)', 'MB');
-  drawChart('cpu-chart', cpuHistory, '#8cc9de', 'rgba(76, 163, 190, .18)', '%');
-
-  if (ramHistory.length) {
-    const average = ramHistory.reduce((total, value) => total + value, 0) / ramHistory.length;
-    $('ram-chart-average').textContent = 'média ' + average.toFixed(0) + ' MB';
-  }
-  if (cpuHistory.length) {
-    const average = cpuHistory.reduce((total, value) => total + value, 0) / cpuHistory.length;
-    $('cpu-chart-average').textContent = 'média ' + average.toFixed(1) + '%';
-  }
-}
-
 function renderDashboardConnections() {
   if (!dashboard) return;
 
@@ -252,8 +121,8 @@ async function refreshDashboard() {
     setDot('bot-dot', running ? 'online' : 'idle');
     setPill('home-status', running ? 'EM EXECUÇÃO' : 'PARADO', running ? 'success' : 'neutral');
     $('bot-description').textContent = running
-      ? (dashboard.discordConnected ? 'Conectado ao Discord e executando neste computador.' : 'Processo ativo · aguardando conexão com o Discord.')
-      : (dashboard.botFolderReady ? 'Pronto para iniciar nesta máquina.' : 'Selecione a pasta extraída do bot para começar.');
+      ? (dashboard.discordConnected ? 'Bot operacional e conectado ao Discord.' : 'Bot em execução · aguardando o Discord.')
+      : (dashboard.botFolderReady ? 'Pronto para iniciar.' : 'Selecione a pasta do bot.');
 
     $('topbar-state').textContent = running ? (dashboard.discordConnected ? 'Bot online' : 'Iniciando') : 'Bot parado';
     setDot('topbar-dot', running ? (dashboard.discordConnected ? 'online' : 'warn') : 'idle');
@@ -266,21 +135,19 @@ async function refreshDashboard() {
     $('settings-select-folder').textContent = dashboard.botFolderReady ? 'Trocar pasta' : 'Selecionar pasta';
 
     $('start-bot').disabled = running || !dashboard.botFolderReady;
-    $('restart-bot').disabled = !running;
-    $('stop-bot').disabled = !running;
+    const localRunning = Boolean(dashboard.localBotRunning);
+    $('restart-bot').disabled = !localRunning;
+    $('stop-bot').disabled = !localRunning;
     $('queue-count').textContent = String(dashboard.pendingJobs ?? 0);
     $('guild-count').textContent = String(dashboard.guildCount ?? 0);
     $('manager-version').textContent = dashboard.managerVersion || '—';
     $('bot-version-side').textContent = dashboard.botVersion || '—';
 
-    $('ram-chart-value').textContent = dashboard.memoryMb == null ? '—' : dashboard.memoryMb.toFixed(0);
-    $('cpu-chart-value').textContent = dashboard.cpuPercent == null ? '—' : dashboard.cpuPercent.toFixed(1);
-    updateCharts(dashboard.memoryMb, dashboard.cpuPercent);
     renderDashboardConnections();
 
     const tunnelRunning = Boolean(dashboard.cloudflareRunning);
     setPill('cloudflare-state', tunnelRunning ? 'Ativo' : 'Desligado', tunnelRunning ? 'success' : 'neutral');
-    $('start-tunnel').disabled = !running || tunnelRunning;
+    $('start-tunnel').disabled = !dashboard.localBotRunning || tunnelRunning;
     $('stop-tunnel').disabled = !tunnelRunning;
     $('cloudflare-url').value = dashboard.cloudflareUrl || '';
     $('copy-tunnel-url').disabled = !dashboard.cloudflareUrl;
@@ -394,7 +261,12 @@ function setEnvStatus(dotId, textId, ready, detail) {
 
 async function loadSettings() {
   try {
-    settings = await call('get_bot_settings');
+    const [settingsView, autostartEnabled] = await Promise.all([
+      call('get_bot_settings'),
+      call('get_autostart_enabled')
+    ]);
+    settings = settingsView;
+    $('autostart-toggle').checked = Boolean(autostartEnabled);
     $('env-file-state').textContent = settings.envFileExists ? 'Arquivo .env encontrado' : 'Arquivo .env não encontrado';
     $('env-file-path').textContent = settings.envPath || 'Vincule uma pasta válida do ASTHEN BOT';
     $('open-env-file').disabled = !settings.envFileExists;
@@ -553,15 +425,27 @@ async function checkAllUpdates(silent = true) {
     : 'Nenhuma atualização pendente';
 }
 
+function renderBotUpdateProgress(progress) {
+  const root = $('bot-update-progress');
+  const percent = Math.max(0, Math.min(100, Number(progress?.percent) || 0));
+  root.classList.remove('hidden');
+  $('bot-update-progress-label').textContent = progress?.message || 'Preparando atualização...';
+  $('bot-update-progress-value').textContent = Math.round(percent) + '%';
+  $('bot-update-progress-bar').style.width = percent + '%';
+}
+
 async function installBotUpdate() {
   const button = $('install-bot-update');
   button.disabled = true;
-  button.textContent = 'Baixando...';
+  button.textContent = 'Atualizando...';
+  renderBotUpdateProgress({ message: 'Iniciando atualização...', percent: 0 });
   try {
     const version = await call('install_bot_update');
+    renderBotUpdateProgress({ message: 'Concluído · versão ' + version, percent: 100 });
     toast('ASTHEN BOT atualizado para ' + version + '.', 'success');
     await Promise.all([refreshDashboard(), loadSettings(), checkBotUpdates(true)]);
   } catch (_) {
+    $('bot-update-progress-label').textContent = 'Não foi possível concluir a atualização.';
   } finally {
     button.textContent = 'Atualizar bot';
     renderBotUpdate();
@@ -677,6 +561,19 @@ function bindActions() {
   $('install-bot-update').addEventListener('click', installBotUpdate);
   $('install-update').addEventListener('click', installAppUpdate);
 
+  $('autostart-toggle').addEventListener('change', async event => {
+    const enabled = event.currentTarget.checked;
+    event.currentTarget.disabled = true;
+    try {
+      await call('set_autostart_enabled', { enabled });
+      toast(enabled ? 'Inicialização automática ativada.' : 'Inicialização automática desativada.', 'success');
+    } catch (_) {
+      event.currentTarget.checked = !enabled;
+    } finally {
+      event.currentTarget.disabled = false;
+    }
+  });
+
   $('start-tunnel').addEventListener('click', startCloudflare);
   $('stop-tunnel').addEventListener('click', stopCloudflare);
   $('copy-tunnel-url').addEventListener('click', copyTunnelUrl);
@@ -713,11 +610,15 @@ async function init() {
     $('copy-tunnel-url').disabled = !event.payload;
   });
 
+  await listen('bot-update-progress', event => {
+    renderBotUpdateProgress(event.payload || {});
+  });
+
   await Promise.all([loadSettings(), loadLogs()]);
   await Promise.all([loadPlugins(), refreshDashboard()]);
   await checkAllUpdates(true);
 
-  window.setInterval(refreshDashboard, 3000);
+  window.setInterval(refreshDashboard, 8000);
   window.setInterval(() => checkAllUpdates(true), 5 * 60 * 1000);
   window.setInterval(() => {
     if ($('page-settings').classList.contains('active')) loadSettings();
@@ -726,10 +627,6 @@ async function init() {
     if ($('page-activity').classList.contains('active')) loadLogs();
   }, 12000);
 
-  window.addEventListener('resize', () => {
-    drawChart('ram-chart', ramHistory, '#78bce9', 'rgba(65, 144, 203, .24)', 'MB');
-    drawChart('cpu-chart', cpuHistory, '#8cc9de', 'rgba(76, 163, 190, .18)', '%');
-  });
 }
 
 init().catch(error => toast(String(error), 'error'));
