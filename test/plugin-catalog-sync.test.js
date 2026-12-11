@@ -115,9 +115,14 @@ test('processa uma nova lista recebida enquanto a atualização anterior do pain
       synchronized.push(kits.map(kit => kit.name));
       return { changed: true };
     },
-    refreshGuildPanel: () => new Promise(resolve => {
-      releaseRefresh = resolve;
-    })
+    refreshGuildPanel: () => {
+      if (synchronized.length === 1) {
+        return new Promise(resolve => {
+          releaseRefresh = resolve;
+        });
+      }
+      return Promise.resolve();
+    }
   });
 
   const first = catalog.receive([{ name: 'Kit_Antigo' }]);
