@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBuyerAnnouncement, makeCatalogMenu, makeCatalogPaginationRow, makeDeliveryEmbed, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeKitPreviewEmbed, makeOrderEmbed, makeOrderLogEmbed, makePurchaseReviewEmbed, makeRegistrationPanel, makeShopPanel, makeSupportPanel, makeSupportTicketEmbed } from '../src/ui.js';
+import { makeBuyerAnnouncement, makeCatalogMenu, makeCatalogPaginationRow, makeDeliveryEmbed, makeKitAdminMenu, makeKitAdminPaginationRow, makeKitEditFieldMenu, makeKitPreviewEmbed, makeOrderEmbed, makeOrderLogEmbed, makePurchaseReviewEmbed, makeMinecraftNickInfoPanel, makeShopPanel, makeSupportPanel, makeSupportTicketEmbed } from '../src/ui.js';
 import { CONFIG } from '../src/config.js';
 
 function makeKits(count) {
@@ -216,7 +216,7 @@ test('embeds usam cores semânticas sem perder a identidade ASTHEN', () => {
     pending: Number.parseInt(CONFIG.colors.pending.slice(1), 16),
     danger: Number.parseInt(CONFIG.colors.danger.slice(1), 16)
   };
-  const registration = makeRegistrationPanel().embeds[0].toJSON();
+  const registration = makeMinecraftNickInfoPanel().embeds[0].toJSON();
   const shop = makeShopPanel().embeds[0].toJSON();
   const support = makeSupportTicketEmbed('outros', user).toJSON();
   const checkout = makePurchaseReviewEmbed({ kit, minecraftNick: 'Player_MC' }).toJSON();

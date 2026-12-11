@@ -39,14 +39,14 @@ A identidade visual usa grafite, roxo ASTHEN e tons frios discretos, sem efeitos
     <td width="33%" valign="top">
       <img src="assets/icon-shield.gif" width="32" height="32" alt="">
       <br><strong>Controle</strong>
-      <br><sub>Registro Minecraft, auditoria, backups e permissões administrativas.</sub>
+      <br><sub>Nick Minecraft, backups e permissões administrativas.</sub>
     </td>
   </tr>
 </table>
 
 ## Comandos do Discord
 
-Os comandos de administração abaixo exigem a permissão nativa **Administrator**. `/registrar` é público e opcional.
+Os comandos administrativos abaixo exigem a permissão nativa **Administrator**.
 
 | Comando | O que faz |
 |---|---|
@@ -60,15 +60,7 @@ Os comandos de administração abaixo exigem a permissão nativa **Administrator
 | `/cupom desativar codigo:<código>` | Desativa um cupom sem apagar o histórico. |
 | `/cupom historico codigo:<código>` | Mostra quem utilizou o cupom, o desconto, a data e o ticket. |
 
-### Registro opcional e consulta
-
-| Comando | O que faz |
-|---|---|
-| `/registrar` | Abre o cadastro permanente opcional do nick Minecraft. |
-| `+desregistrados` | Mostra quantos membros têm ou não registro permanente. É somente leitura. |
-| `+desregistrados confirmar` | Não executa alterações. A antiga remoção automática de cargos foi desativada. |
-
-O comando com prefixo exige **Message Content Intent** ativado no Discord Developer Portal. A permissão **Administrator** também protege a gestão de cupons, as aprovações de pedidos, o fechamento de tickets, a liberação de estoque e a recuperação de entregas. Não existe cargo Staff.
+O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele será solicitado somente ao finalizar o primeiro pedido de pagamento, salvo no perfil e reutilizado nas próximas compras. O nick também identifica a entrega no ticket.
 
 ## ASTHEN Central para Windows
 
@@ -115,7 +107,7 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.29</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.30</sub></p>
 
 
 

@@ -95,27 +95,16 @@ function canBuyKit(kit) {
       || !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0));
 }
 
-export function makeRegistrationPanel() {
+export function makeMinecraftNickInfoPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Bem-vindo ao ASTHEN')
+    .setTitle('Nick Minecraft')
     .setDescription(
-      'O registro Minecraft é opcional. Você pode liberar seu acesso agora ou vincular seu nick.\n\n' +
-      'Para comprar kits, o nick será solicitado somente durante o pedido. Você também pode usar /registrar depois.'
+      'Informar o nick é opcional para entrar e jogar. Você pode ver a loja normalmente.\n\n' +
+      'O bot só vai pedir seu nick quando você abrir o primeiro pedido de pagamento. Depois, ele fica salvo e é usado como seu apelido no Discord.'
     )
-    .setFooter({ text: 'Minecraft Bedrock' });
-  const registerButton = new ButtonBuilder()
-    .setCustomId('registration:open')
-    .setLabel('Registrar Minecraft')
-    .setStyle(ButtonStyle.Primary);
-  const skipButton = new ButtonBuilder()
-    .setCustomId('registration:skip')
-    .setLabel('Entrar sem registrar')
-    .setStyle(ButtonStyle.Secondary);
-  return {
-    embeds: [embed],
-    components: [new ActionRowBuilder().addComponents(registerButton, skipButton)]
-  };
+    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' });
+  return { embeds: [embed], components: [] };
 }
 
 export function makeSupportPanel() {
@@ -411,7 +400,9 @@ export function makePurchaseReviewEmbed(draft) {
   } else {
     fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
   }
-  fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick || 'Informe antes de finalizar'), inline: true });
+  if (draft.minecraftNick) {
+    fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick), inline: true });
+  }
 
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
@@ -450,7 +441,6 @@ export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Finalizar compra').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:edit-nick:' + revision).setLabel('Editar nick').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger),
     new ButtonBuilder()

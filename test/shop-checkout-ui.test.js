@@ -15,13 +15,33 @@ test('checkout da loja tem uma única ação de confirmação', () => {
   const row = makePurchaseReviewControls({ revision: 'rev12345' });
   const buttons = row.toJSON().components;
 
-  assert.equal(buttons.length, 5);
+  assert.equal(buttons.length, 4);
   assert.equal(buttons.filter(button => button.custom_id.startsWith('shop:confirm:')).length, 1);
   assert.equal(buttons[0].label, 'Finalizar compra');
-  assert.equal(buttons[1].label, 'Editar nick');
-  assert.equal(buttons[2].label, 'Trocar kit');
-  assert.equal(buttons[3].label, 'Cancelar');
-  assert.equal(buttons[4].label, 'Adicionar cupom');
+  assert.equal(buttons[1].label, 'Trocar kit');
+  assert.equal(buttons[2].label, 'Cancelar');
+  assert.equal(buttons[3].label, 'Adicionar cupom');
+});
+
+test('catálogo e escolha do kit não exibem exigência de nick antes de finalizar', () => {
+  const embed = makePurchaseReviewEmbed({
+    minecraftNick: null,
+    kit: {
+      id: 'kit-ferro',
+      name: 'Kit_Ferro',
+      displayName: 'Kit Ferro',
+      price: 'R$ 12,90',
+      description: 'Kit para começar no servidor.',
+      itemCount: 4,
+      weeklyRemaining: 8,
+      weeklyLimit: 10
+    }
+  }).toJSON();
+
+  assert.equal(embed.fields.some(field => field.name === 'Nick Minecraft'), false);
+  const labels = makePurchaseReviewControls({ revision: 'rev12345' }).toJSON().components.map(button => button.label);
+  assert.ok(labels.includes('Finalizar compra'));
+  assert.ok(!labels.some(label => /registrar|cadastro|nick/i.test(label)));
 });
 
 test('resumo da compra mostra descrição, preço, nick e quantidade de itens', () => {

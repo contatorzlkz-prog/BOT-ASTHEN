@@ -95,8 +95,6 @@ function defaultGuildConfig() {
     registrationChannelId: null,
     registrationPanelMessageId: null,
     registrationPanelVersion: null,
-    memberRoleId: null,
-    registrationBypassRoleIds: [],
     // null allows all plugin kits; an array limits the catalog to normalized kit names.
     shopKitAllowlist: null,
     kits: []
@@ -120,18 +118,11 @@ function ensureGuildConfig(guildId) {
   }
 
   if (!Array.isArray(config.kits)) config.kits = [];
-  if (!Array.isArray(config.registrationBypassRoleIds)) config.registrationBypassRoleIds = [];
-  config.registrationBypassRoleIds = [...new Set(config.registrationBypassRoleIds.map(String).filter(Boolean))];
-  const legacyRoleIds = new Set([
-    legacyStaffRoleId,
-    String(config.pendingTicketRoleCleanupId || '').trim()
-  ].filter(Boolean));
-  if (legacyRoleIds.size) {
-    const filteredBypassIds = config.registrationBypassRoleIds.filter(id => !legacyRoleIds.has(id));
-    if (filteredBypassIds.length !== config.registrationBypassRoleIds.length) {
-      config.registrationBypassRoleIds = filteredBypassIds;
-      migratedLegacyPermissions = true;
-    }
+  // Discard obsolete player-role settings. ASTHEN no longer grants or removes server roles.
+  if ('memberRoleId' in config || 'registrationBypassRoleIds' in config) {
+    delete config.memberRoleId;
+    delete config.registrationBypassRoleIds;
+    migratedLegacyPermissions = true;
   }
   delete config.hiddenPluginKits;
   delete config.pluginSyncReceived;
@@ -731,10 +722,8 @@ export function updateGuildConfig(guildId, changes) {
     const legacyRoleId = String(safeChanges.staffRoleId || '').trim();
     delete safeChanges.staffRoleId;
     if (legacyRoleId) {
+      // Migrate only the old ticket permission cleanup marker; player roles are no longer managed.
       config.pendingTicketRoleCleanupId = legacyRoleId;
-      config.registrationBypassRoleIds = (config.registrationBypassRoleIds || [])
-        .map(String)
-        .filter(roleId => roleId !== legacyRoleId);
     }
   }
   Object.assign(config, safeChanges, { updatedAt: new Date().toISOString() });

@@ -1,6 +1,18 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.29.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.30.
 
 # Changelog
+
+## 2.25.30 — 11/12/2026 · Nick solicitado ao abrir pagamento
+
+- Mantém o catálogo livre: o jogador pode abrir, consultar e escolher kits sem informar nick.
+- Solicita o nick Minecraft somente ao clicar em **Finalizar compra** para criar o ticket de pagamento.
+- Salva o nick no perfil do jogador e reutiliza a identificação nos pedidos seguintes.
+- Sincroniza o apelido do Discord após salvar o nick.
+- Deixa `#registro` com uma mensagem curta explicando que informar o nick é opcional para entrar e jogar.
+- Remove o comando `/registrar`, o comando `+desregistrados` e todo o fluxo antigo de confirmação/cargos.
+- Remove a automação que concedia ou removia o cargo Membro; o bot não gerencia cargos de jogadores.
+- Atualiza testes, versão e documentação.
+
 
 ## 2.25.29 — 11/12/2026 · Registro Minecraft opcional
 

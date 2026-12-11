@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
-import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, getUnresolvedLegacyPlayerRegistrationCount, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
+import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -12,7 +12,7 @@ import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from '
 import { startManagerStatusPublisher } from './manager-status.js';
 import { loadLocalPlugins } from './plugins.js';
 import { startManagerControl } from './manager-control.js';
-import { refreshRegistrationPanel, reconcileGuildMembers, reconcileGuildMember, reconcileRegisteredNicknames, handleRegisteredNicknameUpdate, sweepUnregisteredMembers } from './registration.js';
+import { refreshMinecraftNickInfoPanel, reconcileGuildMinecraftIdentities, reconcileStoredMinecraftNicknames, reconcileMinecraftIdentity, handleMinecraftNicknameUpdate } from './player-identity.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
 import { createPluginCatalogSynchronizer } from './plugin-catalog-sync.js';
@@ -26,53 +26,6 @@ function assertRuntime() {
   }
 }
 
-
-function isGuildAdministrator(message) {
-  return message.author?.id === message.guild?.ownerId
-    || message.member?.permissions?.has?.(PermissionFlagsBits.Administrator) === true;
-}
-
-async function sendUnregisteredSweepMessage(message, content) {
-  try {
-    await message.reply({
-      content,
-      allowedMentions: { repliedUser: false, parse: [] }
-    });
-  } catch (error) {
-    console.warn('[Asthen Registro] Não foi possível responder ao comando +desregistrados:', error.message);
-  }
-}
-
-async function handleUnregisteredSweepMessage(message) {
-  if (!message.guild || message.author?.bot) return;
-  const command = String(message.content || '').trim().toLocaleLowerCase('pt-BR');
-  if (command !== '+desregistrados' && command !== '+desregistrados confirmar') return;
-
-  if (!isGuildAdministrator(message)) {
-    await sendUnregisteredSweepMessage(message, 'Este comando exige a permissão **Administrator** do Discord.');
-    return;
-  }
-
-  if (command === '+desregistrados confirmar') {
-    await sendUnregisteredSweepMessage(message,
-      'O registro Minecraft agora é opcional. Esta ação não remove cargos nem envia mensagens aos jogadores. Use +desregistrados para consultar os números.'
-    );
-    return;
-  }
-
-  try {
-    const stats = await sweepUnregisteredMembers(message.guild);
-    await sendUnregisteredSweepMessage(message,
-      '**Jogadores sem registro**\n' +
-      '• Com registro: **' + stats.registered + '**\n' +
-      '• Sem registro: **' + stats.unregistered + '**\n' +
-      '• Registros antigos não identificáveis: **' + stats.legacySkipped + '**\n\n' +
-      'O cadastro é opcional. Nenhum cargo foi alterado e nenhuma DM foi enviada.'
-    );
-  } catch (error) {
-    await sendUnregisteredSweepMessage(message, 'Não foi possível consultar os registros: ' + String(error.message || 'erro desconhecido'));
-  }
-}
 
 function isMissingDiscordMessage(error) {
   const code = Number(error?.code ?? error?.rawError?.code);
@@ -188,12 +141,6 @@ async function discoverGuildChannels(guild) {
   const config = getGuildConfig(guild.id);
   const found = discoverStandardChannels(guild.channels.cache);
   const changes = {};
-  if (!config.memberRoleId) {
-    const memberRole = guild.roles.cache.find(role =>
-      ['membro', 'membros'].includes(String(role.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
-    );
-    if (memberRole) changes.memberRoleId = memberRole.id;
-  }
   const messageKeys = {
     supportPanelChannelId: { message: 'supportPanelMessageId', version: 'supportPanelVersion' },
     shopPanelChannelId: { message: 'shopPanelMessageId', version: 'shopPanelVersion' },
@@ -576,9 +523,9 @@ async function refreshConfiguredPanels(client) {
       console.error('[Asthen] Não foi possível atualizar o estoque do painel #kits em ' + guild.name + ':', error.message);
     }
     try {
-      await refreshRegistrationPanel(guild);
+      await refreshMinecraftNickInfoPanel(guild);
     } catch (error) {
-      console.error('[Asthen Registro] Não foi possível atualizar o painel de registro em ' + guild.name + ':', error.message);
+      console.error('[Asthen Nick] Não foi possível atualizar a mensagem de #registro em ' + guild.name + ':', error.message);
     }
   }
 }
@@ -645,11 +592,6 @@ async function main() {
 
   loadStore();
   await initializeStoreSync();
-  const unresolvedLegacyRegistrations = getUnresolvedLegacyPlayerRegistrationCount();
-  if (unresolvedLegacyRegistrations > 0) {
-    console.warn('[Asthen Registro] ' + unresolvedLegacyRegistrations +
-      ' registro(s) antigo(s) sem guild_id foram preservados e não serão usados para bloquear nicks em outros servidores. A origem não foi inferida automaticamente.');
-  }
   const bridgeSecret = ensureBridgeSecret();
   if (bridgeSecret.generated) {
     console.log('[Asthen Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
@@ -668,9 +610,7 @@ async function main() {
 
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
+    GatewayIntentBits.GuildMembers
   ] });
   const catalogSync = createPluginCatalogSynchronizer({
     isReady: () => client.isReady(),
@@ -754,9 +694,10 @@ async function main() {
         console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
       }
       try {
-        await measureSlowTask('reconciliação de membros em ' + guild.id, () => reconcileGuildMembers(guild));
+        await measureSlowTask('sincronização dos nicks Minecraft em ' + guild.id,
+          () => reconcileGuildMinecraftIdentities(guild));
       } catch (error) {
-        console.error('[Asthen Registro] Não foi possível reconciliar os jogadores de ' + guild.name + ':', error.message);
+        console.error('[Asthen Nick] Não foi possível sincronizar os nicks de ' + guild.name + ':', error.message);
       }
     }
     stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
@@ -768,17 +709,17 @@ async function main() {
 
   client.on(Events.GuildMemberAdd, async member => {
     try {
-      await reconcileGuildMember(member);
+      await reconcileMinecraftIdentity(member);
     } catch (error) {
-      console.error('[Asthen Registro] Falha ao sincronizar membro recém-chegado ' + member.id + ':', error.message);
+      console.error('[Asthen Nick] Falha ao sincronizar o nick de um novo membro:', error.message);
     }
   });
 
   client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
     try {
-      await handleRegisteredNicknameUpdate(oldMember, newMember);
+      await handleMinecraftNicknameUpdate(oldMember, newMember);
     } catch (error) {
-      console.error('[Asthen Registro] Falha ao validar apelido atualizado de ' + newMember.id + ':', error.message);
+      console.error('[Asthen Nick] Falha ao manter o apelido Minecraft:', error.message);
     }
   });
 
@@ -787,17 +728,9 @@ async function main() {
     if (!botMember?.roles?.cache?.has?.(newRole.id) || oldRole.position === newRole.position) return;
     try {
       await measureSlowTask('reconciliação de apelidos após mudança de hierarquia em ' + newRole.guild.id,
-        () => reconcileRegisteredNicknames(newRole.guild));
+        () => reconcileStoredMinecraftNicknames(newRole.guild));
     } catch (error) {
-      console.error('[Asthen Registro] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
-    }
-  });
-
-  client.on(Events.MessageCreate, async message => {
-    try {
-      await handleUnregisteredSweepMessage(message);
-    } catch (error) {
-      console.error('[Asthen Registro] Falha no comando +desregistrados:', error);
+      console.error('[Asthen Nick] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
     }
   });
 

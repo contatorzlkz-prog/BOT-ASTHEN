@@ -46,26 +46,17 @@ Crie também o cargo **Membro**. O bot prioriza o ID confirmado `154883614967228
 
 O bot pode localizar ou publicar mensagens de painel dentro dos canais existentes. Isso não cria os canais-base. Quando alguém abre um ticket, o bot cria o canal privado daquele atendimento; esse canal é configurado para o proprietário e o bot. Administradores podem acessá-lo pela permissão nativa `Administrator`. Não há cargo Staff.
 
-## 3. Registro Minecraft
+## 3. Nick Minecraft
 
-O registro é opcional. No painel `#registro`, o jogador pode clicar em **Entrar sem registrar** para receber o cargo `Membro` e acessar o servidor sem informar um nick. Quem preferir vincular a conta pode clicar em **Registrar Minecraft** ou usar `/registrar` em qualquer canal.
+Informar o nick é opcional para entrar e jogar. A mensagem de `#registro` explica isso; não existe formulário de cadastro nem botão para liberar cargo.
 
-O registro permanente solicita o nick, valida se ele já está vinculado a outra conta do servidor e pede uma confirmação privada. Depois de confirmar, o bot salva o vínculo, sincroniza o apelido do Discord e garante o cargo `Membro`. O jogador não perde acesso por deixar o registro para depois.
+A loja funciona normalmente sem nick: o jogador abre o catálogo, olha os produtos e escolhe um kit. O bot só pede o nick quando ele clica em **Finalizar compra** para criar o ticket de pagamento. Depois de informado, o nick fica salvo no perfil do jogador e é reutilizado nos próximos pedidos. O bot também tenta usá-lo como apelido do Discord.
 
-O bot precisa de **Server Members Intent**, **Gerenciar cargos** e **Gerenciar apelidos**, além de acesso a `#registro` e `#logs`. Posicione o cargo do bot acima de `Membro` e dos cargos dos jogadores. Se uma etapa do registro permanente falhar, o vínculo salvo e as pendências são informados ao jogador.
+Tickets comuns de atendimento não pedem nick. O bot não concede nem remove cargos e não precisa de **Gerenciar cargos**. Para atualizar apelidos, precisa de **Gerenciar apelidos** e de hierarquia suficiente no Discord.
 
-A loja também pode ser aberta sem registro. O nick Minecraft é solicitado somente ao preparar/finalizar um pedido e fica vinculado ao ticket; isso não cria um registro permanente. O jogador pode usar **Editar nick** antes de finalizar a compra.
+O nick aceita de 1 a 32 caracteres (letras, números, ponto, sublinhado e espaço interno). Não é permitido vincular o mesmo nick a duas contas no mesmo servidor. Os dados ficam em `payload.players` no Supabase e no armazenamento local.
 
-Para reconhecer comandos administrativos com prefixo `+`, como a consulta de jogadores sem registro, ative **Message Content Intent** em Discord Developer Portal → sua aplicação → Bot → Privileged Gateway Intents.
-
-Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para detalhes do fluxo opcional, validação do nick e dados armazenados.
-
-### Consulta de jogadores sem registro
-
-- `+desregistrados`: mostra quantos membros têm e não têm registro permanente.
-- `+desregistrados confirmar`: informa que nenhuma ação será executada; o comando antigo de remoção foi desativado.
-
-A consulta exige `Administrator`, é somente leitura e nunca envia DMs, remove cargos ou altera permissões. Contas de bot e registros antigos sem vínculo confiável com o servidor são contabilizados separadamente.
+Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para os detalhes do fluxo e das permissões.
 
 ## 4. Comandos do Discord
 

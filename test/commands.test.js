@@ -7,7 +7,6 @@ test('comandos administrativos usam nomes diretos sem o grupo admin', () => {
   const byName = new Map(commands.map(command => [command.name, command]));
 
   assert.deepEqual(commands.map(command => command.name), [
-    'registrar',
     'kit',
     'cupom',
     'videos',
@@ -22,7 +21,6 @@ test('comandos administrativos usam nomes diretos sem o grupo admin', () => {
 
   assert.equal(byName.get('cupom').options?.length ?? 0, 0);
 
-  assert.equal(byName.get('registrar').default_member_permissions, undefined);
   for (const name of ['kit', 'cupom', 'videos', 'backup', 'minecraft']) {
     assert.equal(byName.get(name).default_member_permissions, '8');
   }
