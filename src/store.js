@@ -166,14 +166,11 @@ function ensureGuildConfig(guildId) {
     enabled: kit.enabled !== false
   }));
 
+  // Legacy allowlists could silently discard valid kits from DiscordKitBridge.
+  // The plugin is now the sole catalog authority, so every synchronized kit is accepted.
   if (config.shopKitAllowlist !== null) {
-    config.shopKitAllowlist = Array.isArray(config.shopKitAllowlist)
-      ? [...new Set(config.shopKitAllowlist.map(normalizeKitName).filter(Boolean))]
-      : null;
-  }
-  if (Array.isArray(config.shopKitAllowlist)) {
-    const allowedKitNames = new Set(config.shopKitAllowlist);
-    config.kits = config.kits.filter(kit => allowedKitNames.has(normalizeKitName(kit.name)));
+    config.shopKitAllowlist = null;
+    migratedLegacyPermissions = true;
   }
 
   if (migratedLegacyPermissions) saveStore({ syncRemote: false });
@@ -724,8 +721,6 @@ export function getShopKits(guildId) {
   const config = ensureGuildConfig(guildId);
   return config.kits.filter(kit =>
     kit.pluginManaged === true && kit.storeVisible !== false
-    && (!Array.isArray(config.shopKitAllowlist)
-      || config.shopKitAllowlist.includes(normalizeKitName(kit.name)))
   );
 }
 
@@ -779,9 +774,7 @@ export function syncPluginKits(guildId, pluginKits) {
   const config = ensureGuildConfig(guildId);
   const incoming = Array.isArray(pluginKits)
     ? pluginKits.filter(item => item && typeof item.name === 'string'
-      && /^[A-Za-z0-9_-]{1,32}$/.test(item.name)
-      && (!Array.isArray(config.shopKitAllowlist)
-        || config.shopKitAllowlist.includes(normalizeKitName(item.name))))
+      && /^[A-Za-z0-9_-]{1,32}$/.test(item.name))
     : null;
   if (!incoming) return { changed: false, kits: config.kits };
   const firstSyncThisGuild = !pluginSyncedGuildsThisSession.has(guildId);
