@@ -306,8 +306,8 @@ namespace AsthenCentral
             service = centralService;
             Text = "ASTHEN Central";
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(1180, 760);
-            MinimumSize = new Size(980, 640);
+            Size = new Size(1120, 690);
+            MinimumSize = new Size(960, 590);
             BackColor = Background;
             ForeColor = PrimaryText;
             Font = new Font("Segoe UI", 9.5f);

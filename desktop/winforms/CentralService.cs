@@ -56,7 +56,14 @@ namespace AsthenCentral
 
     public sealed class CentralService : IDisposable
     {
-        public const string AppVersion = "2.25.30";
+        public static string AppVersion
+        {
+            get
+            {
+                Version version = typeof(CentralService).Assembly.GetName().Version;
+                return version == null ? "0.0.0" : version.ToString(3);
+            }
+        }
         private const string Repository = "contatorzlkz-prog/BOT-ASTHEN";
         private const string BotManifestUrl = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-bot.json";
         private const string AppManifestUrl = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-central.json";
