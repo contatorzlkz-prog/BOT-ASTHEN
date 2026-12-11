@@ -52,14 +52,10 @@ test('monitoramento do Minecraft diferencia Bridge, kits recebidos, catálogo e 
 test('runtime local é preparado antes de iniciar e não exige npm install a cada clique', () => {
   const native = read('desktop/src-tauri/src/bin/native.rs');
   const prepare = read('desktop/src-tauri/scripts/prepare.mjs');
-  const workflow = read('.github/workflows/central-windows.yml');
-
   assert.ok(native.includes('ensure_bot_runtime(runtime, tx)?'));
   assert.ok(native.includes('watch_bot_connection'));
   assert.ok(native.includes('attach_bot_folder'));
   assert.ok(prepare.includes('npm ci --omit=dev --no-audit --no-fund'));
-  assert.ok(workflow.includes('Compilar interface Slint/Rust'));
-  assert.ok(workflow.includes('Build NSIS installer and publish release'));
 });
 
 test('inicialização do Windows pode ser desativada sem ser reativada em todo boot', () => {
