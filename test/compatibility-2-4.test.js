@@ -7,7 +7,7 @@ import {
   makeOrderControls,
   makeOrderStaffControls,
   makePixCopyControls,
-  makeRegistrationPanel,
+  makeMinecraftNickInfoPanel,
   makeOrderEmbed,
   makeShopPanel,
   makeSupportPanel
@@ -18,7 +18,7 @@ function command(name) {
 }
 
 test('mensagem de #registro informa que o nick é opcional e não tem botões', () => {
-  const panel = makeRegistrationPanel();
+  const panel = makeMinecraftNickInfoPanel();
   const description = panel.embeds[0].toJSON().description;
 
   assert.match(panel.embeds[0].toJSON().title, /nick minecraft/i);
