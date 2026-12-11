@@ -95,7 +95,7 @@ function canBuyKit(kit) {
       || !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0));
 }
 
-export function makeRegistrationPanel() {
+export function makeMinecraftNickInfoPanel() {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('Nick Minecraft')
