@@ -57,3 +57,6 @@ O painel não varre todos os processos do Windows nem redesenha gráficos contin
 Em Configurações, **Iniciar com o Windows** registra a Central no início de sessão do usuário. A entrada pode ser desativada pelo próprio aplicativo ou no Gerenciador de Tarefas > Aplicativos de Inicialização.
 
 O runtime do bot é preparado no processo de build e distribuído junto do instalador. A primeira instalação copia Node.js e dependências já resolvidas para a pasta local do bot; as atualizações mostram etapas de download, verificação, extração, backup e preparação. Credenciais, dados, plugins e backups permanecem locais.
+
+
+Build de distribuição 2.25.26: o instalador é produzido com o runtime Node.js e as dependências de produção do bot já preparados dentro de `resources/bot`. A presença entre instalações usa a tabela privada `asthen_runtime_presence` no Supabase e o estado expira quando os heartbeats param.
