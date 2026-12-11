@@ -123,7 +123,7 @@ component MetricBlock inherits Rectangle {
     in property <string> value;
     in property <string> unit;
     in property <string> footnote;
-    in property <image> icon;
+    in property <string> glyph;
 
     border-radius: 7px;
     border-width: 1px;
@@ -406,8 +406,8 @@ export component MainWindow inherits Window {
                                             Text { text: "Desempenho"; color: #dbe8f2; font-size: 11px; font-weight: 650; }
                                             HorizontalLayout {
                                                 spacing: 9px;
-                                                MetricBlock { horizontal-stretch: 1; caption: "Memória"; value: root.memory-value; unit: "MB"; footnote: "RSS do bot"; icon: @image-url("../icons/discord.svg"); /* glyph removed */ ▥"; }
-                                                MetricBlock { horizontal-stretch: 1; caption: "CPU"; value: root.cpu-value; unit: "%"; footnote: "CPU do bot"; icon: @image-url("../icons/discord.svg"); /* glyph removed */ ⌁"; }
+                                                MetricBlock { horizontal-stretch: 1; caption: "Memória"; value: root.memory-value; unit: "MB"; footnote: "RSS do bot"; glyph: "RAM"; }
+                                                MetricBlock { horizontal-stretch: 1; caption: "CPU"; value: root.cpu-value; unit: "%"; footnote: "CPU do bot"; glyph: "CPU"; }
                                             }
                                         }
                                     }
@@ -633,9 +633,9 @@ export component MainWindow inherits Window {
                                     Text { text: root.env-path; color: #6e8ba3; font-size: 9px; overflow: elide; }
                                     HorizontalLayout {
                                         spacing: 10px;
-                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ D"; label: "Discord"; state: root.env-discord-state; detail: "Token + App ID"; online: root.env-discord-ready; }
-                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ S"; label: "Supabase"; state: root.env-supabase-state; detail: "URL + chave"; online: root.env-supabase-ready; }
-                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); /* glyph removed */ M"; label: "Bridge"; state: root.env-bridge-state; detail: "Chave + porta"; online: root.env-bridge-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/discord.svg"); label: "Discord"; state: root.env-discord-state; detail: "Token + App ID"; online: root.env-discord-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/supabase.svg"); label: "Supabase"; state: root.env-supabase-state; detail: "URL + chave"; online: root.env-supabase-ready; }
+                                        StatusTile { horizontal-stretch: 1; height: 65px; icon: @image-url("../icons/minecraft.svg"); label: "Bridge"; state: root.env-bridge-state; detail: "Chave + porta"; online: root.env-bridge-ready; }
                                     }
                                 }
                             }
@@ -716,8 +716,6 @@ export component TrayIcon inherits SystemTrayIcon {
     callback start-bot();
     callback stop-bot();
     callback quit-app();
-
-    clicked => { root.show-window(); }
 
     Menu {
         MenuItem {
