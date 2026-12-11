@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.30/ASTHEN-BOT-v2.25.30.zip">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.31/ASTHEN-BOT-v2.25.31.zip">
     <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do ASTHEN BOT">
   </a>
 </p>
