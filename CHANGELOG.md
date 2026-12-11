@@ -1,6 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.25.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.26.
 
 # Changelog
+
+
+## 2.25.26 — 10/12/2026 · Catálogo completo e Central mais leve
+
+- Corrige o catálogo da loja: listas antigas de permissão não escondem kits sincronizados pelo DiscordKitBridge.
+- A Central passa a reconhecer o estado real do bot neste computador ou em outra instalação que compartilhe o Supabase.
+- Remove a varredura de todos os processos do Windows e os gráficos que eram redesenhados a cada leitura; o painel consulta o estado com menor frequência.
+- Simplifica a tela e a bandeja, com controles de início, parada e abertura mais diretos.
+- Adiciona a opção de iniciar com o Windows, desativável no próprio app ou no Gerenciador de Tarefas.
+- Empacota Node.js e dependências de produção com a Central; as atualizações do bot mostram progresso e preservam .env, dados, plugins e backups.
+- Adiciona presença privada no Supabase com expiração automática e RLS para mostrar online/offline entre computadores.
 
 
 ## 2.25.25 — 10/12/2026 · Central redesenhada e leitura automática do .env
