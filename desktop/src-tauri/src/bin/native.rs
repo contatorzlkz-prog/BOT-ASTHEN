@@ -23,6 +23,16 @@ use std::{
 };
 use zip::ZipArchive;
 
+#[cfg(windows)]
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+#[cfg(windows)]
+use std::{cell::{Cell, RefCell}, io::Cursor, rc::Rc};
+#[cfg(windows)]
+use wry::{
+    dpi::{LogicalPosition, LogicalSize},
+    Rect, WebView, WebViewBuilder,
+};
+
 const REPOSITORY: &str = "contatorzlkz-prog/BOT-ASTHEN";
 const BOT_MANIFEST_URL: &str = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-bot.json";
 const APP_MANIFEST_URL: &str = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-central.json";
@@ -122,6 +132,12 @@ enum UiMessage {
     AppUpdate(Result<UpdateData, String>),
     UpdateCheckFinished(String),
     Quit { preserve_bot: bool },
+    #[cfg(windows)]
+    GlassReady,
+    #[cfg(windows)]
+    GlassDisabled,
+    #[cfg(windows)]
+    GlassFrame(Vec<u8>),
 }
 
 fn send(tx: &Sender<UiMessage>, message: UiMessage) {
@@ -1848,6 +1864,111 @@ fn render_activity(logs: &VecDeque<String>) -> String {
     logs.iter().rev().take(80).cloned().collect::<Vec<_>>().join("\n")
 }
 
+
+#[cfg(windows)]
+fn encode_glass_backdrop(snapshot: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> Result<String, String> {
+    let source_width = snapshot.width();
+    let source_height = snapshot.height();
+    if source_width == 0 || source_height == 0 {
+        return Err("Captura vazia.".into());
+    }
+
+    // Meia resolução reduz o tráfego IPC e o trabalho da GPU em máquinas antigas.
+    let width = (source_width / 2).max(1);
+    let height = (source_height / 2).max(1);
+    let pixels = snapshot.as_slice();
+    let mut rgba = vec![0u8; (width * height * 4) as usize];
+
+    for y in 0..height {
+        for x in 0..width {
+            let sx = x * 2;
+            let sy = y * 2;
+            let x1 = (sx + 1).min(source_width - 1);
+            let y1 = (sy + 1).min(source_height - 1);
+            let p0 = &pixels[(sy * source_width + sx) as usize];
+            let p1 = &pixels[(sy * source_width + x1) as usize];
+            let p2 = &pixels[(y1 * source_width + sx) as usize];
+            let p3 = &pixels[(y1 * source_width + x1) as usize];
+            let dst = ((y * width + x) * 4) as usize;
+            rgba[dst] = ((p0.r as u16 + p1.r as u16 + p2.r as u16 + p3.r as u16) / 4) as u8;
+            rgba[dst + 1] = ((p0.g as u16 + p1.g as u16 + p2.g as u16 + p3.g as u16) / 4) as u8;
+            rgba[dst + 2] = ((p0.b as u16 + p1.b as u16 + p2.b as u16 + p3.b as u16) / 4) as u8;
+            rgba[dst + 3] = ((p0.a as u16 + p1.a as u16 + p2.a as u16 + p3.a as u16) / 4) as u8;
+        }
+    }
+
+    let mut png_bytes = Vec::with_capacity(rgba.len() / 3);
+    {
+        let mut encoder = png::Encoder::new(&mut png_bytes, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(|error| error.to_string())?;
+        writer.write_image_data(&rgba).map_err(|error| error.to_string())?;
+    }
+    Ok(BASE64.encode(png_bytes))
+}
+
+#[cfg(windows)]
+fn decode_glass_overlay(bytes: &[u8]) -> Result<slint::Image, String> {
+    let decoder = png::Decoder::new(Cursor::new(bytes));
+    let mut reader = decoder.read_info().map_err(|error| error.to_string())?;
+    let mut rgba = vec![0; reader.output_buffer_size()];
+    let frame = reader.next_frame(&mut rgba).map_err(|error| error.to_string())?;
+    if frame.color_type != png::ColorType::Rgba || frame.bit_depth != png::BitDepth::Eight {
+        return Err("A camada WebGL retornou um PNG incompatível.".into());
+    }
+    let pixels = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        &rgba[..frame.buffer_size()],
+        frame.width,
+        frame.height,
+    );
+    Ok(slint::Image::from_rgba8(pixels))
+}
+
+#[cfg(windows)]
+fn create_glass_webview(
+    window: &slint::Window,
+    tx: &Sender<UiMessage>,
+    ready: Arc<AtomicBool>,
+) -> Result<WebView, String> {
+    let tx_ipc = tx.clone();
+    let ready_ipc = ready.clone();
+    let handle = window.window_handle();
+    WebViewBuilder::new()
+        .with_html(include_str!("glass-engine.html"))
+        .with_bounds(Rect {
+            position: LogicalPosition::new(0, 0).into(),
+            size: LogicalSize::new(2, 2).into(),
+        })
+        .with_transparent(true)
+        .with_visible(true)
+        .with_focused(false)
+        .with_ipc_handler(move |request| {
+            let body = request.body();
+            match body.as_str() {
+                "GLASS_READY" => {
+                    ready_ipc.store(true, Ordering::SeqCst);
+                    send(&tx_ipc, UiMessage::GlassReady);
+                }
+                "GLASS_UNSUPPORTED" => {
+                    ready_ipc.store(false, Ordering::SeqCst);
+                    send(&tx_ipc, UiMessage::GlassDisabled);
+                }
+                _ => {
+                    if let Some(encoded) = body.strip_prefix("FRAME:") {
+                        if encoded.len() <= 1_500_000 {
+                            if let Ok(bytes) = BASE64.decode(encoded) {
+                                send(&tx_ipc, UiMessage::GlassFrame(bytes));
+                            }
+                        }
+                    }
+                }
+            }
+        })
+        .build_as_child(&handle)
+        .map_err(|error| format!("WebGL2 indisponível: {error}"))
+}
+
 fn run_ui() -> Result<(), String> {
     let paths = runtime_paths();
     fs::create_dir_all(&paths.home).map_err(|error| error.to_string())?;
@@ -2142,8 +2263,83 @@ fn run_ui() -> Result<(), String> {
 
     let ui_weak = ui.as_weak();
     let runtime_timer = runtime.clone();
-    let tx_timer = tx.clone();
     let timer = Timer::default();
+    #[cfg(windows)]
+    let glass_timer = Timer::default();
+
+    #[cfg(windows)]
+    {
+        let glass_host: Rc<RefCell<Option<WebView>>> = Rc::new(RefCell::new(None));
+        let glass_ready = Arc::new(AtomicBool::new(false));
+        let init_attempted = Rc::new(Cell::new(false));
+        let last_page = Rc::new(Cell::new(-1));
+        let ui_weak_glass = ui.as_weak();
+        let tx_glass = tx.clone();
+        let host_glass = glass_host.clone();
+        let ready_glass = glass_ready.clone();
+        let attempted_glass = init_attempted.clone();
+        let page_glass = last_page.clone();
+        let mut last_capture = Instant::now() - Duration::from_secs(10);
+
+        glass_timer.start(TimerMode::Repeated, Duration::from_millis(500), move || {
+            let Some(ui) = ui_weak_glass.upgrade() else { return; };
+            let window = ui.window();
+            if !window.is_visible() {
+                return;
+            }
+
+            if host_glass.borrow().is_none() && !attempted_glass.get() {
+                attempted_glass.set(true);
+                match create_glass_webview(&window, &tx_glass, ready_glass.clone()) {
+                    Ok(webview) => {
+                        *host_glass.borrow_mut() = Some(webview);
+                    }
+                    Err(_) => {
+                        ready_glass.store(false, Ordering::SeqCst);
+                        send(&tx_glass, UiMessage::GlassDisabled);
+                    }
+                }
+            }
+
+            let page = ui.get_page();
+            if page != 0 {
+                if page_glass.get() == 0 {
+                    ui.set_glass_overlay(slint::Image::default());
+                }
+                page_glass.set(page);
+                return;
+            }
+            page_glass.set(0);
+
+            if !ready_glass.load(Ordering::SeqCst)
+                || last_capture.elapsed() < Duration::from_millis(3500)
+            {
+                return;
+            }
+
+            last_capture = Instant::now();
+            let previous_overlay = ui.get_glass_overlay();
+            ui.set_glass_overlay(slint::Image::default());
+            let snapshot = window.take_snapshot();
+            ui.set_glass_overlay(previous_overlay);
+
+            let Ok(snapshot) = snapshot else { return; };
+            let Ok(backdrop) = encode_glass_backdrop(&snapshot) else { return; };
+            let source = format!("data:image/png;base64,{backdrop}");
+            let script = format!(
+                "window.renderGlass({},{page});",
+                serde_json::to_string(&source).unwrap_or_else(|_| "\"\"".into())
+            );
+
+            if let Some(webview) = host_glass.borrow().as_ref() {
+                if webview.evaluate_script(&script).is_err() {
+                    ready_glass.store(false, Ordering::SeqCst);
+                    ui.set_glass_overlay(slint::Image::default());
+                }
+            }
+        });
+    }
+
     timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
         let Some(ui) = ui_weak.upgrade() else {
             return;
@@ -2183,6 +2379,18 @@ fn run_ui() -> Result<(), String> {
                 UiMessage::AppUpdate(result) => apply_app_update(&ui, result),
                 UiMessage::UpdateCheckFinished(label) => {
                     ui.set_update_status(shared(format!("Verificado às {label}")));
+                }
+                #[cfg(windows)]
+                UiMessage::GlassReady => {}
+                #[cfg(windows)]
+                UiMessage::GlassDisabled => {
+                    ui.set_glass_overlay(slint::Image::default());
+                }
+                #[cfg(windows)]
+                UiMessage::GlassFrame(bytes) => {
+                    if let Ok(image) = decode_glass_overlay(&bytes) {
+                        ui.set_glass_overlay(image);
+                    }
                 }
                 UiMessage::Quit { preserve_bot } => {
                     runtime_timer.preserve_bot_on_exit.store(preserve_bot, Ordering::SeqCst);

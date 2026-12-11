@@ -200,6 +200,7 @@ export component MainWindow inherits Window {
     in-out property <bool> operation-visible: false;
     in-out property <string> toast-message: "";
     in-out property <bool> toast-visible: false;
+    in-out property <image> glass-overlay;
 
     callback navigate(int);
     callback start-bot();
@@ -706,6 +707,12 @@ export component MainWindow inherits Window {
                     }
                 }
             }
+        }
+        Image {
+            source: root.glass-overlay;
+            width: root.width;
+            height: root.height;
+            image-fit: fill;
         }
     }
 }

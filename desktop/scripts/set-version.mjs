@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const version = String(packageJson.version || '').trim();
+const versionPath = path.join(root, 'desktop/CENTRAL_VERSION.txt');
+const version = String(fs.readFileSync(versionPath, 'utf8') || '').trim();
 
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
   throw new Error('A versão do ASTHEN BOT precisa estar em SemVer estável.');
