@@ -14,10 +14,10 @@ function copy(source, destination) {
 fs.rmSync(resourceDirectory, { recursive: true, force: true });
 fs.mkdirSync(resourceDirectory, { recursive: true });
 
-for (const directory of ['src', 'bot-integration']) {
+for (const directory of ['src', 'bot-integration', 'windows']) {
   copy(path.join(repositoryRoot, directory), path.join(resourceDirectory, directory));
 }
-for (const filename of ['package.json', 'package-lock.json', 'VERSION.txt']) {
+for (const filename of ['package.json', 'package-lock.json', 'VERSION.txt', 'README.md', 'CHANGELOG.md']) {
   fs.copyFileSync(path.join(repositoryRoot, filename), path.join(resourceDirectory, filename));
 }
 
