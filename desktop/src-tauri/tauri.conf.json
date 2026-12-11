@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ASTHEN Central",
-  "version": "0.1.0",
+  "version": "2.25.26",
   "identifier": "br.com.asthen.central",
   "build": {
     "frontendDist": "../ui"
