@@ -212,7 +212,7 @@ namespace AsthenCentral
                 bool selected = String.Equals(Convert.ToString(nav.Tag), page, StringComparison.Ordinal);
                 nav.Background = selected ? new SolidColorBrush(Color.FromRgb(27, 58, 80)) : Brushes.Transparent;
                 nav.Foreground = selected ? (Brush)FindResource("TextMainBrush") : (Brush)FindResource("TextSoftBrush");
-                foreach (Path pathIcon in FindVisualChildren<Path>(nav))
+                foreach (System.Windows.Shapes.Path pathIcon in FindVisualChildren<System.Windows.Shapes.Path>(nav))
                     pathIcon.Stroke = selected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("TextDimBrush");
             }
             FrameworkElement active = page == "overview" ? (FrameworkElement)OverviewPage :
