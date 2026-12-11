@@ -130,10 +130,11 @@ jobs:
             "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
             1
           )
+          $readme = [regex]::Replace($readme, 'ASTHEN-CENTRAL-v[0-9.]+-setup\.exe', $env:INSTALLER)
           Set-Content README.md $readme -Encoding utf8
           git add desktop/update-central.json README.md
           if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: publish ASTHEN Central WPF manifest"
+            git commit -m "chore: publish ASTHEN Central WPF manifest [skip ci]"
             git push origin HEAD:main
           }
 
