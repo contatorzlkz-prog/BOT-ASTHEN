@@ -42,8 +42,8 @@ function makeMember(id, guildId, options = {}) {
 }
 
 test('mensagem de #registro deixa claro que nick é opcional para entrar e jogar', async () => {
-  const { makeRegistrationPanel } = await import('../src/ui.js');
-  const panel = makeRegistrationPanel();
+  const { makeMinecraftNickInfoPanel } = await import('../src/ui.js');
+  const panel = makeMinecraftNickInfoPanel();
   const description = panel.embeds[0].toJSON().description;
 
   assert.match(description, /opcional para entrar e jogar/i);
