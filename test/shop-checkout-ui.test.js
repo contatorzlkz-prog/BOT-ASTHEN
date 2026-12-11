@@ -23,6 +23,27 @@ test('checkout da loja tem uma única ação de confirmação', () => {
   assert.equal(buttons[3].label, 'Adicionar cupom');
 });
 
+test('catálogo e escolha do kit não exibem exigência de nick antes de finalizar', () => {
+  const embed = makePurchaseReviewEmbed({
+    minecraftNick: null,
+    kit: {
+      id: 'kit-ferro',
+      name: 'Kit_Ferro',
+      displayName: 'Kit Ferro',
+      price: 'R$ 12,90',
+      description: 'Kit para começar no servidor.',
+      itemCount: 4,
+      weeklyRemaining: 8,
+      weeklyLimit: 10
+    }
+  }).toJSON();
+
+  assert.equal(embed.fields.some(field => field.name === 'Nick Minecraft'), false);
+  const labels = makePurchaseReviewControls({ revision: 'rev12345' }).toJSON().components.map(button => button.label);
+  assert.ok(labels.includes('Finalizar compra'));
+  assert.ok(!labels.some(label => /registrar|cadastro|nick/i.test(label)));
+});
+
 test('resumo da compra mostra descrição, preço, nick e quantidade de itens', () => {
   const embed = makePurchaseReviewEmbed({
     minecraftNick: 'JogadorBedrock',
