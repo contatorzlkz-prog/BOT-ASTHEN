@@ -18,9 +18,6 @@ import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from 
 import { createPluginCatalogSynchronizer } from './plugin-catalog-sync.js';
 
 let releaseRuntimeLock = null;
-const unregisteredSweepConfirmations = new Map();
-const unregisteredSweepsInProgress = new Set();
-const UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS = 2 * 60 * 1000;
 
 function assertRuntime() {
   const major = Number(process.versions.node.split('.')[0]);
@@ -56,60 +53,24 @@ async function handleUnregisteredSweepMessage(message) {
     return;
   }
 
-  const guildId = message.guild.id;
-  const key = guildId + ':' + message.author.id;
-
-  if (unregisteredSweepsInProgress.has(guildId)) {
-    await sendUnregisteredSweepMessage(message, 'Já existe uma verificação em andamento neste servidor. Aguarde ela terminar.');
-    return;
-  }
-
-  if (command === '+desregistrados') {
-    try {
-      const stats = await sweepUnregisteredMembers(message.guild);
-      unregisteredSweepConfirmations.set(key, { createdAt: Date.now() });
-      await sendUnregisteredSweepMessage(message,
-        '**Prévia da verificação de registro**\n' +
-        '• Membros não registrados: **' + stats.unregistered + '**\n' +
-        '• Com cargo Membro que seria removido: **' + stats.roleCandidates + '**\n' +
-        '• Registros confirmados preservados: **' + stats.registered + '**\n' +
-        '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n' +
-        '• Contas de bot ignoradas: **' + stats.botsSkipped + '**\n\n' +
-        'A verificação inclui também administradores e o proprietário do servidor quando não possuem registro confirmado.\n' +
-        '**Nenhuma DM foi enviada e nenhum cargo foi alterado nesta prévia.**\n\n' +
-        'Para executar, envie +desregistrados confirmar em até 2 minutos. A ação apenas remove o cargo Membro; ninguém será expulso ou banido.'
-      );
-    } catch (error) {
-      await sendUnregisteredSweepMessage(message, 'Não foi possível preparar a prévia: ' + String(error.message || 'erro desconhecido'));
-    }
-    return;
-  }
-
-  const pending = unregisteredSweepConfirmations.get(key);
-  if (!pending || Date.now() - pending.createdAt > UNREGISTERED_SWEEP_CONFIRMATION_TTL_MS) {
-    unregisteredSweepConfirmations.delete(key);
-    await sendUnregisteredSweepMessage(message, 'A prévia não existe ou expirou. Execute +desregistrados primeiro.');
-    return;
-  }
-
-  unregisteredSweepConfirmations.delete(key);
-  unregisteredSweepsInProgress.add(guildId);
-  try {
-    const stats = await sweepUnregisteredMembers(message.guild, { execute: true });
+  if (command === '+desregistrados confirmar') {
     await sendUnregisteredSweepMessage(message,
-      '**Verificação concluída**\n' +
-      '• Membros não registrados identificados: **' + stats.unregistered + '**\n' +
-      '• DMs enviadas: **' + stats.dmsSent + '**\n' +
-      '• DMs não entregues: **' + stats.dmFailures + '**\n' +
-      '• Cargos Membro removidos: **' + stats.rolesRemoved + '**\n' +
-      '• Falhas ao remover cargo: **' + stats.roleRemovalFailures + '**\n' +
-      '• Registros antigos ambíguos preservados: **' + stats.legacySkipped + '**\n\n' +
-      'A ação não expulsa nem bane ninguém. Quem estiver sem registro pode se cadastrar em #registro.'
+      'O registro Minecraft agora é opcional. Esta ação não remove cargos nem envia mensagens aos jogadores. Use +desregistrados para consultar os números.'
+    );
+    return;
+  }
+
+  try {
+    const stats = await sweepUnregisteredMembers(message.guild);
+    await sendUnregisteredSweepMessage(message,
+      '**Jogadores sem registro**\\n' +
+      '• Com registro: **' + stats.registered + '**\\n' +
+      '• Sem registro: **' + stats.unregistered + '**\\n' +
+      '• Registros antigos não identificáveis: **' + stats.legacySkipped + '**\\n\\n' +
+      'O cadastro é opcional. Nenhum cargo foi alterado e nenhuma DM foi enviada.'
     );
   } catch (error) {
-    await sendUnregisteredSweepMessage(message, 'A execução foi interrompida: ' + String(error.message || 'erro desconhecido'));
-  } finally {
-    unregisteredSweepsInProgress.delete(guildId);
+    await sendUnregisteredSweepMessage(message, 'Não foi possível consultar os registros: ' + String(error.message || 'erro desconhecido'));
   }
 }
 
