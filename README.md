@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.25/ASTHEN-BOT-v2.25.25.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.25">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.26/ASTHEN-BOT-v2.25.26.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar ASTHEN BOT 2.25.26">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.25/ASTHEN-CENTRAL-v2.25.25-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.26/ASTHEN-CENTRAL-v2.25.26-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ A ASTHEN Central é um aplicativo opcional para Windows, feito em Rust/Tauri. El
 
 **O bot não depende da Central.** O `INICIAR.bat` funciona sozinho: ao executar manualmente, abre o CMD e inicia `node src/index.js`. A Central chama esse mesmo arquivo em segundo plano, usando o modo gerenciado para ocultar a janela. Os dois caminhos executam o mesmo bot e compartilham as pastas `data/` e `backups/` da extração; estado, fila e plugins não ficam separados entre CMD e aplicativo.
 
-O Node.js 22 ou superior e as dependências ficam instalados na própria máquina. `INSTALAR.bat` instala o Node.js quando necessário, executa `npm ci`, prepara o `.env` e registra a pasta local para a Central. As atualizações do bot preservam `.env`, `data/`, plugins e backups; as atualizações do aplicativo são separadas.
+A ASTHEN Central empacota Node.js e dependências do bot para iniciar sem exigir Node instalado globalmente. O `INICIAR.bat` ainda pode usar Node do sistema quando a pasta não tiver runtime local; `INSTALAR.bat` continua disponível para o uso independente pelo CMD. As atualizações do bot preservam `.env`, `data/`, plugins e backups; as atualizações do aplicativo são separadas.
 
 ## Instalação no Windows
 
@@ -111,4 +111,4 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.25</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.26</sub></p>
