@@ -1,8 +1,8 @@
 {
-  "sha256": "831e56b1675d6d2de83092f18a6b4a7fd1eb1f7c466454c0f37b97383eae5723",
+  "sha256": "87861c546dfe9632d5c252544b017e3eba2b375607a5d7c7834b5d3d2e5bd80a",
   "notes": "Central nativa Slint/Rust com Real Glass WebGL2 otimizado por captura reduzida.",
   "schema_version": 1,
-  "version": "2.25.29",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.29",
   "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.29/ASTHEN-CENTRAL-v2.25.29-setup.exe",
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.29"
+  "version": "2.25.29"
 }

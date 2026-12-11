@@ -114,3 +114,4 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 <p align="center"><sub>ASTHEN BOT · 2.25.29</sub></p>
 
+
