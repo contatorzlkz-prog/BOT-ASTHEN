@@ -1,6 +1,17 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.27.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.29.
 
 # Changelog
+
+## 2.25.29 — 11/12/2026 · Registro Minecraft opcional
+
+- Libera o acesso ao servidor pelo botão **Entrar sem registrar**, sem criar vínculo de nick.
+- Mantém o cadastro permanente disponível pelo botão **Registrar Minecraft** e pelo comando público `/registrar`.
+- Remove a exigência de registro para abrir a loja; o nick é solicitado somente no pedido e não é salvo como cadastro permanente.
+- Permite editar o nick no resumo da compra antes de finalizar.
+- Mantém o acesso do jogador aos próprios tickets independentemente do registro.
+- Desativa a remoção de cargos e o envio de DMs para jogadores sem registro; `+desregistrados` passa a ser somente informativo.
+- Atualiza testes e documentação para o fluxo opcional.
+
 
 
 ## 2.25.28 — 10/12/2026 · Central nativa e sincronização verificável
