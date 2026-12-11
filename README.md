@@ -102,5 +102,5 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.29</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.30</sub></p>
 
