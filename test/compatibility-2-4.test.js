@@ -22,8 +22,8 @@ test('registration panel offers registration or immediate access and renders rea
   const description = panel.embeds[0].toJSON().description;
   const buttons = panel.components[0].components.map(component => component.toJSON());
 
-  assert.ok(description.includes('\\n\\n'));
-  assert.equal(description.includes('\\\\n'), false);
+  assert.ok(description.includes('\n\n'));
+  assert.equal(description.includes('\\n'), false);
   assert.match(description, /opcional/i);
   assert.deepEqual(buttons.map(button => button.custom_id), ['registration:open', 'registration:skip']);
   assert.deepEqual(buttons.map(button => button.label), ['Registrar Minecraft', 'Entrar sem registrar']);
