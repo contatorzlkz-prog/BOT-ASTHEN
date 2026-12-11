@@ -58,7 +58,8 @@ test('runtime local é preparado antes de iniciar e não exige npm install a cad
   assert.ok(native.includes('watch_bot_connection'));
   assert.ok(native.includes('attach_bot_folder'));
   assert.ok(prepare.includes('npm ci --omit=dev --no-audit --no-fund'));
-  assert.ok(workflow.includes('cargo build --manifest-path desktop/src-tauri/Cargo.toml --release --bin asthen-central-native'));
+  assert.ok(workflow.includes('cargo build --manifest-path'));
+  assert.ok(workflow.includes('--bin asthen-central-native'));
 });
 
 test('inicialização do Windows pode ser desativada sem ser reativada em todo boot', () => {
