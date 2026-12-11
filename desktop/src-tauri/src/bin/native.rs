@@ -1935,7 +1935,7 @@ fn create_glass_webview(
     let ready_ipc = ready.clone();
     let handle = window.window_handle();
     WebViewBuilder::new()
-        .with_html(include_str!("glass-engine.html"))
+        .with_html(include_str!("../../glass-engine.html"))
         .with_bounds(Rect {
             position: LogicalPosition::new(0, 0).into(),
             size: LogicalSize::new(2, 2).into(),
