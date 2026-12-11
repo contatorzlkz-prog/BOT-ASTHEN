@@ -212,3 +212,22 @@ test('atualizador libera cópia local quando host remoto está online e baixa ex
   assert.ok(service.includes('UseShellExecute = true'));
   assert.ok(service.includes('IsBotFolder(BotPath)'));
 });
+
+test('falha de sincronização dos kits é repetida e o snapshot remoto é confirmado', () => {
+  const index = read('src/index.js');
+  const bridge = read('src/bridge.js');
+  const server = read('bot-integration/asthen-bridge.js');
+  const manager = read('src/manager-status.js');
+  const interactions = read('src/interactions.js');
+
+  assert.ok(index.includes('else if (result.failed)'));
+  assert.ok(index.includes('A sincronização será repetida.'));
+  assert.ok(index.includes('await confirmCatalogSnapshotInSupabase(result)'));
+  assert.ok(index.includes('await flushSupabaseSync()'));
+  assert.ok(index.includes('getSupabaseStatus()'));
+  assert.ok(server.includes('lastUnauthorizedRoute = String(url.pathname'));
+  assert.ok(bridge.includes('lastUnauthorizedRoute:'));
+  assert.ok(manager.includes('lastAuthErrorAt: bridge.lastUnauthorizedAt'));
+  assert.ok(interactions.includes('Autenticação recusada'));
+  assert.ok(interactions.includes('Snapshot Supabase'));
+});

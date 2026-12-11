@@ -58,6 +58,8 @@ export function getBridgeStatus() {
     queue: bridgeInstance?.queueCounts?.() || lastQueueStatus,
     oldestPendingAgeMs: bridgeInstance?.oldestPendingAgeMs?.() ?? null,
     lastPluginContactAt: bridgeInstance?.lastPluginContactAt?.() ?? null,
+    lastUnauthorizedAt: bridgeInstance?.lastUnauthorizedAt?.() ?? null,
+    lastUnauthorizedRoute: bridgeInstance?.lastUnauthorizedRoute?.() ?? null,
     pluginOnline: Boolean(
       bridgeInstance?.lastPluginContactAt?.()
       && Date.now() - bridgeInstance.lastPluginContactAt() <= 90_000
@@ -135,6 +137,8 @@ export async function startBridge({
       queueCounts: () => instance.queueCounts(),
       oldestPendingAgeMs: () => instance.oldestPendingAgeMs(),
       lastPluginContactAt: () => instance.lastPluginContactAt(),
+      lastUnauthorizedAt: () => instance.lastUnauthorizedAt(),
+      lastUnauthorizedRoute: () => instance.lastUnauthorizedRoute(),
       longPollCount: () => instance.longPollCount(),
       pendingCount: () => instance.pendingCount(),
       close: async () => {

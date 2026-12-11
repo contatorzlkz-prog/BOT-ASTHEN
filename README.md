@@ -76,7 +76,7 @@ O bot continua independente da Central. O `INICIAR.bat` permanece disponível pa
 
 1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.33-setup.exe**.
 2. Abra a Central e vincule a pasta local do ASTHEN BOT, caso ainda não esteja vinculada.
-3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.31**.
+3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.32**.
 
 ### Bot e Minecraft no mesmo PC host
 
@@ -91,7 +91,7 @@ bridge:
     url: "http://127.0.0.1:8787"
 ```
 
-O valor de `bridge.secret` precisa ser igual ao `DKB_SECRET` do `.env` do bot. Com os dois processos no mesmo computador, não é necessário túnel, domínio público nem abertura de porta no roteador.
+O valor de `bridge.secret` precisa ser igual ao `DKB_SECRET` do `.env` do bot. Com os dois processos no mesmo computador, não é necessário túnel, domínio público nem abertura de porta no roteador. O `bridge.poll.url` de exemplo do plugin precisa ser substituído por `http://127.0.0.1:8787`; se continuar como `https://SEU-BOT.exemplo.com`, o plugin não inicia o polling.
 
 Ao atualizar, preserve os arquivos `.env`, `data/` e `backups/`. Eles guardam credenciais, configurações, registros e a fila persistente.
 
@@ -105,7 +105,7 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 **Nota de desenvolvimento:** Claude foi utilizado exclusivamente como apoio pontual para identificar e corrigir bugs.
 
-<p align="center"><sub>ASTHEN BOT · 2.25.30</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.32</sub></p>
 
 
 

@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
-import { flushSupabaseSync, getNextBrasiliaSundayAt, releaseWeeklyKitStock } from './supabase.js';
+import { flushSupabaseSync, getNextBrasiliaSundayAt, getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
@@ -698,6 +698,41 @@ async function main() {
     }
   });
 
+  async function confirmCatalogSnapshotInSupabase(result) {
+    if (!result || result.invalid || result.deferred || result.failed || Number(result.synchronizedGuilds) <= 0) return false;
+
+    let database;
+    try {
+      database = getSupabaseStatus();
+    } catch (error) {
+      console.error('[Asthen Supabase] Não foi possível verificar a configuração antes de salvar o catálogo:', error.message);
+      return false;
+    }
+    if (!database.enabled) {
+      console.warn('[Asthen Supabase] O catálogo do plugin foi processado localmente, mas a integração Supabase está desativada.');
+      return false;
+    }
+
+    const saved = await flushSupabaseSync();
+    let latest;
+    try { latest = getSupabaseStatus(); } catch { latest = database; }
+    if (!saved) {
+      console.error(
+        '[Asthen Supabase] O catálogo foi salvo em data/state.json, mas o snapshot remoto não foi confirmado: ' +
+        String(latest.lastError || 'a sincronização inicial do Supabase ainda não está pronta.')
+      );
+      return false;
+    }
+
+    console.info(
+      '[Asthen Supabase] Snapshot do catálogo confirmado · ' +
+      Number(result.acceptedCount || 0) + ' kit(s) aceito(s), ' +
+      Number(result.rejectedCount || 0) + ' rejeitado(s), ' +
+      Number(result.synchronizedGuilds || 0) + ' servidor(es).'
+    );
+    return true;
+  }
+
   function retryPendingCatalogSync() {
     if (catalogRetryTimer) return;
     catalogRetryTimer = setInterval(async () => {
@@ -710,6 +745,9 @@ async function main() {
       try {
         const result = await catalogSync.flush();
         if (!result.deferred && !catalogSync.hasPending()) {
+          if (!result.invalid && !result.failed) {
+            await confirmCatalogSnapshotInSupabase(result);
+          }
           clearInterval(catalogRetryTimer);
           catalogRetryTimer = null;
         }
@@ -723,7 +761,10 @@ async function main() {
   client.once(Events.ClientReady, async readyClient => {
     console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
     const initialCatalog = await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
-    if (initialCatalog.deferred || catalogSync.hasPending()) retryPendingCatalogSync();
+    if (initialCatalog.deferred || initialCatalog.failed || catalogSync.hasPending()) retryPendingCatalogSync();
+    else if (!initialCatalog.invalid && Number(initialCatalog.synchronizedGuilds) > 0) {
+      await confirmCatalogSnapshotInSupabase(initialCatalog);
+    }
     await measureSlowTask('reconciliação dos painéis', () => refreshConfiguredPanels(readyClient));
     for (const guild of readyClient.guilds.cache.values()) {
       try {
@@ -884,9 +925,12 @@ async function main() {
         if (result.invalid) {
           console.error('[Asthen Catálogo] O plugin enviou um formato de kit inválido; o último catálogo válido foi preservado.');
         } else if (result.failed) {
-          console.error('[Asthen Catálogo] Alguns kits foram recebidos, mas não puderam ser salvos em todos os servidores.');
+          console.error('[Asthen Catálogo] Alguns kits foram recebidos, mas não puderam ser salvos em todos os servidores. A sincronização será repetida.');
+          retryPendingCatalogSync();
         } else if (result.deferred) {
           retryPendingCatalogSync();
+        } else {
+          await confirmCatalogSnapshotInSupabase(result);
         }
         if (Number(result.rejectedCount) > 0) {
           console.warn('[Asthen Catálogo] ' + result.rejectedCount + ' kit(s) ignorados por nome incompatível com a integração.');

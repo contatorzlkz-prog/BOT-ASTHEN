@@ -1,6 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.31.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.32.
 
 # Changelog
+
+## 2.25.32 — 11/12/2026 · Persistência do catálogo Minecraft
+
+- Repete a sincronização do catálogo quando algum servidor Discord falha ao receber o snapshot do plugin.
+- Aguarda a confirmação do snapshot `asthen_bot_state` no Supabase após o catálogo ser processado localmente.
+- Registra separadamente catálogo salvo localmente e falha/confirmacão do snapshot remoto.
+- Publica no estado compartilhado horário e rota da última autenticação recusada da Bridge, sem expor o segredo.
+- Amplia `/minecraft status` para distinguir ausência de contato de segredo incorreto e mostrar a última confirmação do Supabase.
 
 ## 2.25.31 — 11/12/2026 · Resumo operacional de tickets
 

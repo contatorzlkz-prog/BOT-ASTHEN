@@ -89,6 +89,8 @@ function startBridge(opts) {
   const pendingPulls = new Set();
   let lastKits = [];
   let lastPluginContactAt = null;
+  let lastUnauthorizedAt = null;
+  let lastUnauthorizedRoute = null;
   let closing = false;
   let lastUnauthorizedWarningAt = 0;
 
@@ -570,6 +572,8 @@ function startBridge(opts) {
       if (!match || !safeEqual(match[1].trim(), token)) {
         if (!checkRateLimit(req, res, url.pathname, 'unauthenticated')) return;
         const now = Date.now();
+        lastUnauthorizedAt = new Date(now).toISOString();
+        lastUnauthorizedRoute = String(url.pathname || '').slice(0, 120);
         // A public tunnel may receive scanners or a plugin still using an old
         // secret. Keep the first warning but avoid flooding the Windows console.
         if (now - lastUnauthorizedWarningAt >= 60_000) {
@@ -581,6 +585,10 @@ function startBridge(opts) {
       if (!checkRateLimit(req, res, url.pathname, 'authenticated')) return;
 
       lastPluginContactAt = Date.now();
+      // A valid authenticated request proves that the plugin and bot now share
+      // the same secret; clear any stale authentication diagnostic.
+      lastUnauthorizedAt = null;
+      lastUnauthorizedRoute = null;
       if (req.method === 'GET' && url.pathname === '/plugin/v1/pull') {
         const rawLimit = url.searchParams.get('limit') || '5';
         const parsedLimit = Number.parseInt(rawLimit, 10);
@@ -804,6 +812,8 @@ function startBridge(opts) {
     queueCounts,
     oldestPendingAgeMs,
     lastPluginContactAt: () => lastPluginContactAt,
+    lastUnauthorizedAt: () => lastUnauthorizedAt,
+    lastUnauthorizedRoute: () => lastUnauthorizedRoute,
     getJob: requestId => {
       const job = jobs.get(requestId);
       return job ? clone(job) : null;

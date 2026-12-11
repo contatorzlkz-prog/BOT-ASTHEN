@@ -95,7 +95,9 @@ export function startManagerStatusPublisher(
           listedKitCount: Math.max(0, Number(catalog.visibleCount) || 0),
           forSaleKitCount: Math.max(0, Number(catalog.saleableCount) || 0),
           lastContactAt: bridge.lastPluginContactAt || null,
-          lastSyncAt: bridge.lastKitsSyncAt || null
+          lastSyncAt: bridge.lastKitsSyncAt || null,
+          lastAuthErrorAt: bridge.lastUnauthorizedAt || null,
+          lastAuthErrorRoute: bridge.lastUnauthorizedRoute || null
         }
       };
 

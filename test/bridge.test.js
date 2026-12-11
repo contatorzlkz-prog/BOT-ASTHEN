@@ -351,6 +351,28 @@ test('SUCCESS e PENDING são aceitos e mapeados para o ciclo interno correto', a
   }
 });
 
+test('recusa segredo incorreto com diagnóstico e limpa alerta após contato autenticado', async () => {
+  const before = getBridgeStatus();
+  const rejected = await fetch(baseUrl + '/plugin/v1/kits', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer segredo-incorreto', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kits: [] })
+  });
+  assert.equal(rejected.status, 401);
+
+  const failure = getBridgeStatus();
+  assert.ok(failure.lastUnauthorizedAt, 'registra quando houve a recusa');
+  assert.equal(failure.lastUnauthorizedRoute, '/plugin/v1/kits');
+  assert.equal(failure.lastPluginContactAt, before.lastPluginContactAt, 'request recusada não é contato autenticado');
+
+  const accepted = await fetch(baseUrl + '/plugin/v1/pull?limit=1', { headers: authHeaders() });
+  assert.equal(accepted.status, 204);
+  const recovered = getBridgeStatus();
+  assert.equal(recovered.lastUnauthorizedAt, null, 'remove o diagnóstico depois da autenticação correta');
+  assert.equal(recovered.lastUnauthorizedRoute, null);
+  assert.ok(recovered.lastPluginContactAt, 'marca o contato válido');
+});
+
 test('a API aplica rate limit por IP e informa quando tentar novamente', async () => {
   let limited = null;
   for (let index = 0; index < 190; index += 1) {
@@ -365,3 +387,5 @@ test('a API aplica rate limit por IP e informa quando tentar novamente', async (
   assert.equal((await limited.json()).status, 'RATE_LIMITED');
   assert.ok(Number(limited.headers.get('retry-after')) >= 1);
 });
+
+

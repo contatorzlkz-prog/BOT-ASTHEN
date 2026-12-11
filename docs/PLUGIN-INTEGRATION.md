@@ -1,6 +1,6 @@
-# Integração — BOT-ASTHEN 2.25.13 + DiscordKitBridge 1.6.0
+# Integração — BOT-ASTHEN 2.25.32 + DiscordKitBridge
 
-Este é o procedimento atual conferido com o código do BOT-ASTHEN 2.25.13 e com o código/configuração do DiscordKitBridge 1.6.0. Os procedimentos de versões antigas ficam separados no fim do documento.
+Este é o procedimento atual para a Bridge incluída no BOT-ASTHEN 2.25.32 e o DiscordKitBridge. Os procedimentos de versões antigas ficam separados no fim do documento.
 
 ## 1. Arquitetura atual
 
@@ -25,7 +25,7 @@ O código atual do DiscordKitBridge usa Paper 26.3 e Java 25. Para entregar kits
 
 O segredo precisa continuar igual nos dois lados. Preserve o `.env` ao atualizar o bot; não gere uma chave nova sem atualizar também a configuração do plugin.
 
-## 3. Configuração atual do DiscordKitBridge 1.6.0
+## 3. Configuração do DiscordKitBridge
 
 O modo recomendado é `poll`: o servidor Paper não precisa abrir uma porta de entrada para o bot. No `config.yml` do plugin, confira estes campos:
 
@@ -50,6 +50,16 @@ Com o bot e o servidor Paper na mesma máquina, use a URL local `http://127.0.0.
 No código atual do plugin, `long-poll.enabled` é habilitado por padrão. A consulta usa `wait-seconds: 20`; o bot aceita `wait_ms` até 25.000 ms. O `http-timeout` precisa ser maior que o tempo de espera; 35 segundos é a configuração recomendada. `connect-timeout: 10` limita o estabelecimento da conexão.
 
 O bot e o servidor Paper precisam permanecer online. Para a instalação no mesmo PC host, não inicie nenhum túnel: a conexão loopback é direta. O túnel HTTPS é somente uma alternativa para quando o plugin precisar alcançar o bot por outra rede.
+
+## Diagnóstico quando a loja não recebe kits
+
+1. No mesmo PC host, confirme `bridge.enabled: true`, `bridge.mode: "poll"` e `bridge.poll.url: "http://127.0.0.1:8787"`. O endereço `https://SEU-BOT.exemplo.com` é apenas um placeholder; o plugin não inicia o polling enquanto ele permanecer assim.
+2. Confirme que `bridge.secret` no arquivo `plugins/DiscordKitBridge/config.yml` é exatamente o `DKB_SECRET` no `.env` do bot. Não envie essa chave por Discord ou prints.
+3. Reinicie/recarregue o plugin com `/dk reload` e consulte `/minecraft status` no bot.
+4. Se o status mostrar **Autenticação recusada**, o plugin alcançou a API, mas o segredo está diferente. Se mostrar **Aguardando primeiro contato**, o Paper ainda não alcançou a Bridge: confira URL, processo do bot, porta e se os dois programas estão no mesmo computador.
+5. Quando o plugin envia a lista, o bot grava primeiro em `data/state.json` e depois espera a confirmação do snapshot `asthen_bot_state` no Supabase. Falhas temporárias em um servidor Discord são repetidas; um erro do Supabase aparece no log `[Asthen Supabase]`.
+
+O endpoint público `/healthz` confirma apenas que a API está viva; ele não confirma que o plugin autenticou ou enviou a lista de kits.
 
 ## 4. Kits e loja Bedrock
 
@@ -132,7 +142,7 @@ A reserva semanal ocorre quando um administrador aprova a compra no Discord, nã
 
 ## 8. Procedimentos legados — não usar em instalações atuais
 
-Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.13 + DiscordKitBridge 1.6.0.
+Esta seção preserva contexto para servidores que ainda executam versões antigas; não representa a configuração recomendada para BOT-ASTHEN 2.25.32 + DiscordKitBridge.
 
 ### Plugin 1.2.0: polling tradicional
 

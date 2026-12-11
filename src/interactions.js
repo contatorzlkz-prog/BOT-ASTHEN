@@ -2098,15 +2098,34 @@ async function handleBridgeCommand(interaction) {
     );
   const lastContact = status.lastPluginContactAt
     ? new Date(status.lastPluginContactAt).toLocaleString('pt-BR')
-    : 'Ainda não houve contato nesta execução.';
+    : 'Ainda não houve contato autenticado nesta execução.';
   const oldest = status.oldestPendingAgeMs === null || status.oldestPendingAgeMs === undefined
     ? 'Nenhum pedido aguardando.'
     : Math.floor(status.oldestPendingAgeMs / 1000) + ' s';
+  const lastSnapshot = database.lastSyncedAt
+    ? new Date(database.lastSyncedAt).toLocaleString('pt-BR')
+    : 'Ainda não confirmado';
   embed.addFields(
     { name: 'Último contato', value: lastContact, inline: true },
     { name: 'Pedido mais antigo', value: oldest, inline: true },
-    { name: 'Última sincronização', value: status.lastKitsSyncAt ? String(status.lastKitsSyncAt) : 'Aguardando sincronização', inline: true }
+    { name: 'Última sincronização de kits', value: status.lastKitsSyncAt ? String(status.lastKitsSyncAt) : 'Aguardando sincronização', inline: true },
+    { name: 'Snapshot Supabase', value: !database.enabled ? 'Desativado' : database.snapshotReadReady ? lastSnapshot : 'Aguardando leitura inicial', inline: true }
   );
+  if (status.lastUnauthorizedAt) {
+    const rejectedAt = new Date(status.lastUnauthorizedAt).toLocaleString('pt-BR');
+    const route = String(status.lastUnauthorizedRoute || 'rota não identificada').slice(0, 100);
+    embed.addFields({
+      name: 'Autenticação recusada',
+      value: 'O plugin chegou à Bridge, mas o segredo foi recusado em ' + route + ' (' + rejectedAt + '). Confira se bridge.secret no config.yml é exatamente igual a DKB_SECRET no .env do bot. O segredo não é exibido aqui.',
+      inline: false
+    });
+  } else if (!status.lastPluginContactAt) {
+    embed.addFields({
+      name: 'Diagnóstico de conexão',
+      value: 'Nenhuma chamada autenticada chegou à Bridge. No mesmo PC, confira bridge.enabled: true, bridge.mode: "poll" e bridge.poll.url: "http://127.0.0.1:8787". Se o Paper estiver em outro computador, 127.0.0.1 não aponta para o PC do bot.',
+      inline: false
+    });
+  }
   if (kitLines.length) embed.addFields({ name: 'Itens no catálogo', value: kitLines.join('\n').slice(0, 1000), inline: false });
   if (catalog.hiddenCount > 0) {
     embed.addFields({ name: 'Ocultos da loja', value: String(catalog.hiddenCount) + ' kit(s) retirados do catálogo pelo administrador.', inline: true });
