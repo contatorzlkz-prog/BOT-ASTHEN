@@ -77,7 +77,7 @@ test('loja oferece kit direto e checkout usa um seletor compacto de plataforma',
   const shopMenu = shopPanel.components[0].components[0].toJSON();
   assert.equal(shopMenu.custom_id, 'shop:select:0');
   assert.equal(shopMenu.type, 3);
-  assert.equal(shopPanel.embeds[0].data.title, 'ASTHEN · Loja de Kits');
+  assert.equal(shopPanel.embeds[0].data.title, 'ASTHEN · Loja Minecraft');
 
   const platformRows = makePlatformControls({ revision: 'rev12345' }).map(row => row.toJSON());
   assert.deepEqual(platformRows[0].components[0].options.map(option => option.value), ['bedrock', 'java']);
