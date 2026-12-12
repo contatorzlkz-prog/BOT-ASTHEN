@@ -85,6 +85,12 @@ function normalizeVisibleText(value) {
     .replace(/\\t/g, '\t');
 }
 
+function displayMinecraftNick(value, platform = 'bedrock') {
+  const nick = String(value || '').trim().replace(/^\\++/, '');
+  if (!nick) return '—';
+  return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
+}
+
 function canBuyKit(kit) {
   return kit?.enabled !== false
     && kit?.manuallyUnavailable !== true
@@ -404,7 +410,10 @@ export function makePurchaseReviewEmbed(draft) {
     fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
   }
   if (draft.minecraftNick) {
-    fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick), inline: true });
+    fields.push({ name: 'Nick Minecraft', value: displayMinecraftNick(draft.minecraftNick, draft.platform), inline: true });
+  }
+  if (draft.platform) {
+    fields.push({ name: 'Plataforma', value: draft.platform === 'java' ? 'Java' : 'Bedrock', inline: true });
   }
 
   const embed = new EmbedBuilder()
@@ -476,7 +485,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     .addFields(
       { name: 'Kit', value: displayKitName(kit), inline: true },
       { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
-      { name: 'Nick Minecraft', value: String(minecraftNick || 'Não cadastrado'), inline: true }
+      { name: 'Nick Minecraft', value: minecraftNick ? displayMinecraftNick(minecraftNick, platform) : 'Não cadastrado', inline: true }
     );
   if (coupon) {
     embed.addFields(
@@ -688,8 +697,8 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
       { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
       { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
-      { name: 'Nick Minecraft', value: String(ticket.minecraftNick || '—'), inline: true },
-      { name: 'Edição', value: 'Bedrock', inline: true },
+      { name: 'Nick Minecraft', value: displayMinecraftNick(ticket.minecraftNick, ticket.platform), inline: true },
+      { name: 'Edição', value: ticket.platform === 'java' ? 'Java' : 'Bedrock', inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
       ...(ticket.couponCode ? [
