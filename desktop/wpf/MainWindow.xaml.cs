@@ -110,6 +110,10 @@ namespace AsthenCentral
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            Rect workArea = SystemParameters.WorkArea;
+            Width = Math.Max(900, Math.Min(1440, workArea.Width * 0.94));
+            Height = Math.Max(580, Math.Min(900, workArea.Height * 0.94));
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
             try
             {
                 await service.PrepareAsync();
@@ -575,6 +579,9 @@ namespace AsthenCentral
             MemoryValue.Text = data.MemoryMb + " MB";
             CpuLargeValue.Text = data.CpuPercent + "%";
             MemoryLargeValue.Text = data.MemoryMb + " MB";
+            bool hasProcessMetrics = !String.IsNullOrWhiteSpace(data.CpuPercent) && data.CpuPercent != "—";
+            CpuChartEmptyText.Visibility = hasProcessMetrics ? Visibility.Collapsed : Visibility.Visible;
+            MemoryChartEmptyText.Visibility = hasProcessMetrics ? Visibility.Collapsed : Visibility.Visible;
             ServerCountLarge.Text = data.GuildCount;
             DeliveryPendingLarge.Text = data.PendingCount;
             SaleableKitsLarge.Text = data.SaleableKits;
