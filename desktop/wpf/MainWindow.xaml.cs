@@ -549,11 +549,11 @@ namespace AsthenCentral
             HeaderStatus.Text = badge;
             HostSourceLabel.Text = data.Remote ? "HOST REMOTO" : (data.LocalControl ? "HOST LOCAL" : "LOCAL");
             UpdatedText.Text = "Atualizado " + DateTime.Now.ToString("HH:mm:ss");
-            HeroState.Text = data.Remote
+            HeroState.Text = "Bot · " + (data.Remote
                 ? (active ? "Conectado em outro computador" : "Processo remoto ativo · Discord conectando")
                 : data.LocalControl
                     ? (active ? "Conectado ao Discord neste computador" : "Processo ativo · aguardando Discord")
-                    : (active ? "Conectado ao Discord" : "Pronto para iniciar");
+                    : (active ? "Conectado ao Discord" : "Pronto para iniciar"));
             BotVersionLabel.Text = "v" + (String.IsNullOrWhiteSpace(data.BotVersion) ? "—" : data.BotVersion);
             HostBadge.Background = active ? new SolidColorBrush(Color.FromRgb(25, 76, 61)) :
                 connected ? new SolidColorBrush(Color.FromRgb(77, 61, 35)) :
@@ -852,13 +852,63 @@ namespace AsthenCentral
         }
         private void SaveServerConfig_Click(object sender, RoutedEventArgs e)
         {
-            try { if(String.IsNullOrWhiteSpace(ServerDirectoryBox.Text)||String.IsNullOrWhiteSpace(ServerJarBox.Text)||!Regex.IsMatch(ServerXmsBox.Text, @"^\\d{1,3}[MG]$", RegexOptions.IgnoreCase)||!Regex.IsMatch(ServerXmxBox.Text, @"^\\d{1,3}[MG]$", RegexOptions.IgnoreCase)) throw new InvalidOperationException("Confira a pasta, o JAR e as memórias (ex.: 2G e 4G)."); Directory.CreateDirectory(Path.GetDirectoryName(serverConfigPath)); File.WriteAllText(serverConfigPath,new JavaScriptSerializer().Serialize(new Dictionary<string,string>{{"dir",Path.GetFullPath(ServerDirectoryBox.Text)},{"jar",Path.GetFileName(ServerJarBox.Text)},{"java",ServerJavaBox.Text.Trim()},{"xms",ServerXmsBox.Text.ToUpperInvariant()},{"xmx",ServerXmxBox.Text.ToUpperInvariant()}})); ShowToast("Configuração salva."); } catch(Exception ex){ShowToast(ex.Message);}
+            if (TrySaveServerConfig()) ShowToast("Configuração salva.");
+        }
+
+        private bool TrySaveServerConfig()
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(ServerDirectoryBox.Text)
+                    || String.IsNullOrWhiteSpace(ServerJarBox.Text)
+                    || String.IsNullOrWhiteSpace(ServerJavaBox.Text)
+                    || !Regex.IsMatch(ServerXmsBox.Text, @"^\d{1,3}[MG]$", RegexOptions.IgnoreCase)
+                    || !Regex.IsMatch(ServerXmxBox.Text, @"^\d{1,3}[MG]$", RegexOptions.IgnoreCase))
+                    throw new InvalidOperationException("Confira a pasta, o JAR, o Java e as memórias (ex.: 2G e 4G).");
+                Directory.CreateDirectory(Path.GetDirectoryName(serverConfigPath));
+                File.WriteAllText(serverConfigPath, new JavaScriptSerializer().Serialize(new Dictionary<string, string>
+                {
+                    { "dir", Path.GetFullPath(ServerDirectoryBox.Text) },
+                    { "jar", Path.GetFileName(ServerJarBox.Text) },
+                    { "java", ServerJavaBox.Text.Trim() },
+                    { "xms", ServerXmsBox.Text.ToUpperInvariant() },
+                    { "xmx", ServerXmxBox.Text.ToUpperInvariant() }
+                }));
+                return true;
+            }
+            catch (Exception ex) { ShowToast(ex.Message); return false; }
         }
         private void ChooseServerFolder_Click(object sender, RoutedEventArgs e) { using(Forms.FolderBrowserDialog d=new Forms.FolderBrowserDialog()){d.Description="Selecione a pasta do servidor Paper";if(d.ShowDialog()==Forms.DialogResult.OK)ServerDirectoryBox.Text=d.SelectedPath;} }
         private void StartServer_Click(object sender, RoutedEventArgs e)
         {
-            try { SaveServerConfig_Click(sender,e); if(!Directory.Exists(ServerDirectoryBox.Text))throw new InvalidOperationException("Pasta do servidor não encontrada."); string jar=Path.GetFileName(ServerJarBox.Text);if(!File.Exists(Path.Combine(ServerDirectoryBox.Text,jar)))throw new InvalidOperationException("Arquivo JAR não encontrado na pasta selecionada."); var p=new Process{StartInfo=new ProcessStartInfo{FileName=ServerJavaBox.Text.Trim(),Arguments="-Xms"+ServerXmsBox.Text+" -Xmx"+ServerXmxBox.Text+" -jar \\\""+jar+"\\\" nogui",WorkingDirectory=ServerDirectoryBox.Text,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true},EnableRaisingEvents=true};p.OutputDataReceived+=(s,a)=>{if(a.Data!=null)Dispatcher.BeginInvoke(new Action(()=>AddServerLine(a.Data)));};p.ErrorDataReceived+=(s,a)=>{if(a.Data!=null)Dispatcher.BeginInvoke(new Action(()=>AddServerLine("[erro] "+a.Data)));};p.Exited+=(s,a)=>Dispatcher.BeginInvoke(new Action(UpdateServerState));if(!p.Start())throw new InvalidOperationException("Java não iniciou.");serverProcess=p;p.BeginOutputReadLine();p.BeginErrorReadLine();UpdateServerState();}
-            catch(Exception ex){ShowToast(ex.Message);AppendActivity("Servidor: "+ex.Message);}
+            try
+            {
+                if (serverProcess != null && !serverProcess.HasExited)
+                    throw new InvalidOperationException("O servidor já está em execução.");
+                if (!TrySaveServerConfig()) return;
+                if (!Directory.Exists(ServerDirectoryBox.Text)) throw new InvalidOperationException("Pasta do servidor não encontrada.");
+                string jar = Path.GetFileName(ServerJarBox.Text);
+                if (!File.Exists(Path.Combine(ServerDirectoryBox.Text, jar))) throw new InvalidOperationException("Arquivo JAR não encontrado na pasta selecionada.");
+                Process p = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = ServerJavaBox.Text.Trim(),
+                        Arguments = "-Xms" + ServerXmsBox.Text + " -Xmx" + ServerXmxBox.Text + " -jar \\"" + jar + "\\" nogui",
+                        WorkingDirectory = ServerDirectoryBox.Text,
+                        UseShellExecute = false, CreateNoWindow = true,
+                        RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+                    },
+                    EnableRaisingEvents = true
+                };
+                p.OutputDataReceived += (senderProcess, args) => { if (args.Data != null) Dispatcher.BeginInvoke(new Action(() => AddServerLine(args.Data))); };
+                p.ErrorDataReceived += (senderProcess, args) => { if (args.Data != null) Dispatcher.BeginInvoke(new Action(() => AddServerLine("[erro] " + args.Data))); };
+                p.Exited += (senderProcess, args) => Dispatcher.BeginInvoke(new Action(UpdateServerState));
+                if (!p.Start()) throw new InvalidOperationException("Java não iniciou.");
+                serverProcess = p;
+                p.BeginOutputReadLine(); p.BeginErrorReadLine(); UpdateServerState();
+            }
+            catch (Exception ex) { ShowToast(ex.Message); AppendActivity("Servidor: " + ex.Message); }
         }
         private void AddServerLine(string line){ServerConsoleList.Items.Add(line);while(ServerConsoleList.Items.Count>1000)ServerConsoleList.Items.RemoveAt(0);ServerConsoleList.ScrollIntoView(line);}
         private void UpdateServerState()
