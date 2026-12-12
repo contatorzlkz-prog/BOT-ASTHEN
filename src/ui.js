@@ -92,13 +92,21 @@ function displayMinecraftNick(value, platform = 'bedrock') {
 }
 
 function canBuyKit(kit) {
-  return kit?.enabled !== false
+  return kit?.enabled === true
+    && kit?.pluginEnabled === true
+    && kit?.storeVisible !== false
     && kit?.manuallyUnavailable !== true
     && kit?.missingFromPlugin !== true
     && kit?.pluginForSale === true
     && kit?.forSale === true
+    && Number.isSafeInteger(kit?.priceCents)
+    && kit.priceCents > 0
     && (isPermanentBackpackProduct(kit)
       || !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0));
+}
+
+export function filterAvailableShopKits(kits = []) {
+  return kits.filter(canBuyKit);
 }
 
 export function makeMinecraftNickInfoPanel() {
@@ -155,8 +163,8 @@ export function makeShopPanel(guildConfig = {}) {
 
 export function makeCatalogMenu(kits = [], page = 0) {
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
-  const sorted = [...kits]
-    .sort((a, b) => Number(canBuyKit(b)) - Number(canBuyKit(a)));
+  const sorted = filterAvailableShopKits(kits)
+    .sort((a, b) => displayKitName(a).localeCompare(displayKitName(b), 'pt-BR'));
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(totalPages - 1, Math.max(0, Number.isInteger(page) ? page : 0));
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
@@ -178,8 +186,6 @@ export function makeCatalogMenu(kits = [], page = 0) {
   menu.addOptions(listed.map(kit => {
       const permanentBackpack = isPermanentBackpackProduct(kit);
       const hasWeeklyStock = !permanentBackpack && Number.isInteger(kit.weeklyRemaining);
-      const soldOut = hasWeeklyStock && kit.weeklyRemaining <= 0;
-      const available = canBuyKit(kit);
       const weeklyLimit = Number.isInteger(kit.weeklyLimit) && kit.weeklyLimit > 0
         ? kit.weeklyLimit : 10;
       const stockDescription = permanentBackpack
@@ -187,22 +193,10 @@ export function makeCatalogMenu(kits = [], page = 0) {
         : hasWeeklyStock
           ? Math.max(0, kit.weeklyRemaining) + '/' + weeklyLimit + ' disponíveis'
           : '';
-      const priceDescription = String(kit.price || 'Preço indisponível');
-      const reason = soldOut
-        ? 'Limite semanal atingido · ' + stockDescription + ' · volta domingo 00h'
-        : kit.missingFromPlugin
-          ? 'Removido do servidor'
-          : kit.manuallyUnavailable
-            ? 'Indisponível pela equipe'
-            : kit.pluginEnabled === false || kit.enabled === false
-              ? 'Indisponível no servidor'
-              : kit.pluginForSale !== true
-                ? (kit.priceCents ? 'Venda pausada' : 'Preço indisponível')
-                : priceDescription + (stockDescription ? ' · ' + stockDescription : '');
+      const priceDescription = String(kit.price);
       return {
-        label: (soldOut ? 'Esgotado · ' : available ? '' : 'Indisponível · ')
-          .concat(displayKitName(kit)).slice(0, 100),
-        description: reason.slice(0, 100),
+        label: displayKitName(kit).slice(0, 100),
+        description: (priceDescription + (stockDescription ? ' · ' + stockDescription : '')).slice(0, 100),
         value: String(kit.id)
       };
     }));
