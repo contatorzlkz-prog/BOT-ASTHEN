@@ -1,6 +1,15 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.39.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.40.
 
 # Changelog
+
+## 2.25.40 — 12/12/2026 · Checkout e histórico confiável
+
+- A seleção Java/Bedrock apenas salva a escolha; o ticket só começa após **Continuar**.
+- Mantém a identificação Minecraft e sincroniza o apelido Discord com `+Nick` no Bedrock e `Nick` no Java, normalizando prefixos repetidos.
+- Transcrições curtas ou vazias não são publicadas; tickets sem conteúdo suficiente permanecem abertos para consulta.
+- Preserva no HTML os registros de pagamento e decisões administrativas e diferencia jogador, equipe e bot.
+- Adiciona testes de regressão para plataforma, prefixos e retenção de transcrições.
+
 
 ## 2.25.39 — 12/12/2026 · Loja e confirmação segura de pedidos
 
