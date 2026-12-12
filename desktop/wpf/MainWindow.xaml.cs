@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Web.Script.Serialization;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -52,6 +54,8 @@ namespace AsthenCentral
         private bool suppressAutostart;
         private bool refreshBusy;
         private bool actionBusy;
+        private Process serverProcess;
+        private string serverConfigPath;
         private bool toastVisible;
         private string activePage = "overview";
         private readonly Brush successBrush = new SolidColorBrush(Color.FromRgb(72, 211, 160));
@@ -97,6 +101,8 @@ namespace AsthenCentral
             CpuLargeChart.SizeChanged += delegate { DrawAllCharts(); };
             MemoryLargeChart.SizeChanged += delegate { DrawAllCharts(); };
 
+            serverConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "br.com.asthen.central", "server-config.json");
+            LoadServerConfig();
             ShowPage("overview");
         }
 
@@ -456,16 +462,17 @@ namespace AsthenCentral
             ActivityPage.Visibility = page == "activity" ? Visibility.Visible : Visibility.Collapsed;
             SettingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
             UpdatesPage.Visibility = page == "updates" ? Visibility.Visible : Visibility.Collapsed;
+            ServerPage.Visibility = page == "server" ? Visibility.Visible : Visibility.Collapsed;
 
             PageHeading.Text = page == "overview" ? "Visão geral" :
                 page == "orders" ? "Pedidos" :
                 page == "tickets" ? "Tickets" :
                 page == "performance" ? "Desempenho" :
                 page == "activity" ? "Atividade" :
-                page == "settings" ? "Configurações" : "Atualizações";
+                page == "settings" ? "Configurações" : page == "server" ? "Servidor Minecraft" : "Atualizações";
 
             Button[] navButtons = { NavOverview };
-            foreach (Button nav in FindVisualChildren<Button>(this).Where(b => b.Tag is string && new[] { "overview", "orders", "tickets", "performance", "activity", "settings", "updates" }.Contains((string)b.Tag)))
+            foreach (Button nav in FindVisualChildren<Button>(this).Where(b => b.Tag is string && new[] { "overview", "orders", "tickets", "performance", "activity", "settings", "updates", "server" }.Contains((string)b.Tag)))
             {
                 bool selected = String.Equals(Convert.ToString(nav.Tag), page, StringComparison.Ordinal);
                 nav.Background = selected ? new SolidColorBrush(Color.FromRgb(27, 58, 80)) : Brushes.Transparent;
@@ -478,7 +485,7 @@ namespace AsthenCentral
                 page == "tickets" ? TicketsPage :
                 page == "performance" ? PerformancePage :
                 page == "activity" ? ActivityPage :
-                page == "settings" ? SettingsPage : UpdatesPage;
+                page == "server" ? ServerPage : page == "settings" ? SettingsPage : UpdatesPage;
             active.Opacity = 0.72;
             active.RenderTransform = new TranslateTransform(0, 7);
             DoubleAnimation fade = new DoubleAnimation(0.72, 1, TimeSpan.FromMilliseconds(190));
@@ -815,6 +822,28 @@ namespace AsthenCentral
                 UpdateUpdateButtons();
             }
         }
+
+        private void LoadServerConfig()
+        {
+            ServerDirectoryBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MinecraftServer");
+            try { var data = new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(File.ReadAllText(serverConfigPath)); if(data!=null){ServerDirectoryBox.Text=data.ContainsKey("dir")?data["dir"]:ServerDirectoryBox.Text; ServerJarBox.Text=data.ContainsKey("jar")?data["jar"]:"paper.jar"; ServerJavaBox.Text=data.ContainsKey("java")?data["java"]:"java"; ServerXmsBox.Text=data.ContainsKey("xms")?data["xms"]:"2G"; ServerXmxBox.Text=data.ContainsKey("xmx")?data["xmx"]:"4G";} } catch { }
+            UpdateServerState();
+        }
+        private void SaveServerConfig_Click(object sender, RoutedEventArgs e)
+        {
+            try { if(String.IsNullOrWhiteSpace(ServerDirectoryBox.Text)||String.IsNullOrWhiteSpace(ServerJarBox.Text)||!Regex.IsMatch(ServerXmsBox.Text, @"^\\d{1,3}[MG]$", RegexOptions.IgnoreCase)||!Regex.IsMatch(ServerXmxBox.Text, @"^\\d{1,3}[MG]$", RegexOptions.IgnoreCase)) throw new InvalidOperationException("Confira a pasta, o JAR e as memórias (ex.: 2G e 4G)."); Directory.CreateDirectory(Path.GetDirectoryName(serverConfigPath)); File.WriteAllText(serverConfigPath,new JavaScriptSerializer().Serialize(new Dictionary<string,string>{{"dir",Path.GetFullPath(ServerDirectoryBox.Text)},{"jar",Path.GetFileName(ServerJarBox.Text)},{"java",ServerJavaBox.Text.Trim()},{"xms",ServerXmsBox.Text.ToUpperInvariant()},{"xmx",ServerXmxBox.Text.ToUpperInvariant()}})); ShowToast("Configuração salva."); } catch(Exception ex){ShowToast(ex.Message);}
+        }
+        private void ChooseServerFolder_Click(object sender, RoutedEventArgs e) { using(Forms.FolderBrowserDialog d=new Forms.FolderBrowserDialog()){d.Description="Selecione a pasta do servidor Paper";if(d.ShowDialog()==Forms.DialogResult.OK)ServerDirectoryBox.Text=d.SelectedPath;} }
+        private void StartServer_Click(object sender, RoutedEventArgs e)
+        {
+            try { SaveServerConfig_Click(sender,e); if(!Directory.Exists(ServerDirectoryBox.Text))throw new InvalidOperationException("Pasta do servidor não encontrada."); string jar=Path.GetFileName(ServerJarBox.Text);if(!File.Exists(Path.Combine(ServerDirectoryBox.Text,jar)))throw new InvalidOperationException("Arquivo JAR não encontrado na pasta selecionada."); var p=new Process{StartInfo=new ProcessStartInfo{FileName=ServerJavaBox.Text.Trim(),Arguments="-Xms"+ServerXmsBox.Text+" -Xmx"+ServerXmxBox.Text+" -jar \\\""+jar+"\\\" nogui",WorkingDirectory=ServerDirectoryBox.Text,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true},EnableRaisingEvents=true};p.OutputDataReceived+=(s,a)=>{if(a.Data!=null)Dispatcher.BeginInvoke(new Action(()=>AddServerLine(a.Data)));};p.ErrorDataReceived+=(s,a)=>{if(a.Data!=null)Dispatcher.BeginInvoke(new Action(()=>AddServerLine("[erro] "+a.Data)));};p.Exited+=(s,a)=>Dispatcher.BeginInvoke(new Action(UpdateServerState));if(!p.Start())throw new InvalidOperationException("Java não iniciou.");serverProcess=p;p.BeginOutputReadLine();p.BeginErrorReadLine();UpdateServerState();}
+            catch(Exception ex){ShowToast(ex.Message);AppendActivity("Servidor: "+ex.Message);}
+        }
+        private void AddServerLine(string line){ServerConsoleList.Items.Add(line);while(ServerConsoleList.Items.Count>1000)ServerConsoleList.Items.RemoveAt(0);ServerConsoleList.ScrollIntoView(line);}
+        private void UpdateServerState(){if(ServerStateLabel!=null)ServerStateLabel.Text=serverProcess!=null&&!serverProcess.HasExited?"Online":"Offline · início manual";}
+        private void SendServerCommand_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)throw new InvalidOperationException("Servidor offline.");string cmd=ServerCommandBox.Text.Trim();if(cmd.Length==0||cmd.Contains("\\n")||cmd.Contains("\\r"))return;serverProcess.StandardInput.WriteLine(cmd);ServerCommandBox.Clear();}catch(Exception ex){ShowToast(ex.Message);}}
+        private void ServerCommand_KeyDown(object sender,KeyEventArgs e){if(e.Key==Key.Enter){SendServerCommand_Click(sender,e);e.Handled=true;}}
+        private async void StopServer_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)return;if(MessageBox.Show("Enviar stop para salvar o mundo e encerrar?","ASTHEN Central",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;serverProcess.StandardInput.WriteLine("stop");await Task.Run(()=>serverProcess.WaitForExit(90000));UpdateServerState();}catch(Exception ex){ShowToast(ex.Message);}}
 
         private async void StartBot_Click(object sender, RoutedEventArgs e)
         {
