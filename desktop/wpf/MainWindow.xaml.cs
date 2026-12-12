@@ -17,6 +17,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using Path = System.IO.Path;
 using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Threading;
