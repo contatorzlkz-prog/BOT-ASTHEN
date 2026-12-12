@@ -56,6 +56,7 @@ namespace AsthenCentral
         private bool refreshBusy;
         private bool actionBusy;
         private Process serverProcess;
+        private DateTime? serverStartedAt;
         private string serverConfigPath;
         private bool toastVisible;
         private string activePage = "overview";
@@ -137,7 +138,6 @@ namespace AsthenCentral
 
             await RefreshSnapshot();
             LoadActivity();
-            _ = LoadBotAvatarAsync();
             _ = CheckAllUpdates(false);
         }
 
@@ -563,9 +563,13 @@ namespace AsthenCentral
             SetService(DiscordState, DiscordDot, data.DiscordState, data.DiscordOnline);
             SetService(MinecraftState, MinecraftDot, data.MinecraftState, data.MinecraftOnline);
             SetService(SupabaseState, SupabaseDot, data.SupabaseState, data.SupabaseOnline);
+            if (ServerBridgeState != null) ServerBridgeState.Text = data.MinecraftState;
+            if (ServerBridgeDetail != null) ServerBridgeDetail.Text =
+                "Kits recebidos " + data.ReceivedKits + " · à venda " + data.SaleableKits;
             DiscordDetail.Text = data.DiscordDetail;
             MinecraftDetail.Text = data.MinecraftDetail;
             SupabaseDetail.Text = data.SupabaseDetail;
+            UpdateServerState();
 
             CpuValue.Text = data.CpuPercent + "%";
             MemoryValue.Text = data.MemoryMb + " MB";
@@ -906,17 +910,61 @@ namespace AsthenCentral
                 p.Exited += (senderProcess, args) => Dispatcher.BeginInvoke(new Action(UpdateServerState));
                 if (!p.Start()) throw new InvalidOperationException("Java não iniciou.");
                 serverProcess = p;
+                serverStartedAt = DateTime.Now;
                 p.BeginOutputReadLine(); p.BeginErrorReadLine(); UpdateServerState();
             }
             catch (Exception ex) { ShowToast(ex.Message); AppendActivity("Servidor: " + ex.Message); }
         }
-        private void AddServerLine(string line){ServerConsoleList.Items.Add(line);while(ServerConsoleList.Items.Count>1000)ServerConsoleList.Items.RemoveAt(0);ServerConsoleList.ScrollIntoView(line);}
+        private void AddServerLine(string line)
+        {
+            ServerConsoleList.Items.Add(line);
+            while (ServerConsoleList.Items.Count > 1000) ServerConsoleList.Items.RemoveAt(0);
+            ServerConsoleList.ScrollIntoView(line);
+            Match players = Regex.Match(line ?? "", @"There are\s+(?<online>\d+)\s+of a max of\s+(?<max>\d+)\s+players online(?::\s*(?<names>.*))?", RegexOptions.IgnoreCase);
+            if (players.Success)
+            {
+                string count = players.Groups["online"].Value + " / " + players.Groups["max"].Value;
+                string names = players.Groups["names"].Value.Trim();
+                ServerPlayersLabel.Text = count;
+                ServerPlayersDetail.Text = String.IsNullOrWhiteSpace(names) ? "Nenhum jogador online" : names;
+                UpdateOverviewServerFacts();
+            }
+        }
         private void UpdateServerState()
         {
             bool online = serverProcess != null && !serverProcess.HasExited;
             string state = online ? "Online · processo iniciado pela Central" : "Offline · início manual";
             if (ServerStateLabel != null) ServerStateLabel.Text = state;
             if (OverviewServerState != null) OverviewServerState.Text = state;
+            if (ServerJavaLabel != null)
+                ServerJavaLabel.Text = (String.IsNullOrWhiteSpace(ServerJavaBox.Text) ? "java" : ServerJavaBox.Text.Trim())
+                    + " · " + ServerXmsBox.Text + " / " + ServerXmxBox.Text;
+            if (ServerUptimeLabel != null)
+                ServerUptimeLabel.Text = online && serverStartedAt.HasValue
+                    ? (DateTime.Now - serverStartedAt.Value).ToString(@"hh\:mm\:ss")
+                    : "Offline";
+            UpdateOverviewServerFacts();
+        }
+
+        private void UpdateOverviewServerFacts()
+        {
+            if (OverviewServerFacts == null) return;
+            string players = ServerPlayersLabel == null || ServerPlayersLabel.Text == "—" ? "jogadores —" : "jogadores " + ServerPlayersLabel.Text;
+            string uptime = ServerUptimeLabel == null || ServerUptimeLabel.Text == "Offline" ? "sessão —" : "sessão " + ServerUptimeLabel.Text;
+            string bridge = ServerBridgeState == null ? "Bridge —" : "Bridge " + ServerBridgeState.Text;
+            OverviewServerFacts.Text = players + " · " + uptime + " · " + bridge;
+        }
+
+        private void RefreshPlayers_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (serverProcess == null || serverProcess.HasExited)
+                    throw new InvalidOperationException("Servidor offline.");
+                serverProcess.StandardInput.WriteLine("list");
+                ServerPlayersDetail.Text = "Consultando jogadores...";
+            }
+            catch (Exception ex) { ShowToast(ex.Message); }
         }
         private void SendServerCommand_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)throw new InvalidOperationException("Servidor offline.");string cmd=ServerCommandBox.Text.Trim();if(cmd.Length==0||cmd.Contains("\\n")||cmd.Contains("\\r"))return;serverProcess.StandardInput.WriteLine(cmd);ServerCommandBox.Clear();}catch(Exception ex){ShowToast(ex.Message);}}
         private void ServerCommand_KeyDown(object sender,KeyEventArgs e){if(e.Key==Key.Enter){SendServerCommand_Click(sender,e);e.Handled=true;}}
