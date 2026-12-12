@@ -88,6 +88,7 @@ function defaultGuildConfig() {
     shopPanelChannelId: null,
     shopPanelMessageId: null,
     shopPanelVersion: null,
+    shopBannerImageUrl: '',
     shopCategoryId: null,
     logsChannelId: null,
     buyersChannelId: null,
