@@ -22,9 +22,9 @@ export const CONFIG = {
       geral: '#626979'
     },
     descriptions: {
-      compras: 'Dúvida sobre um kit ou pagamento? Informe o nome do produto ou o número do pedido. Envie comprovantes somente neste canal privado.',
-      servidor: 'Informe seu nick e descreva o problema ao entrar ou jogar. Diga também quando começou.',
-      bugs: 'Descreva o erro, onde aconteceu e o que você esperava que ocorresse. Uma captura de tela pode ajudar.',
+      compras: 'Precisa de ajuda com um kit ou pagamento? Diga qual produto ou pedido e conte o que aconteceu. Comprovantes devem ser enviados somente neste ticket privado.',
+      servidor: 'Conte seu nick, o que acontece ao entrar ou jogar e quando o problema começou.',
+      bugs: 'Diga onde o erro aparece e o que você esperava que acontecesse. Se puder, anexe uma captura.',
       denuncias: 'Informe o nick envolvido, o que aconteceu e quando. Anexe provas, se tiver.',
       outros: 'Conte o que você precisa. A equipe encaminhará o assunto.',
       bug: 'Descreva o erro e diga em que situação ele acontece.',
@@ -35,10 +35,10 @@ export const CONFIG = {
   },
   shop: {
     maxKits: 25,
-    panelDescription: 'Kits disponíveis no servidor. Selecione um produto para consultar o valor e iniciar seu pedido.',
-    catalogPrompt: 'Selecione um kit para ver os detalhes e abrir seu pedido.',
+    panelDescription: 'Kits do servidor, com preço e disponibilidade atualizados. Abra um produto para conferir os detalhes e iniciar seu pedido.',
+    catalogPrompt: 'Escolha um kit para ver o que vem nele, o preço e as opções do pedido.',
     previewPrompt: 'Confira o kit e o nick Minecraft antes de continuar.',
-    reviewDescription: 'Confira o valor e o nick Minecraft. Ao abrir o ticket, você recebe as instruções para pagar via Pix.'
+    reviewDescription: 'Confira o kit e o valor. Ao finalizar, pediremos seu nick Minecraft se ainda não estiver salvo e abriremos seu ticket privado com as instruções de pagamento.'
   },
   tickets: {
     closeDelaySeconds: 3
