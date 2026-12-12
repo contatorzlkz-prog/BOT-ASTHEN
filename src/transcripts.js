@@ -179,7 +179,10 @@ function renderMessageCard(message, attachmentResults) {
   const authorId = message.author?.id || 'Não informado';
   const messageId = message.id || 'Não informado';
   const timestamp = formatDateTime(message.createdTimestamp || message.createdAt);
-  const botLabel = message.author?.bot ? '<span class="tag bot-tag">BOT</span>' : '';
+  const isBot = Boolean(message.author?.bot);
+  const isAdmin = !isBot && Boolean(message.member?.permissions?.has?.(8n));
+  const authorLabel = isBot ? '<span class="tag bot-tag">BOT</span>'
+    : isAdmin ? '<span class="tag admin-tag">EQUIPE</span>' : '<span class="tag player-tag">JOGADOR</span>';
   const editedLabel = message.editedTimestamp ? '<span class="edited-label">editada</span>' : '';
   const body = message.content
     ? '<div class="message-content">' + renderText(message.content) + '</div>'
@@ -200,8 +203,9 @@ function renderMessageCard(message, attachmentResults) {
       : '') +
     '</dl></details>';
 
-  return '<article class="message' + (message.author?.bot ? ' bot-message' : '') + '">' +
-    '<header class="message-header"><div class="author">' + escapeHtml(author) + ' ' + botLabel + '</div>' +
+  const messageClass = isBot ? ' bot-message' : isAdmin ? ' admin-message' : ' player-message';
+  return '<article class="message' + messageClass + '">' +
+    '<header class="message-header"><div class="author">' + escapeHtml(author) + ' ' + authorLabel + '</div>' +
     '<div class="message-meta"><time>' + escapeHtml(timestamp) + '</time> ' + editedLabel + '</div></header>' +
     reply + body + embeds + attachmentList + technical + '</article>';
 }
@@ -251,6 +255,20 @@ function buildTranscriptHtml({
     ['Mensagens incluídas', messageCards.length.toLocaleString('pt-BR') + ' de ' + totalMessages.toLocaleString('pt-BR')],
     ['Anexos enviados ao Discord', uploadedAttachmentCount + ' de ' + attachmentCount]
   ];
+  const auditEvents = Array.isArray(ticket.history) ? ticket.history : [];
+  const auditHtml = auditEvents.length
+    ? '<section class="audit-records"><h2>Registros de pagamento e administração</h2>' +
+      auditEvents.map(event => {
+        const kind = String(event?.type || 'registro');
+        const when = formatDateTime(event?.at);
+        const details = Object.entries(event || {})
+          .filter(([key]) => !['type', 'at', 'eventId'].includes(key))
+          .map(([key, value]) => key + ': ' + (typeof value === 'string' ? value : JSON.stringify(value)))
+          .join(' · ');
+        return '<article class="audit-record"><strong>' + escapeHtml(kind) + '</strong>' +
+          '<time>' + escapeHtml(when) + '</time><p>' + escapeHtml(details || 'Registro sem detalhes adicionais.') + '</p></article>';
+      }).join('') + '</section>'
+    : '';
   const metadataHtml = metadata.map(([label, value]) =>
     '<div class="meta-item"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd></div>'
   ).join('');
@@ -389,11 +407,14 @@ function groupAttachments(items) {
 }
 
 export function shouldSkipShortTranscript({ ticket, humanMessageCount, attachmentCount, hasPreviousExport = false, hasImportantRecord = false }) {
+  const history = Array.isArray(ticket?.history) ? ticket.history : [];
+  const hasRelevantAudit = history.some(event =>
+    /payment|order|coupon|delivery|decision|stock|admin/i.test(String(event?.type || ''))
+  );
   const hasOrderOrAuditData = hasImportantRecord === true
     || Boolean(ticket?.orderStatus && ticket.orderStatus !== '')
-    || (Array.isArray(ticket?.history) && ticket.history.length > 0);
-  return ticket?.type !== 'shop'
-    && !hasOrderOrAuditData
+    || hasRelevantAudit;
+  return !hasOrderOrAuditData
     && Number(humanMessageCount) < 2
     && Number(attachmentCount) === 0
     && hasPreviousExport !== true;
@@ -434,9 +455,14 @@ export async function exportTicketTranscript({
 
   const attachmentCount = messages.reduce((total, message) => total + message.attachments.size, 0);
   const humanMessageCount = messages.filter(message => !message.author?.bot).length;
+  const relevantMessageCount = messages.filter(message =>
+    Boolean(String(message.content || '').trim())
+    || (message.embeds?.length || 0) > 0
+    || (message.attachments?.size || 0) > 0
+  ).length;
   if (shouldSkipShortTranscript({
     ticket,
-    humanMessageCount,
+    humanMessageCount: relevantMessageCount < 2 ? relevantMessageCount : humanMessageCount,
     attachmentCount,
     hasPreviousExport: Boolean(progress.logMessageId),
     hasImportantRecord: Array.isArray(ticket.history) && ticket.history.length > 0
@@ -444,7 +470,7 @@ export async function exportTicketTranscript({
     return {
       skipped: true,
       reason: 'conversa_curta',
-      complete: true,
+      complete: false,
       messageCount: messages.length,
       humanMessageCount,
       attachmentCount,
