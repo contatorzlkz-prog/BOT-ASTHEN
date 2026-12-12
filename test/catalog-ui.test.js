@@ -271,3 +271,11 @@ test('prévia da loja não exibe a descrição comercial e mantém foto e quanti
   assert.ok(preview.fields.some(field => field.name === 'Preço'));
   assert.ok(preview.fields.some(field => field.name === 'Venda'));
 });
+
+test('mensagem da loja explica o conteúdo, limites e regras sem texto genérico', () => {
+  const embed = makeShopPanel().embeds[0].toJSON();
+  assert.equal(embed.title, 'ASTHEN · Loja Minecraft');
+  assert.match(embed.description, /Selecione um kit para conferir os itens, o preço e as condições do pedido/);
+  assert.match(embed.description, /até 10 unidades por semana/);
+  assert.match(embed.description, /uma por jogador/);
+});
