@@ -773,6 +773,11 @@ namespace AsthenCentral
                 message = message.Substring(levelMatch.Length).Trim();
             }
             if (level == "WARNING") level = "WARN";
+            if (level == "INFO" && (source.IndexOf("erro", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("SyntaxError:", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("Error [ERR_", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.StartsWith("at ", StringComparison.OrdinalIgnoreCase)))
+                level = "ERROR";
             if (source.Equals("ASTHEN BOT", StringComparison.OrdinalIgnoreCase)) source = "BOT";
             message = message.Replace("\t", " ").Trim();
             if (message.Length > 420) message = message.Substring(0, 417) + "...";
@@ -796,6 +801,21 @@ namespace AsthenCentral
             lastLogKey = "";
             foreach (string line in service.RecentLogs().Take(180).Reverse())
                 AppendActivity(line);
+        }
+
+        private void ClearLogs_Click(object sender, RoutedEventArgs e)
+        {
+            if (MessageBox.Show("Apagar os logs locais da Central e do bot?", "Limpar logs",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            try
+            {
+                service.ClearLogs();
+                activityItems.Clear();
+                lastLogKey = "";
+                lastLogAt = DateTime.MinValue;
+                ShowToast("Logs locais apagados.");
+            }
+            catch (Exception error) { ShowToast("Não foi possível limpar os logs: " + error.Message); }
         }
 
         private async Task RunUiAction(Func<Task> action, string successMessage)
@@ -841,7 +861,13 @@ namespace AsthenCentral
             catch(Exception ex){ShowToast(ex.Message);AppendActivity("Servidor: "+ex.Message);}
         }
         private void AddServerLine(string line){ServerConsoleList.Items.Add(line);while(ServerConsoleList.Items.Count>1000)ServerConsoleList.Items.RemoveAt(0);ServerConsoleList.ScrollIntoView(line);}
-        private void UpdateServerState(){if(ServerStateLabel!=null)ServerStateLabel.Text=serverProcess!=null&&!serverProcess.HasExited?"Online":"Offline · início manual";}
+        private void UpdateServerState()
+        {
+            bool online = serverProcess != null && !serverProcess.HasExited;
+            string state = online ? "Online · processo iniciado pela Central" : "Offline · início manual";
+            if (ServerStateLabel != null) ServerStateLabel.Text = state;
+            if (OverviewServerState != null) OverviewServerState.Text = state;
+        }
         private void SendServerCommand_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)throw new InvalidOperationException("Servidor offline.");string cmd=ServerCommandBox.Text.Trim();if(cmd.Length==0||cmd.Contains("\\n")||cmd.Contains("\\r"))return;serverProcess.StandardInput.WriteLine(cmd);ServerCommandBox.Clear();}catch(Exception ex){ShowToast(ex.Message);}}
         private void ServerCommand_KeyDown(object sender,KeyEventArgs e){if(e.Key==Key.Enter){SendServerCommand_Click(sender,e);e.Handled=true;}}
         private async void StopServer_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)return;if(MessageBox.Show("Enviar stop para salvar o mundo e encerrar?","ASTHEN Central",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;serverProcess.StandardInput.WriteLine("stop");await Task.Run(()=>serverProcess.WaitForExit(90000));UpdateServerState();}catch(Exception ex){ShowToast(ex.Message);}}
