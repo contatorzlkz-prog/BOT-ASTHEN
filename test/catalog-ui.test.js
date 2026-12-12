@@ -80,26 +80,31 @@ test('kits pausados, removidos e sem preço são omitidos do catálogo público'
   assert.deepEqual(menu.options.map(option => option.value), [available.id]);
 });
 
-test('fixed shop panel is static and opens the private catalog by button', () => {
-  const panel = makeShopPanel(makeKits(3));
+test('painel público mostra o seletor direto de kits', () => {
+  const panel = makeShopPanel({}, makeKits(3));
   assert.equal(panel.embeds[0].toJSON().title, 'ASTHEN · Loja de Kits');
   assert.equal(panel.components.length, 1);
-  assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:catalog');
-  assert.equal(panel.components[0].toJSON().components[0].type, 2);
+  const menu = panel.components[0].toJSON().components[0];
+  assert.equal(menu.custom_id, 'shop:select:0');
+  assert.equal(menu.type, 3);
+  assert.equal(menu.options.length, 3);
 });
 
-test('static shop panel never embeds catalog entries', () => {
-  const panel = makeShopPanel([]);
-  assert.equal(panel.components.length, 1);
-  assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:catalog');
-  assert.deepEqual(panel.components[0].toJSON().components.map(component => component.custom_id), ['shop:catalog']);
+test('painel da loja exibe kits no menu sem etapas de catálogo', () => {
+  const kits = makeKits(2);
+  const panel = makeShopPanel({}, kits);
+  const menu = panel.components[0].toJSON().components[0];
+  assert.equal(menu.custom_id, 'shop:select:0');
+  assert.deepEqual(menu.options.map(option => option.value), kits.map(kit => kit.id));
 });
 
-test('private catalog pages 30 kits while the public panel stays static', () => {
-  const panel = makeShopPanel(makeKits(30));
-  const firstPage = makeCatalogMenu(makeKits(30), 0).toJSON();
-  assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:catalog');
+test('painel público e catálogo limitam seletor Discord a 25 opções por página', () => {
+  const kits = makeKits(30);
+  const panel = makeShopPanel({}, kits);
+  const firstPage = makeCatalogMenu(kits, 0).toJSON();
+  assert.equal(panel.components[0].toJSON().components[0].custom_id, 'shop:select:0');
   assert.equal(firstPage.components[0].options.length, 25);
+  assert.equal(panel.components.length, 2);
   assert.equal(makeCatalogPaginationRow(0, 2).toJSON().components[2].disabled, false);
 });
 
