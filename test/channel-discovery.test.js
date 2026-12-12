@@ -6,6 +6,7 @@ test('normaliza nomes de canais ignorando emoji, acentos e separadores', () => {
   assert.equal(normalizeChannelName('🛒・Kits'), 'kits');
   assert.equal(normalizeChannelName('📩-Atendimento'), 'atendimento');
   assert.equal(normalizeChannelName('🧾・Compradores'), 'compradores');
+  assert.equal(normalizeChannelName('📦・Pedidos'), 'pedidos');
 });
 
 test('descobre automaticamente os quatro canais padrão sem capturar categorias', () => {
@@ -14,13 +15,15 @@ test('descobre automaticamente os quatro canais padrão sem capturar categorias'
     { id: '2', name: '🛒・kits', type: 0 },
     { id: '3', name: 'logs', type: 0 },
     { id: '4', name: '🧾・compradores', type: 0 },
+    { id: '6', name: '📦・pedidos', type: 0 },
     { id: '5', name: 'kits', type: 4 }
   ];
   assert.deepEqual(discoverStandardChannels(channels), {
     supportPanelChannelId: '1',
     shopPanelChannelId: '2',
     logsChannelId: '3',
-    buyersChannelId: '4'
+    buyersChannelId: '4',
+    ordersChannelId: '6'
   });
 });
 
