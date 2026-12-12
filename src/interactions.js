@@ -66,6 +66,7 @@ import {
   makeOrderEmbed,
   makePurchaseReviewControls,
   makePurchaseReviewEmbed,
+  makePlatformControls,
   makeSupportTicketEmbed,
 } from './ui.js';
 import { archiveAndDeleteTicket, createPrivateTicket } from './tickets.js';
@@ -1011,7 +1012,7 @@ async function openCatalog(interaction) {
     if (currentKit) {
       existingDraft.kit = { ...existingDraft.kit, ...currentKit };
       existingDraft.minecraftNick = existingDraft.minecraftNick || player?.minecraft_nick || null;
-      existingDraft.platform = 'bedrock';
+      existingDraft.platform = ['java', 'bedrock'].includes(existingDraft.platform) ? existingDraft.platform : null;
       existingDraft.stage = 'review';
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
@@ -1038,7 +1039,7 @@ async function continuePurchase(interaction) {
   const player = getInteractionPlayerRegistration(interaction);
   const minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
   draft.minecraftNick = minecraftNick;
-  draft.platform = 'bedrock';
+  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : null;
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
@@ -1108,16 +1109,16 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       weeklyWeekStart: stockedKit.weeklyWeekStart
     },
     minecraftNick: player?.minecraft_nick || null,
-    platform: 'bedrock',
-    stage: 'review',
+    platform: null,
+    stage: 'platform',
     revision: randomUUID().slice(0, 8)
   };
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
   return interaction.editReply({
-    content: 'Confira o kit. Ao finalizar, seu ticket privado de pagamento será aberto.',
+    content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseReviewControls(draft)]
+    components: [makePlatformControls(draft)]
   });
 }
 async function handleCatalogPage(interaction, requestedPage) {
@@ -1164,14 +1165,14 @@ async function confirmSelectedKit(interaction, requestedRevision) {
 
   const player = getInteractionPlayerRegistration(interaction);
   draft.minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
-  draft.platform = 'bedrock';
-  draft.stage = 'review';
+  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : null;
+  draft.stage = 'platform';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'Confira o kit e finalize quando estiver pronto.',
+    content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseReviewControls(draft)]
+    components: [makePlatformControls(draft)]
   });
 }
 async function switchPurchaseKit(interaction, requestedRevision) {
@@ -1243,11 +1244,7 @@ async function setPurchasePlatform(interaction, platform, requestedRevision) {
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return interaction.update({
-    content: 'Plataforma selecionada: **' + (draft.platform === 'bedrock' ? 'Bedrock (+)' : 'Java') + '**. Confira os dados do pedido.',
-    embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseReviewControls(draft)]
-  });
+  return confirmPurchase(interaction, draft.revision);
 }
 
 async function forcePurchaseBedrock(interaction, requestedRevision) {
@@ -1375,7 +1372,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   }
   purchaseCreationInFlight.add(lockKey);
   draft.minecraftNick = minecraftNick;
-  draft.platform = 'bedrock';
+  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : 'bedrock';
 
   let couponReservation = null;
   let createdTicket = null;
@@ -1515,7 +1512,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       type: 'shop',
       kit: orderKit,
       minecraftNick,
-      platform: 'bedrock',
+      platform: draft.platform,
       coupon: couponTicketData
     });
 
@@ -1561,7 +1558,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       interaction.user,
       orderKit,
       minecraftNick,
-      'bedrock',
+      draft.platform,
       couponTicketData
     );
 
