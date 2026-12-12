@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getRequiredOrderLogChannel,
+  getRequiredOrdersChannel,
   getOptionalBuyerAnnouncementChannel,
   publishBuyerAnnouncement,
-  publishRequiredOrderLog,
+  publishRequiredOrderEntry,
   createOrderDecisionGuard,
   createStockReservationId
 } from '../src/order-channels.js';
@@ -16,12 +16,12 @@ const makeLogger = () => ({
   error(message) { this.errors.push(String(message)); }
 });
 
-test('aprovação pode obter #compradores quando o canal existe', async () => {
+test('registro de pedido pode obter #pedidos quando o canal existe', async () => {
   const logger = makeLogger();
-  const logs = { id: 'logs' };
+  const orders = { id: 'orders' };
   const buyers = { id: 'buyers' };
-  const fetch = async (_guild, id) => id === 'logs' ? logs : buyers;
-  assert.equal(await getRequiredOrderLogChannel({}, 'logs', fetch, logger), logs);
+  const fetch = async (_guild, id) => id === 'orders' ? orders : buyers;
+  assert.equal(await getRequiredOrdersChannel({}, 'orders', fetch, logger), orders);
   assert.equal(await getOptionalBuyerAnnouncementChannel({}, 'buyers', fetch, logger), buyers);
 });
 
@@ -41,11 +41,11 @@ test('falha ao consultar #compradores é tratada como ausência, não como falha
   assert.match(logger.warnings.at(-1), /Discord indisponível/);
 });
 
-test('#logs continua obrigatório para aprovação', async () => {
+test('#pedidos é obrigatório para aprovação', async () => {
   const logger = makeLogger();
-  const channel = await getRequiredOrderLogChannel({}, 'logs', async () => null, logger);
+  const channel = await getRequiredOrdersChannel({}, 'orders', async () => null, logger);
   assert.equal(channel, null);
-  const failed = await getRequiredOrderLogChannel({}, 'logs', async () => {
+  const failed = await getRequiredOrdersChannel({}, 'orders', async () => {
     throw new Error('sem acesso');
   }, logger);
   assert.equal(failed, null);
@@ -73,9 +73,9 @@ test('anúncio é publicado quando #compradores está disponível', async () => 
 });
 
 
-test('falha de envio em #logs impede a decisão e pode ser tratada pelo chamador', async () => {
+test('falha de envio em #pedidos impede o registro da decisão e pode ser tratada pelo chamador', async () => {
   const logger = makeLogger();
-  const ok = await publishRequiredOrderLog({
+  const ok = await publishRequiredOrderEntry({
     send: async () => { throw new Error('sem permissão de envio'); }
   }, { content: 'decisão' }, logger);
   assert.equal(ok, false);
