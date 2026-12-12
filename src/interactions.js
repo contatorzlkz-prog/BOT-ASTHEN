@@ -1032,24 +1032,18 @@ async function openCatalog(interaction) {
     embeds: []
   });
 }
-async function continuePurchase(interaction) {
+async function continuePurchase(interaction, requestedRevision) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft) return replyPrivate(interaction, 'Não encontrei uma compra em preparação. Abra a loja novamente.');
-  if (draft.stage === 'creating') return replyPrivate(interaction, 'Seu pedido já está sendo criado. Aguarde alguns instantes.');
-
-  const player = getInteractionPlayerRegistration(interaction);
-  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
-  draft.minecraftNick = minecraftNick;
-  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : null;
+  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'platform') {
+    return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
+  }
+  if (!['java', 'bedrock'].includes(draft.platform)) {
+    return replyPrivate(interaction, 'Selecione Java ou Bedrock antes de continuar.');
+  }
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return replyPrivate(
-    interaction,
-    'Confira os dados do pedido antes de continuar.',
-    [makePurchaseReviewControls(draft)],
-    [makePurchaseReviewEmbed(draft)]
-  );
+  return confirmPurchase(interaction, draft.revision);
 }
 
 async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = false) {
@@ -1247,13 +1241,12 @@ async function setPurchasePlatform(interaction, platform, requestedRevision) {
     return replyPrivate(interaction, 'Escolha Bedrock ou Java para continuar.');
   }
   draft.platform = String(platform).toLowerCase();
-  draft.stage = 'review';
-  draft.revision = randomUUID().slice(0, 8);
+  draft.stage = 'platform';
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'Confira o kit e a plataforma. O ticket só será criado quando você confirmar o pedido.',
+    content: 'Plataforma selecionada: ' + (draft.platform === 'java' ? 'Java' : 'Bedrock') + '. Clique em Continuar para abrir seu pedido.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseConfirmControls(draft)]
+    components: makePlatformControls(draft)
   });
 }
 
@@ -2956,7 +2949,7 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:buy:')) {
       return beginPurchaseWithKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId === 'shop:continue') return continuePurchase(interaction);
+    if (interaction.customId.startsWith('shop:continue:')) return continuePurchase(interaction, interaction.customId.split(':').at(-1));
     if (interaction.customId.startsWith('shop:switch-kit:')) {
       return switchPurchaseKit(interaction, interaction.customId.split(':')[2]);
     }
