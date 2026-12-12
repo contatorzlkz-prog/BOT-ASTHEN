@@ -64,12 +64,11 @@ test('slash commands use direct names and retain administrator permissions', () 
   assert.deepEqual(minecraft.options.map(option => option.name), ['status']);
 });
 
-test('painel público de kits é fixo e direciona ao catálogo privado', () => {
+test('painel público de kits contém seletor direto para compra', () => {
   for (const panel of [makeShopPanel(), makeShopPanel()]) {
-    const button = panel.components[0].components[0].toJSON();
-    assert.equal(button.custom_id, 'shop:catalog');
-    assert.equal(button.label, 'Explorar kits');
-    assert.equal(button.type, 2);
+    const menu = panel.components[0].components[0].toJSON();
+    assert.equal(menu.custom_id, 'shop:select:0');
+    assert.equal(menu.type, 3);
   }
 });
 
