@@ -60,12 +60,24 @@ test('menu mostra o total e as unidades disponíveis antes de selecionar o kit',
   assert.equal(option.description, 'R$ 1,00 · 3/10 disponíveis');
 });
 
-test('kit esgotado informa zero unidades e reposição no domingo', () => {
+test('kit esgotado não aparece no catálogo público', () => {
   const kit = { ...makeKits(1)[0], weeklyRemaining: 0, weeklyLimit: 10 };
-  const option = makeCatalogMenu([kit]).toJSON().components[0].options[0];
-  assert.match(option.label, /^Esgotado · /);
-  assert.match(option.description, /0\/10 disponíveis/);
-  assert.match(option.description, /volta domingo 00h/);
+  const menu = makeCatalogMenu([kit]).toJSON().components[0];
+  assert.equal(menu.disabled, true);
+  assert.equal(menu.options.length, 1);
+  assert.equal(menu.options[0].label, 'Nenhum kit disponível');
+  assert.doesNotMatch(menu.options[0].description, /esgotado|indisponível|removido/i);
+});
+
+test('kits pausados, removidos e sem preço são omitidos do catálogo público', () => {
+  const available = makeKits(1)[0];
+  const unavailable = [
+    { ...makeKits(1)[0], id: 'paused', name: 'Kit_Pausado', pluginForSale: false, forSale: false },
+    { ...makeKits(1)[0], id: 'removed', name: 'Kit_Removido', missingFromPlugin: true },
+    { ...makeKits(1)[0], id: 'unpriced', name: 'Kit_Sem_Preco', priceCents: null, pluginForSale: false, forSale: false }
+  ];
+  const menu = makeCatalogMenu([available, ...unavailable]).toJSON().components[0];
+  assert.deepEqual(menu.options.map(option => option.value), [available.id]);
 });
 
 test('fixed shop panel is static and opens the private catalog by button', () => {
