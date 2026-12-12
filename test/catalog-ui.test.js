@@ -82,7 +82,7 @@ test('kits pausados, removidos e sem preço são omitidos do catálogo público'
 
 test('painel público mostra o seletor direto de kits', () => {
   const panel = makeShopPanel({}, makeKits(3));
-  assert.equal(panel.embeds[0].toJSON().title, 'ASTHEN · Loja Minecraft');
+  assert.equal(panel.embeds[0].toJSON().title, 'Loja de Kits');
   assert.equal(panel.components.length, 1);
   const menu = panel.components[0].toJSON().components[0];
   assert.equal(menu.custom_id, 'shop:select:0');
@@ -274,8 +274,8 @@ test('prévia da loja não exibe a descrição comercial e mantém foto e quanti
 
 test('mensagem da loja explica o conteúdo, limites e regras sem texto genérico', () => {
   const embed = makeShopPanel().embeds[0].toJSON();
-  assert.equal(embed.title, 'ASTHEN · Loja Minecraft');
-  assert.match(embed.description, /Selecione um kit para conferir os itens, o preço e as condições do pedido/);
-  assert.match(embed.description, /até 10 unidades por semana/);
-  assert.match(embed.description, /uma por jogador/);
+  assert.equal(embed.title, 'Loja de Kits');
+  assert.match(embed.description, /Escolha um kit para consultar seu conteúdo, valor e disponibilidade/);
+  assert.match(embed.description, /limite de 10 unidades por semana/);
+  assert.match(embed.description, /uma única vez por jogador/);
 });
