@@ -46,7 +46,7 @@ test('catálogo e escolha do kit não exibem exigência de nick antes de finaliz
 
 test('resumo da compra mostra descrição, preço, nick e quantidade de itens', () => {
   const embed = makePurchaseReviewEmbed({
-    minecraftNick: 'JogadorBedrock',
+    minecraftNick: '+JogadorBedrock',
     kit: {
       id: 'kit-ferro',
       name: 'Kit_Ferro',
@@ -65,7 +65,7 @@ test('resumo da compra mostra descrição, preço, nick e quantidade de itens', 
   const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
   assert.equal(fields.Kit, 'Kit Ferro');
   assert.equal(fields.Valor, 'R$ 12,90');
-  assert.equal(fields['Nick Minecraft'], 'JogadorBedrock');
+  assert.equal(fields['Nick Minecraft'], '+JogadorBedrock');
   assert.equal(fields.Itens, '14 itens');
   assert.match(fields['Estoque semanal'], /7\/10 disponíveis/);
 });
@@ -95,7 +95,7 @@ test('pedido com cupom de 100% não mostra QR Code nem botão Pix', () => {
       price: 'R$ 0,00',
       priceCents: 0
     },
-    minecraftNick: 'JogadorBedrock',
+    minecraftNick: '+JogadorBedrock',
     coupon: {
       code: 'GRATIS',
       originalPriceCents: 1290,
