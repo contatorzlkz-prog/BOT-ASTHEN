@@ -894,7 +894,7 @@ namespace AsthenCentral
                     StartInfo = new ProcessStartInfo
                     {
                         FileName = ServerJavaBox.Text.Trim(),
-                        Arguments = "-Xms" + ServerXmsBox.Text + " -Xmx" + ServerXmxBox.Text + " -jar \\"" + jar + "\\" nogui",
+                        Arguments = "-Xms" + ServerXmsBox.Text + " -Xmx" + ServerXmxBox.Text + " -jar \"" + jar + "\" nogui",
                         WorkingDirectory = ServerDirectoryBox.Text,
                         UseShellExecute = false, CreateNoWindow = true,
                         RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
