@@ -33,9 +33,15 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
   return { nick, previous: getPlayerRegistration(member.id, member.guild.id) };
 }
 
-export async function syncMinecraftNickname(member, minecraftNick) {
-  const nick = String(minecraftNick ?? '');
-  if (!validateMinecraftNick(nick)) {
+export function formatMinecraftNickname(minecraftNick, platform = 'bedrock') {
+  const nick = String(minecraftNick ?? '').trim().replace(/^\++/, '');
+  if (!validateMinecraftNick(nick)) throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
+  return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
+}
+
+export async function syncMinecraftNickname(member, minecraftNick, platform = 'bedrock') {
+  const nick = formatMinecraftNickname(minecraftNick, platform);
+  if (!validateMinecraftNick(String(minecraftNick ?? '').trim().replace(/^\++/, ''))) {
     throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
   }
   if (member.nickname === nick || member.displayName === nick) return false;
@@ -85,21 +91,21 @@ async function sendIdentityLog(guild, member, nick, source, errors) {
   }
 }
 
-export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'pedido') {
+export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'pedido', platform = 'bedrock') {
   const persisted = await withPlayerIdentityLocks({
     guildId: member.guild.id,
     userId: member.id,
     minecraftNick
   }, () => {
     const { nick, previous } = validateMinecraftIdentityForMember(member, minecraftNick);
-    const record = savePlayerRegistration(member.id, nick, member.guild.id);
+    const record = savePlayerRegistration(member.id, nick, member.guild.id, platform);
     return { nick, previous, record };
   });
 
   const { nick, previous, record } = persisted;
   const errors = [];
   try {
-    await syncMinecraftNickname(member, nick);
+    await syncMinecraftNickname(member, nick, platform);
   } catch (error) {
     errors.push(error.message || 'Não foi possível atualizar o apelido do Discord.');
   }
@@ -175,7 +181,7 @@ export async function reconcileMinecraftIdentity(member) {
   if (!member?.guild?.id || !member?.id) return false;
   const record = getPlayerRegistration(member.id, member.guild.id);
   if (!record?.minecraft_nick) return false;
-  return syncMinecraftNickname(member, record.minecraft_nick);
+  return syncMinecraftNickname(member, record.minecraft_nick, record.platform || 'bedrock');
 }
 
 export async function reconcileStoredMinecraftNicknames(guild) {
@@ -185,7 +191,7 @@ export async function reconcileStoredMinecraftNicknames(guild) {
   for (const member of members.values()) {
     const record = getPlayerRegistration(member.id, guild.id);
     if (!record?.minecraft_nick) continue;
-    await syncMinecraftNickname(member, record.minecraft_nick);
+    await syncMinecraftNickname(member, record.minecraft_nick, record.platform || 'bedrock');
     reconciled++;
   }
   return reconciled;
@@ -201,6 +207,6 @@ export async function handleMinecraftNicknameUpdate(oldMember, newMember) {
   if (!record?.minecraft_nick) return false;
   const previous = oldMember?.nickname ?? oldMember?.displayName;
   const current = newMember.nickname ?? newMember.displayName;
-  if (previous === current && current === record.minecraft_nick) return false;
-  return syncMinecraftNickname(newMember, record.minecraft_nick);
+  if (previous === current && current === formatMinecraftNickname(record.minecraft_nick, record.platform || 'bedrock')) return false;
+  return syncMinecraftNickname(newMember, record.minecraft_nick, record.platform || 'bedrock');
 }
