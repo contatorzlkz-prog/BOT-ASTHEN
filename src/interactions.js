@@ -65,6 +65,7 @@ import {
   makeApprovedOrderControls,
   makeOrderEmbed,
   makePurchaseReviewControls,
+  makePurchaseConfirmControls,
   makePurchaseReviewEmbed,
   makePlatformControls,
   makeSupportTicketEmbed,
@@ -1249,7 +1250,11 @@ async function setPurchasePlatform(interaction, platform, requestedRevision) {
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return confirmPurchase(interaction, draft.revision);
+  return interaction.update({
+    content: 'Confira o kit e a plataforma. O ticket só será criado quando você confirmar o pedido.',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePurchaseConfirmControls(draft)]
+  });
 }
 
 async function forcePurchaseBedrock(interaction, requestedRevision) {
@@ -1691,7 +1696,22 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
           channelId + ' levou ' + transcriptElapsedMs + ' ms.');
       }
 
-      if (transcript.complete !== true) {
+      if (transcript.skipped) {
+        updateTicket(channelId, {
+          transcriptSkippedAt: transcript.exportedAt,
+          transcriptSkipReason: transcript.reason,
+          transcriptSkippedMessageCount: transcript.messageCount,
+          transcriptSkippedAttachmentCount: transcript.attachmentCount
+        });
+        appendTicketHistory(channelId, {
+          type: 'transcript_skipped',
+          eventId: 'transcript-skipped:' + channelId,
+          reason: transcript.reason,
+          messageCount: transcript.messageCount,
+          humanMessageCount: transcript.humanMessageCount,
+          attachmentCount: transcript.attachmentCount
+        });
+      } else if (transcript.complete !== true) {
         const details = [
           transcript.truncated ? 'limite de mensagens atingido' : null,
           transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
@@ -1730,38 +1750,42 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
           console.warn('[Asthen Transcript] Não foi possível atualizar a resposta privada da transcrição incompleta:', error.message);
         });
         return;
+      } else {
+        updateTicket(channelId, {
+          transcriptExportedAt: transcript.exportedAt,
+          transcriptMessageId: transcript.logMessageId,
+          transcriptExportedBy: interaction.user.id,
+          transcriptMessageCount: transcript.messageCount,
+          transcriptAttachmentCount: transcript.attachmentCount,
+          transcriptLogMessageId: transcript.logMessageId,
+          transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
+          transcriptIncomplete: false,
+          transcriptIncompleteReason: null
+        });
+        appendTicketHistory(channelId, {
+          type: 'transcript_exported',
+          eventId: 'transcript-exported:' + channelId,
+          logMessageId: transcript.logMessageId,
+          messageCount: transcript.messageCount,
+          attachmentCount: transcript.attachmentCount
+        });
       }
-
-      updateTicket(channelId, {
-        transcriptExportedAt: transcript.exportedAt,
-        transcriptMessageId: transcript.logMessageId,
-        transcriptExportedBy: interaction.user.id,
-        transcriptMessageCount: transcript.messageCount,
-        transcriptAttachmentCount: transcript.attachmentCount,
-        transcriptLogMessageId: transcript.logMessageId,
-        transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
-        transcriptIncomplete: false,
-        transcriptIncompleteReason: null
-      });
-      appendTicketHistory(channelId, {
-        type: 'transcript_exported',
-        eventId: 'transcript-exported:' + channelId,
-        logMessageId: transcript.logMessageId,
-        messageCount: transcript.messageCount,
-        attachmentCount: transcript.attachmentCount
-      });
     }
 
     const closeDelaySeconds = Math.max(0, Number(CONFIG.tickets.closeDelaySeconds) || 0);
     await ticketChannel.send({
-      content: 'Este atendimento foi arquivado em #logs por ' + interaction.user.toString() +
+      content: (transcript?.skipped
+        ? 'Atendimento curto encerrado sem transcrição em #logs por '
+        : 'Este atendimento foi arquivado em #logs por ') + interaction.user.toString() +
         '. O canal será excluído em ' + closeDelaySeconds + ' segundo(s).',
       allowedMentions: { users: [interaction.user.id], roles: [] }
     });
 
-    const finalMessage = transcript
-      ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexos.'
-      : 'Ticket já possuía uma transcrição arquivada em #logs e será fechado.';
+    const finalMessage = transcript?.skipped
+      ? 'Conversa curta: ticket fechado sem criar transcrição em #logs.'
+      : transcript
+        ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexos.'
+        : 'Ticket já possuía uma transcrição arquivada em #logs e será fechado.';
     await interaction.editReply({ content: finalMessage }).catch(error => {
       console.warn('[Asthen Transcript] A transcrição foi arquivada, mas a confirmação privada não pôde ser atualizada:', error.message);
     });
@@ -1776,7 +1800,9 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
     channelDeleted = true;
     const closedTicket = getTicket(channelId) || ticket;
     await interaction.message?.edit?.({
-      embeds: [makeOrderStaffPanelEmbed(closedTicket, 'closed', 'Atendimento encerrado e transcrição arquivada em #logs.')],
+      embeds: [makeOrderStaffPanelEmbed(closedTicket, 'closed', transcript?.skipped
+        ? 'Atendimento curto encerrado sem transcrição.'
+        : 'Atendimento encerrado e transcrição arquivada em #logs.')],
       components: []
     }).catch(() => null);
   } catch (error) {
@@ -2850,7 +2876,8 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     const identity = await saveMinecraftIdentityForMember(
       member,
       String(interaction.fields.getTextInputValue('minecraft-nick') || '').trim().replace(/^\++/, ''),
-      'loja'
+      'loja',
+      draft.platform
     );
 
     draft.minecraftNick = identity.record.minecraft_nick;
