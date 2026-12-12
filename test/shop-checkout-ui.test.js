@@ -77,11 +77,12 @@ test('loja oferece kit direto e checkout usa um seletor compacto de plataforma',
   const shopMenu = shopPanel.components[0].components[0].toJSON();
   assert.equal(shopMenu.custom_id, 'shop:select:0');
   assert.equal(shopMenu.type, 3);
-  assert.equal(shopPanel.embeds[0].data.title, 'ASTHEN · Loja Minecraft');
+  assert.equal(shopPanel.embeds[0].data.title, 'Loja de Kits');
+  assert.match(shopPanel.embeds[0].data.description, /A reserva do kit acontece somente após a aprovação do pagamento/);
 
   const platformRows = makePlatformControls({ revision: 'rev12345' }).map(row => row.toJSON());
   assert.deepEqual(platformRows[0].components[0].options.map(option => option.value), ['bedrock', 'java']);
-  assert.equal(platformRows[1].components[0].custom_id, 'shop:cancel:rev12345');
+  assert.deepEqual(platformRows[1].components.map(button => button.custom_id), ['shop:continue:rev12345', 'shop:cancel:rev12345']);
   const bannerPanel = makeShopPanel({ shopBannerImageUrl: 'https://cdn.example.test/asthen-shop.png' });
   assert.equal(bannerPanel.embeds[0].data.image.url, 'https://cdn.example.test/asthen-shop.png');
 
