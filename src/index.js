@@ -167,7 +167,7 @@ async function discoverGuildChannels(guild) {
   };
 
   const channelKeys = [
-    'supportPanelChannelId', 'shopPanelChannelId', 'logsChannelId', 'buyersChannelId', 'registrationChannelId'
+    'supportPanelChannelId', 'shopPanelChannelId', 'logsChannelId', 'ordersChannelId', 'buyersChannelId', 'registrationChannelId'
   ];
   for (const key of channelKeys) {
     const current = config[key] ? guild.channels.cache.get(config[key]) : null;
@@ -248,11 +248,11 @@ async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
   if (!guild) throw new Error('Servidor Discord não encontrado para registrar ALREADY_OWNED.');
 
   const config = getGuildConfig(current.guildId);
-  const logsChannel = config.logsChannelId
-    ? guild.channels.cache.get(config.logsChannelId)
-      ?? await guild.channels.fetch(config.logsChannelId).catch(() => null)
+  const ordersChannel = config.ordersChannelId
+    ? guild.channels.cache.get(config.ordersChannelId)
+      ?? await guild.channels.fetch(config.ordersChannelId).catch(() => null)
     : null;
-  if (!logsChannel?.send) throw new Error('Canal #logs não está disponível para registrar ALREADY_OWNED.');
+  if (!ordersChannel?.send) throw new Error('Canal #pedidos não está disponível para registrar ALREADY_OWNED.');
 
   let stockNote = 'A mochila não utiliza reserva semanal.';
   if (current.stockReservationId && !current.stockReleasedAt) {
@@ -283,7 +283,7 @@ async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
     stockNote
   ].join(' ');
 
-  await logsChannel.send({
+  await ordersChannel.send({
     content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
     embeds: [makeOrderLogEmbed({
       ticket: {
