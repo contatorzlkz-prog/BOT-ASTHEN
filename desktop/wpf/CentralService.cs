@@ -238,6 +238,10 @@ namespace AsthenCentral
                 string sourceVersion = ReadVersion(Path.Combine(source, "VERSION.txt"));
                 string targetVersion = ReadVersion(Path.Combine(BotPath, "VERSION.txt"));
                 bool complete = File.Exists(Path.Combine(BotPath, "node.exe"))
+                    && File.Exists(Path.Combine(BotPath, "src", "index.js"))
+                    && File.Exists(Path.Combine(BotPath, "src", "bridge.js"))
+                    && File.Exists(Path.Combine(BotPath, "bot-integration", "asthen-bridge.js"))
+                    && File.Exists(Path.Combine(BotPath, "package.json"))
                     && File.Exists(Path.Combine(BotPath, "node_modules", "discord.js", "package.json"))
                     && File.Exists(Path.Combine(BotPath, "node_modules", "dotenv", "package.json"));
                 if (IsNewer(targetVersion, sourceVersion))
