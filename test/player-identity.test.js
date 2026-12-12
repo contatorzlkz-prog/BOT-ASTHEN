@@ -10,7 +10,8 @@ import {
   saveMinecraftIdentityForMember,
   validateMinecraftIdentityForMember,
   validateMinecraftNick,
-  reconcileMinecraftIdentity
+  reconcileMinecraftIdentity,
+  formatMinecraftNickname
 } from '../src/player-identity.js';
 
 loadStore();
@@ -127,4 +128,10 @@ test('Java mantém o apelido sem prefixo e reconcilia com a mesma plataforma sal
   member.displayName = 'OutroNome';
   await reconcileMinecraftIdentity(member);
   assert.deepEqual(member.nicknameCalls, ['JavaPlayer', 'JavaPlayer']);
+});
+
+test('prefixo Bedrock é normalizado e Java permanece sem prefixo', () => {
+  assert.equal(formatMinecraftNickname('+Ruan_MC', 'bedrock'), '+Ruan_MC');
+  assert.equal(formatMinecraftNickname('++Ruan_MC', 'bedrock'), '+Ruan_MC');
+  assert.equal(formatMinecraftNickname('+Ruan_MC', 'java'), 'Ruan_MC');
 });
