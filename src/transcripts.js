@@ -388,6 +388,13 @@ function groupAttachments(items) {
   return groups;
 }
 
+export function shouldSkipShortTranscript({ ticket, humanMessageCount, attachmentCount, hasPreviousExport = false }) {
+  return ticket?.type !== 'shop'
+    && Number(humanMessageCount) < 2
+    && Number(attachmentCount) === 0
+    && hasPreviousExport !== true;
+}
+
 export async function exportTicketTranscript({
   channel,
   ticket,
@@ -420,6 +427,25 @@ export async function exportTicketTranscript({
   const { messages, truncated } = await fetchChannelMessages(channel);
   logSlowTranscriptStage('leitura do histórico do ticket', messageFetchStartedAt,
     'ticket ' + ticket.channelId + ' · ' + messages.length + ' mensagem(ns).');
+
+  const attachmentCount = messages.reduce((total, message) => total + message.attachments.size, 0);
+  const humanMessageCount = messages.filter(message => !message.author?.bot).length;
+  if (shouldSkipShortTranscript({
+    ticket,
+    humanMessageCount,
+    attachmentCount,
+    hasPreviousExport: Boolean(progress.logMessageId)
+  })) {
+    return {
+      skipped: true,
+      reason: 'conversa_curta',
+      complete: true,
+      messageCount: messages.length,
+      humanMessageCount,
+      attachmentCount,
+      exportedAt: new Date().toISOString()
+    };
+  }
 
   const archiveDir = path.join(getStoreDataDir(), 'archives', String(ticket.guildId), String(ticket.channelId));
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
