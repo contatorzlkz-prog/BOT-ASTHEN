@@ -109,7 +109,7 @@ test('purchase message contains Pix QR details and does not expose order id or k
   assert.ok(!JSON.stringify(embed.fields).includes('Espada, armadura'));
 });
 
-test('buyer announcement shows the Discord buyer without exposing Minecraft nick or price', () => {
+test('buyer announcement shows Discord buyer and Minecraft nick without price', () => {
   const embed = makeBuyerAnnouncement({
     userId: '123456789012345678',
     kitName: 'Kit_Ferro',
@@ -121,7 +121,7 @@ test('buyer announcement shows the Discord buyer without exposing Minecraft nick
   const serialized = JSON.stringify(embed);
   assert.equal(serialized.includes('<@123456789012345678>'), true);
   assert.equal(serialized.includes('R$ 5,00'), false);
-  assert.equal(serialized.includes('PlayerTeste'), false);
+  assert.equal(serialized.includes('PlayerTeste'), true);
   assert.ok(serialized.includes('Kit Ferro'));
 });
 
