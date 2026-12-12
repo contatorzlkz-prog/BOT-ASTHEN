@@ -162,7 +162,7 @@ test('inicialização atualiza o painel identificado e não publica outro', () =
   const ensure = source.slice(ensureStart, syncStart);
   const sync = source.slice(syncStart, recoveryStart);
   assert.doesNotMatch(refresh, /logsChannel\.send\(/);
-  assert.match(ensure, /context\.logsChannel\.send\(payload\)/);
+  assert.match(ensure, /context\.ordersChannel\.send\(payload\)/);
   assert.match(sync, /refreshOrderStaffPanel\(guild, ticket/);
   assert.doesNotMatch(sync, /ensureOrderStaffPanel\(/);
   assert.match(sync, /ticket\.staffPanelPending === true/);
