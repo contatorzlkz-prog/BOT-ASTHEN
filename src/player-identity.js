@@ -171,3 +171,36 @@ export async function refreshMinecraftNickInfoPanel(guild) {
   });
   return true;
 }
+export async function reconcileMinecraftIdentity(member) {
+  if (!member?.guild?.id || !member?.id) return false;
+  const record = getPlayerRegistration(member.id, member.guild.id);
+  if (!record?.minecraft_nick) return false;
+  return syncMinecraftNickname(member, record.minecraft_nick);
+}
+
+export async function reconcileStoredMinecraftNicknames(guild) {
+  if (!guild?.id || !guild.members?.fetch) return 0;
+  const members = await guild.members.fetch();
+  let reconciled = 0;
+  for (const member of members.values()) {
+    const record = getPlayerRegistration(member.id, guild.id);
+    if (!record?.minecraft_nick) continue;
+    await syncMinecraftNickname(member, record.minecraft_nick);
+    reconciled++;
+  }
+  return reconciled;
+}
+
+export async function reconcileGuildMinecraftIdentities(guild) {
+  return reconcileStoredMinecraftNicknames(guild);
+}
+
+export async function handleMinecraftNicknameUpdate(oldMember, newMember) {
+  if (!newMember?.guild?.id || !newMember?.id) return false;
+  const record = getPlayerRegistration(newMember.id, newMember.guild.id);
+  if (!record?.minecraft_nick) return false;
+  const previous = oldMember?.nickname ?? oldMember?.displayName;
+  const current = newMember.nickname ?? newMember.displayName;
+  if (previous === current && current === record.minecraft_nick) return false;
+  return syncMinecraftNickname(newMember, record.minecraft_nick);
+}
