@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
-import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
-import { flushSupabaseSync, getNextBrasiliaSundayAt, getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
+import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, getShopKits, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
+import { flushSupabaseSync, getNextBrasiliaSundayAt, getSupabaseStatus, getWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
@@ -99,7 +99,27 @@ async function refreshShopCatalogPanel(guild) {
   const channel = guild.channels.cache.get(config.shopPanelChannelId)
     ?? await guild.channels.fetch(config.shopPanelChannelId).catch(() => null);
   if (!channel || channel.type !== ChannelType.GuildText) return;
-  const shopPayload = makeShopPanel(config);
+  let shopKits = getShopKits(guild.id);
+  if (shopKits.some(kit => !isPermanentBackpackProduct(kit))) {
+    try {
+      const snapshot = await getWeeklyKitStock(guild.id);
+      shopKits = shopKits.map(kit => {
+        if (isPermanentBackpackProduct(kit)) return kit;
+        const current = snapshot.items?.[kit.id];
+        const weeklyLimit = Number.isInteger(current?.limit) ? current.limit : snapshot.limit || 10;
+        return {
+          ...kit,
+          weeklyRemaining: Number.isInteger(current?.remaining) ? current.remaining : weeklyLimit,
+          weeklyLimit,
+          weeklyWeekStart: snapshot.weekStart
+        };
+      });
+    } catch (error) {
+      console.warn('[Asthen Shop] Estoque semanal indisponível; exibindo apenas itens permanentes:', error.message);
+      shopKits = shopKits.filter(isPermanentBackpackProduct);
+    }
+  }
+  const shopPayload = makeShopPanel(config, shopKits);
 
   let message = null;
   if (config.shopPanelMessageId) {
@@ -109,8 +129,7 @@ async function refreshShopCatalogPanel(guild) {
     });
   }
   if (message) {
-    // O painel é estático: o catálogo atualizado é aberto em resposta ao clique.
-    // A mensagem pública existente nunca é editada durante sincronizações ou boots.
+    await message.edit(shopPayload);
     updateGuildConfig(guild.id, {
       shopPanelMessageId: message.id,
       shopPanelVersion: PANEL_LAYOUT_VERSION
@@ -125,7 +144,7 @@ async function refreshShopCatalogPanel(guild) {
     shopPayload,
     'kits',
     { channel: 'shopPanelChannelId', message: 'shopPanelMessageId', version: 'shopPanelVersion' },
-    'shop:catalog'
+    'shop:select:0'
   );
 }
 
