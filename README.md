@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.38/ASTHEN-CENTRAL-v2.25.38-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.39/ASTHEN-CENTRAL-v2.25.39-setup.exe">Baixar ASTHEN Central para Windows</a>
 </p>
 
 <p align="center">
@@ -74,7 +74,7 @@ O bot continua independente da Central. O `INICIAR.bat` permanece disponível pa
 
 ## Instalação no Windows
 
-1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.38-setup.exe**.
+1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.39-setup.exe**.
 2. Abra a Central e vincule a pasta local do ASTHEN BOT, caso ainda não esteja vinculada.
 3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.32**.
 
@@ -105,6 +105,7 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 
 <p align="center"><sub>ASTHEN BOT · 2.25.32</sub></p>
+
 
 
 
