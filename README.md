@@ -20,7 +20,7 @@
 
 ## ASTHEN BOT
 
-Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge**, enquanto tickets privados organizam pagamentos, suporte e histórico dos pedidos.
+Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue para Java ou Bedrock sem abrir uma segunda tela de catálogo. Tickets privados organizam pagamentos, suporte e histórico dos pedidos.
 
 A identidade visual usa grafite, roxo ASTHEN e tons frios discretos, sem efeitos chamativos.
 
