@@ -146,7 +146,7 @@ export function makeSupportPanel() {
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
 }
 
-export function makeShopPanel(guildConfig = {}) {
+export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
     .setTitle('ASTHEN · Loja de Kits')
@@ -154,11 +154,15 @@ export function makeShopPanel(guildConfig = {}) {
     .setDescription(CONFIG.shop.panelDescription);
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
-  const button = new ButtonBuilder()
-    .setCustomId('shop:catalog')
-    .setLabel('Explorar kits')
-    .setStyle(ButtonStyle.Primary);
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
+
+  const available = filterAvailableShopKits(kits);
+  const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
+  const totalPages = Math.max(1, Math.ceil(available.length / pageSize));
+  const currentPage = Math.min(totalPages - 1, Math.max(0, Number.isInteger(page) ? page : 0));
+  const components = [makeCatalogMenu(available, currentPage)];
+  const pagination = makeCatalogPaginationRow(currentPage, totalPages);
+  if (pagination) components.push(pagination);
+  return { embeds: [embed], components };
 }
 
 export function makeCatalogMenu(kits = [], page = 0) {
@@ -457,11 +461,21 @@ export function makePurchaseReviewControls(draft) {
 }
 export function makePlatformControls(draft) {
   const revision = String(draft.revision || '0');
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:platform:java:' + revision).setLabel('Minecraft Java').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('shop:platform:bedrock:' + revision).setLabel('Minecraft Bedrock').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
-  );
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('shop:platform-select:' + revision)
+    .setPlaceholder('Escolha Java ou Bedrock')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: 'Minecraft Bedrock', description: 'Aplica o prefixo + automaticamente.', value: 'bedrock' },
+      { label: 'Minecraft Java', description: 'Mantém o nick sem prefixo.', value: 'java' }
+    );
+  return [
+    new ActionRowBuilder().addComponents(menu),
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Secondary)
+    )
+  ];
 }
 
 
