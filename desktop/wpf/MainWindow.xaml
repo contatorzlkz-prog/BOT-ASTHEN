@@ -7,6 +7,30 @@
     Background="{StaticResource OnyxBrush}"
     FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
+        <Style TargetType="{x:Type TextBox}">
+            <Setter Property="Background" Value="#0A1926"/>
+            <Setter Property="Foreground" Value="#E8F1F8"/>
+            <Setter Property="BorderBrush" Value="#304A60"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="9,7"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="CaretBrush" Value="#55B7E8"/>
+            <Setter Property="SelectionBrush" Value="#356A8A"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Border" Property="BorderBrush" Value="#55B7E8"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="ActivityLogTemplate">
             <Grid Margin="0,1" Background="#091725">
                 <Grid.ColumnDefinitions>
@@ -114,7 +138,9 @@
                     <Button Content="Tickets" Tag="tickets" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}">
                         <Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconTicket}" Stroke="{StaticResource TextDimBrush}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform"/><TextBlock Text="Tickets" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate>
                     </Button>
-                    <Button Content="Servidor" Tag="server" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}"><Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="Minecraft" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate></Button>
+                    <Button Content="Servidor Minecraft" Tag="server" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}">
+                        <Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Viewbox Width="18" Height="18" Stretch="Uniform"><Grid Width="64" Height="64"><Path Data="{StaticResource IconMinecraftTop}" Fill="#72A65B"/><Path Data="{StaticResource IconMinecraftLeft}" Fill="#476C49"/><Path Data="{StaticResource IconMinecraftRight}" Fill="#8B6543"/></Grid></Viewbox><TextBlock Text="Servidor Minecraft" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate>
+                    </Button>
                     <Button Content="Desempenho" Tag="performance" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}">
                         <Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconChart}" Stroke="{StaticResource TextDimBrush}" StrokeThickness="1.8" Width="18" Height="18" Stretch="Uniform"/><TextBlock Text="Desempenho" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate>
                     </Button>
@@ -233,6 +259,21 @@
                                     </Grid>
                                 </Border>
                             </Grid>
+
+                            <Border Style="{StaticResource SurfaceStyle}" Padding="14,12" Margin="0,0,0,16">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Servidor Minecraft" FontSize="13" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="OverviewServerState" Text="Offline · início manual" Foreground="{StaticResource TextSoftBrush}" FontSize="11" Margin="0,3,0,0"/>
+                                        <TextBlock Text="O servidor é controlado pela Central e só inicia quando você solicitar." Foreground="{StaticResource TextDimBrush}" FontSize="10" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Abrir servidor" Tag="server" Click="Navigation_Click" Style="{StaticResource GlassButtonStyle}" Margin="0,0,8,0"/>
+                                        <Button Content="Iniciar servidor" Click="StartServer_Click" Style="{StaticResource PrimaryButtonStyle}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
 
                             <Grid Margin="0,0,0,16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
@@ -385,7 +426,10 @@
                                 <StackPanel>
                                     <TextBlock Text="Eventos importantes do bot e da Central." FontSize="11" Foreground="{StaticResource TextSoftBrush}" Margin="0,0,0,0"/>
                                 </StackPanel>
-                                <Button Content="Abrir pasta de logs" Click="OpenLogs_Click" Style="{StaticResource GlassButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                    <Button Content="Limpar logs" Click="ClearLogs_Click" Style="{StaticResource GlassButtonStyle}" Margin="0,0,8,0"/>
+                                    <Button Content="Abrir pasta de logs" Click="OpenLogs_Click" Style="{StaticResource GlassButtonStyle}"/>
+                                </StackPanel>
                             </Grid>
                             <Border Background="#081522" BorderBrush="#263B50" BorderThickness="1" CornerRadius="8" Padding="7">
                                 <ListBox x:Name="ActivityList" ItemTemplate="{StaticResource ActivityLogTemplate}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource TextSoftBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="610" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
