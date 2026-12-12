@@ -1,8 +1,8 @@
 {
-  "version": "2.25.35",
+  "sha256": "c3ac0bdade4eed342c4a6b8496458fbc77bab21588ccc4e862303a195b72440d",
   "schema_version": 1,
-  "notes": "Central WPF/XAML desktop, .NET Framework 4.8, gráficos e painel de tickets. Sem WebView ou WebGL. Dados locais preservados.",
-  "sha256": "bf075b6d0340edbb21a040d8bd8a4dbcc16a3e62165c2ed657c1969e4c834125",
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.35",
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.35/ASTHEN-CENTRAL-v2.25.35-setup.exe"
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.36/ASTHEN-CENTRAL-v2.25.36-setup.exe",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.36",
+  "version": "2.25.36",
+  "notes": "Central WPF/XAML desktop, .NET Framework 4.8, gráficos e painel de tickets. Sem WebView ou WebGL. Dados locais preservados."
 }
