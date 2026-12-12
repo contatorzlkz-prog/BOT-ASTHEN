@@ -41,6 +41,7 @@ import {
 } from './store.js';
 import {
   makeBuyerAnnouncement,
+  filterAvailableShopKits,
   makeCatalogMenu,
   makeCatalogPaginationRow,
   makeChannelLinkRow,
@@ -110,12 +111,15 @@ function isAdministrator(interaction) {
 
 function isKitPurchasable(kit) {
   return Boolean(kit)
-    && kit.enabled !== false
+    && kit.enabled === true
+    && kit.pluginEnabled === true
     && kit.storeVisible !== false
     && kit.manuallyUnavailable !== true
     && kit.missingFromPlugin !== true
     && kit.forSale === true
-    && kit.pluginForSale === true;
+    && kit.pluginForSale === true
+    && Number.isSafeInteger(kit.priceCents)
+    && kit.priceCents > 0;
 }
 
 function withWeeklyStock(kits, snapshot) {
@@ -134,7 +138,7 @@ function withWeeklyStock(kits, snapshot) {
 
 function makeCatalogComponents(kits, page = 0) {
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
-  const totalPages = Math.max(1, Math.ceil(kits.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filterAvailableShopKits(kits).length / pageSize));
   const components = [makeCatalogMenu(kits, page)];
   const pagination = makeCatalogPaginationRow(page, totalPages);
   if (pagination) components.push(pagination);
@@ -1132,7 +1136,7 @@ async function handleCatalogPage(interaction, requestedPage) {
     return replyPrivate(interaction, weeklyStockErrorMessage(error));
   }
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
-  const totalPages = Math.max(1, Math.ceil(stockedKits.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filterAvailableShopKits(stockedKits).length / pageSize));
   if (requestedPage >= totalPages) {
     return replyPrivate(interaction, 'Esta página não existe mais. Abra o catálogo novamente.');
   }
