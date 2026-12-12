@@ -151,7 +151,7 @@ export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], p
     .setColor(brandColor())
     .setTitle('ASTHEN · Loja de Kits')
     .setFooter({ text: 'Minecraft · Java e Bedrock' })
-    .setDescription(CONFIG.shop.panelDescription);
+    .setDescription((CONFIG.shop.panelDescription ? CONFIG.shop.panelDescription + '\n\n' : '') + 'Escolha um kit no menu abaixo para iniciar seu pedido.');
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
 
