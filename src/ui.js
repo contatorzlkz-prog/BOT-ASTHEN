@@ -86,7 +86,7 @@ function normalizeVisibleText(value) {
 }
 
 function displayMinecraftNick(value, platform = 'bedrock') {
-  const nick = String(value || '').trim().replace(/^\\++/, '');
+  const nick = String(value || '').trim().replace(/^\++/, '');
   if (!nick) return '—';
   return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
 }
