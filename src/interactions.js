@@ -1118,7 +1118,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   return interaction.editReply({
     content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePlatformControls(draft)]
+    components: makePlatformControls(draft)
   });
 }
 async function handleCatalogPage(interaction, requestedPage) {
@@ -1142,6 +1142,10 @@ async function handleCatalogPage(interaction, requestedPage) {
     return replyPrivate(interaction, 'Esta página não existe mais. Abra o catálogo novamente.');
   }
 
+  const sourceIsEphemeral = interaction.message?.flags?.has?.(MessageFlags.Ephemeral) === true;
+  if (!sourceIsEphemeral) {
+    return interaction.message.edit(makeShopPanel(getGuildConfig(interaction.guildId), stockedKits, requestedPage));
+  }
   return interaction.editReply({
     content: catalogPromptText(stockedKits),
     embeds: [],
@@ -1150,11 +1154,12 @@ async function handleCatalogPage(interaction, requestedPage) {
 }
 
 async function handleCatalogSelection(interaction) {
-  // Painéis públicos antigos podem conter opções desatualizadas. Sempre abre
-  // uma consulta privada do catálogo atual; menus privados continuam selecionando direto.
+  const kitId = interaction.values[0];
+  if (kitId === 'catalog-empty') {
+    return replyPrivate(interaction, 'A loja está atualizando o catálogo. Tente novamente em instantes.');
+  }
   const sourceIsEphemeral = interaction.message?.flags?.has?.(MessageFlags.Ephemeral) === true;
-  if (!sourceIsEphemeral) return openCatalog(interaction);
-  return beginPurchaseWithKit(interaction, interaction.values[0], true);
+  return beginPurchaseWithKit(interaction, kitId, sourceIsEphemeral);
 }
 
 async function confirmSelectedKit(interaction, requestedRevision) {
@@ -1172,7 +1177,7 @@ async function confirmSelectedKit(interaction, requestedRevision) {
   return interaction.update({
     content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePlatformControls(draft)]
+    components: makePlatformControls(draft)
   });
 }
 async function switchPurchaseKit(interaction, requestedRevision) {
@@ -2974,6 +2979,9 @@ export async function handleInteraction(interaction) {
     return openSupportTicket(interaction, interaction.values[0]);
   }
 
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith('shop:platform-select:')) {
+    return setPurchasePlatform(interaction, interaction.values[0], interaction.customId.split(':').at(-1));
+  }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('shop:select')) {
     return handleCatalogSelection(interaction);
   }
