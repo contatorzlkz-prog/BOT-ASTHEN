@@ -149,12 +149,13 @@ export function makeSupportPanel() {
 export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('ASTHEN · Loja Minecraft')
-    .setFooter({ text: 'Kits oficiais do servidor · Java e Bedrock' })
+    .setTitle('Loja de Kits')
     .setDescription(
-      'Selecione um kit para conferir os itens, o preço e as condições do pedido.\n\n' +
-      'Kits comuns: até 10 unidades por semana; estoque renovado domingo às 00:00 (horário de Brasília).\n' +
-      'Mochila permanente: uma por jogador, com propriedade verificada pelo servidor antes da concessão.'
+      'Escolha um kit para consultar seu conteúdo, valor e disponibilidade antes de realizar um pedido.\\n\\n' +
+      'Os kits comuns possuem limite de 10 unidades por semana, com renovação automática aos domingos, às 00h (horário de Brasília).\\n\\n' +
+      '**Informações importantes**\\n' +
+      'O estoque é atualizado automaticamente. A reserva do kit acontece somente após a aprovação do pagamento. A Mochila é permanente e pode ser concedida uma única vez por jogador. A propriedade é verificada pelo servidor antes da aprovação.\\n\\n' +
+      'Selecione um kit abaixo para consultar os detalhes e iniciar seu pedido.'
     );
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
