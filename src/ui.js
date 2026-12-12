@@ -149,9 +149,13 @@ export function makeSupportPanel() {
 export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('ASTHEN · Loja de Kits')
-    .setFooter({ text: 'Minecraft · Java e Bedrock' })
-    .setDescription((CONFIG.shop.panelDescription ? CONFIG.shop.panelDescription + '\n\n' : '') + 'Escolha um kit no menu abaixo para iniciar seu pedido.');
+    .setTitle('ASTHEN · Loja Minecraft')
+    .setFooter({ text: 'Kits oficiais do servidor · Java e Bedrock' })
+    .setDescription(
+      'Selecione um kit para conferir os itens, o preço e as condições do pedido.\n\n' +
+      'Kits comuns: até 10 unidades por semana; estoque renovado domingo às 00:00 (horário de Brasília).\n' +
+      'Mochila permanente: uma por jogador, com propriedade verificada pelo servidor antes da concessão.'
+    );
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
 
@@ -174,7 +178,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('shop:select:' + currentPage)
-    .setPlaceholder(listed.length ? 'Selecione um kit para abrir seu pedido...' : 'Nenhum kit disponível')
+    .setPlaceholder(listed.length ? 'Selecione um kit para ver detalhes e continuar...' : 'Nenhum kit disponível')
     .setMinValues(1)
     .setMaxValues(1);
 
@@ -447,6 +451,14 @@ export function makePurchaseReviewEmbed(draft) {
   if (image) embed.setThumbnail(image);
   return embed;
 }
+export function makePurchaseConfirmControls(draft) {
+  const revision = String(draft.revision || '0');
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Confirmar pedido').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Secondary)
+  );
+}
+
 export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
@@ -467,8 +479,8 @@ export function makePlatformControls(draft) {
     .setMinValues(1)
     .setMaxValues(1)
     .addOptions(
-      { label: 'Minecraft Bedrock', description: 'Aplica o prefixo + automaticamente.', value: 'bedrock' },
-      { label: 'Minecraft Java', description: 'Mantém o nick sem prefixo.', value: 'java' }
+      { label: 'Minecraft Bedrock', value: 'bedrock' },
+      { label: 'Minecraft Java', value: 'java' }
     );
   return [
     new ActionRowBuilder().addComponents(menu),
