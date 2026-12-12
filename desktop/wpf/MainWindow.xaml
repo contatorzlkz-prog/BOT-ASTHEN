@@ -114,6 +114,7 @@
                     <Button Content="Tickets" Tag="tickets" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}">
                         <Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconTicket}" Stroke="{StaticResource TextDimBrush}" StrokeThickness="1.6" Width="18" Height="18" Stretch="Uniform"/><TextBlock Text="Tickets" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate>
                     </Button>
+                    <Button Content="Servidor" Tag="server" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}"><Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="Minecraft" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate></Button>
                     <Button Content="Desempenho" Tag="performance" Click="Navigation_Click" Style="{StaticResource NavButtonStyle}">
                         <Button.ContentTemplate><DataTemplate><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconChart}" Stroke="{StaticResource TextDimBrush}" StrokeThickness="1.8" Width="18" Height="18" Stretch="Uniform"/><TextBlock Text="Desempenho" Margin="12,0,0,0" VerticalAlignment="Center"/></StackPanel></DataTemplate></Button.ContentTemplate>
                     </Button>
@@ -435,6 +436,17 @@
                                     <CheckBox x:Name="AutostartCheckBox" Content="Iniciar a Central e o bot com o Windows" Foreground="{StaticResource TextSoftBrush}" FontSize="12" Margin="0,12,0,0" Checked="Autostart_Changed" Unchecked="Autostart_Changed"/>
                                 </StackPanel>
                             </Border>
+                        </StackPanel>
+
+                        <StackPanel x:Name="ServerPage" Visibility="Collapsed">
+                            <Border Style="{StaticResource SurfaceStyle}" Padding="18" Margin="0,0,0,12"><StackPanel>
+                                <TextBlock Text="Servidor Minecraft" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ServerStateLabel" Text="Offline · início manual" Foreground="{StaticResource TextSoftBrush}" Margin="0,5,0,12"/>
+                                <WrapPanel><Button Content="Escolher pasta" Click="ChooseServerFolder_Click" Style="{StaticResource GlassButtonStyle}" Margin="0,0,8,0"/><Button Content="Iniciar servidor" Click="StartServer_Click" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/><Button Content="Parar com segurança" Click="StopServer_Click" Style="{StaticResource DangerButtonStyle}"/></WrapPanel>
+                                <TextBox x:Name="ServerDirectoryBox" Margin="0,10,0,6" ToolTip="Pasta do servidor"/>
+                                <WrapPanel><TextBox x:Name="ServerJarBox" Text="paper.jar" Width="180" Margin="0,0,8,0"/><TextBox x:Name="ServerJavaBox" Text="java" Width="150" Margin="0,0,8,0"/><TextBox x:Name="ServerXmsBox" Text="2G" Width="70" Margin="0,0,8,0"/><TextBox x:Name="ServerXmxBox" Text="4G" Width="70" Margin="0,0,8,0"/><Button Content="Salvar" Click="SaveServerConfig_Click" Style="{StaticResource GlassButtonStyle}"/></WrapPanel>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource SurfaceStyle}" Padding="16"><StackPanel><TextBlock Text="Console" FontSize="14" FontWeight="SemiBold"/><ListBox x:Name="ServerConsoleList" Height="300" Margin="0,8" Background="#07131E" Foreground="#C6D8E5"/><DockPanel><Button Content="Enviar" DockPanel.Dock="Right" Click="SendServerCommand_Click" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0"/><TextBox x:Name="ServerCommandBox" KeyDown="ServerCommand_KeyDown"/></DockPanel></StackPanel></Border>
                         </StackPanel>
 
                         <!-- Atualizações -->
