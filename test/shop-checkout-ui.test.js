@@ -61,7 +61,7 @@ test('resumo da compra mostra descrição, preço, nick e quantidade de itens', 
 
   assert.equal(embed.title, 'Resumo do pedido');
   assert.match(embed.description, /Equipamento inicial/);
-  assert.match(embed.description, /instruções para pagar via Pix/);
+  assert.match(embed.description, /instruções de pagamento/);
   const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
   assert.equal(fields.Kit, 'Kit Ferro');
   assert.equal(fields.Valor, 'R$ 12,90');
