@@ -68,7 +68,7 @@ test('painel público de kits é fixo e direciona ao catálogo privado', () => {
   for (const panel of [makeShopPanel(), makeShopPanel()]) {
     const button = panel.components[0].components[0].toJSON();
     assert.equal(button.custom_id, 'shop:catalog');
-    assert.equal(button.label, 'Abrir catálogo');
+    assert.equal(button.label, 'Explorar kits');
     assert.equal(button.type, 2);
   }
 });
@@ -96,12 +96,12 @@ test('purchase message contains Pix QR details and does not expose order id or k
       description: 'Espada, armadura e 64 blocos secretos',
       imageUrl: ''
     },
-    minecraftNick: 'PlayerTeste'
+    minecraftNick: '+PlayerTeste'
   }).toJSON();
 
   const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
   assert.equal(fields.Total, 'R$ 5,00');
-  assert.equal(fields['Nick Minecraft'], 'PlayerTeste');
+  assert.equal(fields['Nick Minecraft'], '+PlayerTeste');
   assert.ok(embed.description.includes('comprovante'));
   assert.ok(JSON.stringify(embed).includes('attachment://pix-keybytes.png'));
   assert.ok(!JSON.stringify(embed).includes('keybytes.a@gmail.com'));
@@ -115,13 +115,13 @@ test('buyer announcement shows Discord buyer and Minecraft nick without price', 
     kitName: 'Kit_Ferro',
     kitDisplayName: 'Kit Ferro',
     kitPrice: 'R$ 5,00',
-    minecraftNick: 'PlayerTeste'
+    minecraftNick: '+PlayerTeste'
   }).toJSON();
 
   const serialized = JSON.stringify(embed);
   assert.equal(serialized.includes('<@123456789012345678>'), true);
   assert.equal(serialized.includes('R$ 5,00'), false);
-  assert.equal(serialized.includes('PlayerTeste'), true);
+  assert.equal(serialized.includes('+PlayerTeste'), true);
   assert.ok(serialized.includes('Kit Ferro'));
 });
 
