@@ -234,7 +234,7 @@ test('cartões usam títulos curtos e não repetem ASTHEN nos rodapés', () => {
   assert.equal(payment.footer, undefined);
   const announcement = makeBuyerAnnouncement({ kitName: 'Kit_Ferro', kitDisplayName: 'Kit Ferro' }).toJSON();
   assert.equal(announcement.title, 'Compra concluída');
-  assert.equal(announcement.footer.text, 'ASTHEN · Loja Bedrock');
+  assert.equal(announcement.footer.text, 'ASTHEN · Minecraft Bedrock');
 });
 
 test('plugins locais só carregam quando habilitados e recebem a API Discord', async () => {
