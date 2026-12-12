@@ -390,7 +390,8 @@ function groupAttachments(items) {
 
 export function shouldSkipShortTranscript({ ticket, humanMessageCount, attachmentCount, hasPreviousExport = false, hasImportantRecord = false }) {
   const hasOrderOrAuditData = hasImportantRecord === true
-    || Boolean(ticket?.orderStatus && ticket.orderStatus !== '');
+    || Boolean(ticket?.orderStatus && ticket.orderStatus !== '')
+    || (Array.isArray(ticket?.history) && ticket.history.length > 0);
   return ticket?.type !== 'shop'
     && !hasOrderOrAuditData
     && Number(humanMessageCount) < 2
