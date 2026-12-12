@@ -132,21 +132,20 @@ export function makeSupportPanel() {
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
 }
 
-export function makeShopPanel() {
+export function makeShopPanel(guildConfig = {}) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Loja')
-    .setFooter({ text: 'Minecraft Bedrock' })
-    .setDescription(
-      CONFIG.shop.panelDescription
-    );
+    .setTitle('ASTHEN · Loja de Kits')
+    .setFooter({ text: 'Minecraft · Java e Bedrock' })
+    .setDescription(CONFIG.shop.panelDescription);
+  const image = safeImageUrl(guildConfig.shopBannerImageUrl);
+  if (image) embed.setImage(image);
   const button = new ButtonBuilder()
     .setCustomId('shop:catalog')
-    .setLabel('Abrir catálogo')
+    .setLabel('Explorar kits')
     .setStyle(ButtonStyle.Primary);
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(button)] };
 }
-
 
 export function makeCatalogMenu(kits = [], page = 0) {
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
@@ -353,13 +352,17 @@ export function makeKitPreviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
+      .setCustomId('shop:platform:bedrock:' + revision)
+      .setLabel('Bedrock (+)')
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId('shop:platform:java:' + revision)
+      .setLabel('Java')
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
       .setCustomId('shop:switch-kit:' + revision)
       .setLabel('Trocar kit')
       .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('shop:kit-confirm:' + revision)
-      .setLabel('Continuar')
-      .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('shop:cancel:' + revision)
       .setLabel('Cancelar')
@@ -770,6 +773,24 @@ export function makeOrderStaffControls(
 
   const buttons = rows.flatMap(row => row.components);
   return buttons.length ? [new ActionRowBuilder().addComponents(...buttons.slice(0, 5))] : [];
+}
+
+export function makeBuyerAnnouncement(ticket) {
+  const buyer = ticket?.userId ? '**Comprador:** <@' + String(ticket.userId) + '>\n' : '';
+  const rawPlayer = String(ticket?.minecraftNick || '').trim().replace(/^\++/, '');
+  const isBedrock = String(ticket?.platform || 'bedrock').toLowerCase() !== 'java';
+  const player = rawPlayer ? (isBedrock ? '+' : '') + rawPlayer : '';
+  const playerLine = player ? '**No Minecraft:** ' + player + '\n' : '';
+  const platform = isBedrock ? 'Bedrock' : 'Java';
+  return new EmbedBuilder()
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
+    .setTitle('Compra concluída')
+    .setDescription(buyer + playerLine + 'Levou o kit **' + displayKitName({
+      displayName: ticket.kitDisplayName,
+      name: ticket.kitName || 'Kit'
+    }) + '** para o servidor.')
+    .setFooter({ text: 'ASTHEN · Minecraft ' + platform })
+    .setTimestamp();
 }
 
 export function makeBuyerAnnouncement(ticket) {
