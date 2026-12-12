@@ -248,8 +248,14 @@ namespace AsthenCentral
                 {
                     if (!complete)
                     {
+                        // Keep the newer bot's files, but fill missing runtime and integration files
+                        // from the bundled baseline so a partial installation can start.
                         CopyFileIfMissing(Path.Combine(source, "node.exe"), Path.Combine(BotPath, "node.exe"));
-                        CopyDirectory(Path.Combine(source, "node_modules"), Path.Combine(BotPath, "node_modules"), true);
+                        CopyFileIfMissing(Path.Combine(source, "package.json"), Path.Combine(BotPath, "package.json"));
+                        CopyFileIfMissing(Path.Combine(source, "package-lock.json"), Path.Combine(BotPath, "package-lock.json"));
+                        CopyDirectory(Path.Combine(source, "src"), Path.Combine(BotPath, "src"), false);
+                        CopyDirectory(Path.Combine(source, "bot-integration"), Path.Combine(BotPath, "bot-integration"), false);
+                        CopyDirectory(Path.Combine(source, "node_modules"), Path.Combine(BotPath, "node_modules"), false);
                     }
                     AppendLog("Central", "A versão instalada do bot é mais recente que a versão incluída. Mantida sem downgrade.");
                 }
