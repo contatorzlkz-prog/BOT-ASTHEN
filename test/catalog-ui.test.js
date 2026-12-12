@@ -82,7 +82,7 @@ test('kits pausados, removidos e sem preço são omitidos do catálogo público'
 
 test('painel público mostra o seletor direto de kits', () => {
   const panel = makeShopPanel({}, makeKits(3));
-  assert.equal(panel.embeds[0].toJSON().title, 'ASTHEN · Loja de Kits');
+  assert.equal(panel.embeds[0].toJSON().title, 'ASTHEN · Loja Minecraft');
   assert.equal(panel.components.length, 1);
   const menu = panel.components[0].toJSON().components[0];
   assert.equal(menu.custom_id, 'shop:select:0');
