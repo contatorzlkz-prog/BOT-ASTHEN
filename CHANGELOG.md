@@ -5,7 +5,7 @@
 ## 2.25.38 — 11/12/2026 · Compra direta pela loja
 
 - A loja pública agora mostra o seletor de kits diretamente no lugar do botão de abrir catálogo.
-- A escolha do kit segue para a seleção Java/Bedrock e pede o nick somente quando ainda não está cadastrado.
+- A escolha do kit segue para Java/Bedrock no seletor; o bot pede o nick ao concluir a seleção somente se ainda não houver um nick salvo.
 - O painel existente é atualizado com os kits compráveis e o estoque conhecido; painéis antigos são substituídos durante a inicialização.
 
 
