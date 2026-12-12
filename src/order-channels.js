@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-export async function getRequiredOrderLogChannel(guild, channelId, fetchTextChannel, logger = console) {
+export async function getRequiredOrdersChannel(guild, channelId, fetchTextChannel, logger = console) {
   try {
     return await fetchTextChannel(guild, channelId);
   } catch (error) {
-    logger.error?.('[Asthen] Não foi possível consultar #logs: ' + (error?.message || error));
+    logger.error?.('[Asthen] Não foi possível consultar #pedidos: ' + (error?.message || error));
     return null;
   }
 }
@@ -38,13 +38,13 @@ export async function publishBuyerAnnouncement(channel, ticket, makeBuyerAnnounc
   }
 }
 
-export async function publishRequiredOrderLog(channel, payload, logger = console) {
+export async function publishRequiredOrderEntry(channel, payload, logger = console) {
   if (!channel) return false;
   try {
     await channel.send(payload);
     return true;
   } catch (error) {
-    logger.error?.('[Asthen] Não foi possível gravar a decisão em #logs: ' + (error?.message || error));
+    logger.error?.('[Asthen] Não foi possível gravar o registro em #pedidos: ' + (error?.message || error));
     return false;
   }
 }
