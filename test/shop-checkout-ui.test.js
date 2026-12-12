@@ -5,6 +5,7 @@ import {
   makePurchaseReviewEmbed,
   makeShopPanel,
   makePlatformControls,
+  makePurchaseConfirmControls,
   makeOrderControls,
   makeFreeOrderControls,
   makePixCopyControls,
@@ -115,4 +116,11 @@ test('pedido com cupom de 100% não mostra QR Code nem botão Pix', () => {
   const labels = makeFreeOrderControls().toJSON().components.map(button => button.label);
   assert.ok(!labels.includes('Ver chave Pix'));
   assert.ok(labels.includes('Confirmar pedido gratuito'));
+});
+
+test('selecionar plataforma não confirma a compra sem ação explícita', () => {
+  const controls = makePurchaseConfirmControls({ revision: 'review123' }).toJSON().components;
+  assert.deepEqual(controls.map(button => button.label), ['Confirmar pedido', 'Cancelar']);
+  const platform = makePlatformControls({ revision: 'platform1' })[0].toJSON().components[0];
+  assert.equal(platform.options.every(option => option.description == null), true);
 });
