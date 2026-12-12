@@ -73,7 +73,10 @@ test('resumo da compra mostra descrição, preço, nick e quantidade de itens', 
 test('painel da loja e botões do ticket usam ações claras', () => {
   const shopPanel = makeShopPanel();
   const shopButton = shopPanel.components[0].components[0].toJSON();
-  assert.equal(shopButton.label, 'Abrir catálogo');
+  assert.equal(shopButton.label, 'Explorar kits');
+  assert.equal(shopPanel.embeds[0].data.title, 'ASTHEN · Loja de Kits');
+  const bannerPanel = makeShopPanel({ shopBannerImageUrl: 'https://cdn.example.test/asthen-shop.png' });
+  assert.equal(bannerPanel.embeds[0].data.image.url, 'https://cdn.example.test/asthen-shop.png');
 
   const orderButtons = makeOrderControls().toJSON().components;
   assert.deepEqual(orderButtons.map(button => button.label), ['Aprovar pagamento', 'Recusar pedido']);
