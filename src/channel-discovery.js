@@ -4,6 +4,7 @@ export const STANDARD_CHANNELS = Object.freeze([
   { key: 'supportPanelChannelId', name: 'atendimento' },
   { key: 'shopPanelChannelId', name: 'kits' },
   { key: 'logsChannelId', name: 'logs' },
+  { key: 'ordersChannelId', name: 'pedidos' },
   { key: 'buyersChannelId', name: 'compradores' },
   { key: 'registrationChannelId', name: 'registro' }
 ]);
