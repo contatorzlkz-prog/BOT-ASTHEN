@@ -774,13 +774,15 @@ export function makeOrderStaffControls(
 
 export function makeBuyerAnnouncement(ticket) {
   const buyer = ticket?.userId ? '**Comprador:** <@' + String(ticket.userId) + '>\n' : '';
+  const player = String(ticket?.minecraftNick || '').trim();
+  const playerLine = player ? '**No Minecraft:** ' + player + '\n' : '';
   return new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
-    .setTitle('Nova compra')
-    .setDescription(buyer + 'Kit **' + displayKitName({
+    .setTitle('Compra concluída')
+    .setDescription(buyer + playerLine + 'Levou o kit **' + displayKitName({
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
-    }) + '** adquirido na loja.')
-    .setFooter({ text: 'Minecraft Bedrock' })
+    }) + '** para o servidor.')
+    .setFooter({ text: 'ASTHEN · Loja Bedrock' })
     .setTimestamp();
 }
