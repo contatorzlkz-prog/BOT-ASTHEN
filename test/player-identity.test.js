@@ -9,7 +9,8 @@ import {
 import {
   saveMinecraftIdentityForMember,
   validateMinecraftIdentityForMember,
-  validateMinecraftNick
+  validateMinecraftNick,
+  reconcileMinecraftIdentity
 } from '../src/player-identity.js';
 
 loadStore();
@@ -65,7 +66,7 @@ test('nick Minecraft aceita caracteres Bedrock simples e rejeita formato inváli
 test('nick só é salvo quando enviado no pedido e sincroniza o apelido Discord', async () => {
   const member = makeMember('100000000000000201', '200000000000000201');
 
-  const result = await saveMinecraftIdentityForMember(member, 'Player_MC', 'loja');
+  const result = await saveMinecraftIdentityForMember(member, 'Player_MC', 'loja', 'bedrock');
 
   assert.equal(result.previous, null);
   assert.equal(result.record.discord_id, member.id);
@@ -73,8 +74,9 @@ test('nick só é salvo quando enviado no pedido e sincroniza o apelido Discord'
   assert.equal(result.record.minecraft_nick, 'Player_MC');
   assert.equal(getPlayerRegistration(member.id, member.guild.id).minecraft_nick, 'Player_MC');
   assert.equal(findPlayerRegistrationByNick('player_mc', member.guild.id).discord_id, member.id);
-  assert.deepEqual(member.nicknameCalls, ['Player_MC']);
-  assert.equal(member.nickname, 'Player_MC');
+  assert.equal(getPlayerRegistration(member.id, member.guild.id).platform, 'bedrock');
+  assert.deepEqual(member.nicknameCalls, ['+Player_MC']);
+  assert.equal(member.nickname, '+Player_MC');
   assert.deepEqual(result.sync.errors, []);
 });
 
@@ -88,7 +90,7 @@ test('o mesmo jogador pode atualizar seu nick salvo sem criar outro registro', a
   assert.equal(second.record.minecraft_nick, 'Player_New');
   assert.equal(second.record.created_at, first.record.created_at);
   assert.equal(getPlayerRegistration(member.id, member.guild.id).minecraft_nick, 'Player_New');
-  assert.deepEqual(member.nicknameCalls, ['Player_Old', 'Player_New']);
+  assert.deepEqual(member.nicknameCalls, ['+Player_Old', '+Player_New']);
 });
 
 test('o nick de outra conta não pode ser usado no mesmo servidor', () => {
@@ -113,4 +115,16 @@ test('a falha ao mudar apelido não apaga o nick já salvo', async () => {
   assert.equal(getPlayerRegistration(member.id, member.guild.id).minecraft_nick, 'Saved_Nick');
   assert.match(result.sync.errors[0], /Gerenciar apelidos/i);
   assert.deepEqual(member.nicknameCalls, []);
+});
+
+test('Java mantém o apelido sem prefixo e reconcilia com a mesma plataforma salva', async () => {
+  const member = makeMember('100000000000000206', '200000000000000206');
+  const result = await saveMinecraftIdentityForMember(member, 'JavaPlayer', 'loja', 'java');
+
+  assert.equal(result.record.platform, 'java');
+  assert.deepEqual(member.nicknameCalls, ['JavaPlayer']);
+  member.nickname = 'OutroNome';
+  member.displayName = 'OutroNome';
+  await reconcileMinecraftIdentity(member);
+  assert.deepEqual(member.nicknameCalls, ['JavaPlayer', 'JavaPlayer']);
 });
