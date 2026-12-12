@@ -53,3 +53,11 @@ test('registro de pedido ou decisão administrativa preserva transcrição curta
     hasImportantRecord: true
   }), false);
 });
+
+test('histórico administrativo preserva transcrição curta de atendimento', () => {
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'support', history: [{ type: 'order_decision', decision: 'rejected' }] },
+    humanMessageCount: 0,
+    attachmentCount: 0
+  }), false);
+});
