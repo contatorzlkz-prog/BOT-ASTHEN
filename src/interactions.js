@@ -51,6 +51,7 @@ import {
   makeKitPreviewEmbed,
   makeKitPreviewControls,
   makeKitStoreDeleteControls,
+  makeShopPanel,
   makeDeliveryMessage,
   makeDeliveryRetryControls,
   makeManualDeliveryConfirmRow,
@@ -145,6 +146,12 @@ function makeKitAdminComponents(kits, page = 0) {
   const components = [makeKitAdminMenu(kits, page)];
   const pagination = makeKitAdminPaginationRow(page, totalPages);
   if (pagination) components.push(pagination);
+  components.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('kit:store-image')
+      .setLabel('Configurar imagem da loja')
+      .setStyle(ButtonStyle.Secondary)
+  ));
   return components;
 }
 
@@ -326,8 +333,10 @@ async function refreshPublishedShopPanel(guild, guildId) {
   try {
     const channel = await fetchTextChannel(guild, config.shopPanelChannelId);
     if (!channel) return false;
-    // O painel público é estático. O catálogo atualizado é carregado quando o
-    // usuário clica no botão; nenhuma mensagem já publicada precisa ser editada.
+    if (!config.shopPanelMessageId) return true;
+    const message = await channel.messages.fetch(config.shopPanelMessageId).catch(() => null);
+    if (!message || message.author?.id !== guild.client?.user?.id) return false;
+    await message.edit(makeShopPanel(config));
     return true;
   } catch (error) {
     console.error('[Asthen] Não foi possível localizar o painel da loja:', error.message);
@@ -369,6 +378,21 @@ function makeKitEditModal(kit, field) {
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
+
+function makeShopImageModal(currentImage = '') {
+  const input = new TextInputBuilder()
+    .setCustomId('value')
+    .setLabel('Link HTTPS da imagem de capa')
+    .setPlaceholder('https://.../banner.png')
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(500)
+    .setRequired(false);
+  if (currentImage) input.setValue(String(currentImage).slice(0, 500));
+  return new ModalBuilder()
+    .setCustomId('kit:edit-modal:shop-image')
+    .setTitle('Imagem da loja ASTHEN')
+    .addComponents(new ActionRowBuilder().addComponents(input));
+}
 
 function couponUsageCount(coupon) {
   return (coupon.uses || []).filter(use => use.status === 'redeemed').length;
@@ -784,7 +808,7 @@ async function handleKitCommand(interaction) {
     return replyPrivate(interaction, 'Nenhum kit foi sincronizado ainda. Crie os kits no Minecraft e confira /minecraft status.');
   }
   return interaction.reply({
-    content: 'Configuração de kits · selecione um kit para editar nome, descrição ou imagem.',
+    content: 'Configuração da loja ASTHEN · edite nome, descrição e imagem de cada kit, ou defina a imagem de identidade da loja.',
     components: makeKitAdminComponents(pluginKits, 0),
     flags: MessageFlags.Ephemeral
   });
@@ -888,6 +912,18 @@ async function handleKitStoreDeleteCancel(interaction) {
 
 async function handleKitEditModal(interaction) {
   if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem editar kits.');
+  if (interaction.customId === 'kit:edit-modal:shop-image') {
+    const value = interaction.fields.getTextInputValue('value').trim();
+    const imageUrl = normalizeImageUrl(value);
+    if (value && !imageUrl) return replyPrivate(interaction, 'A imagem da loja precisa ser um link HTTPS válido.');
+    updateGuildConfig(interaction.guildId, { shopBannerImageUrl: imageUrl });
+    const refreshed = await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
+    return interaction.reply({
+      content: 'Imagem da loja atualizada.' + shopPanelRefreshNotice(refreshed),
+      embeds: makeShopPanel(getGuildConfig(interaction.guildId)).embeds,
+      flags: MessageFlags.Ephemeral
+    });
+  }
   const [, , field, kitId] = interaction.customId.split(':');
   const current = getGuildConfig(interaction.guildId).kits.find(item => item.id === kitId && item.pluginManaged === true);
   if (!current) return replyPrivate(interaction, 'Este kit não está mais no catálogo.');
@@ -1191,20 +1227,27 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
   return message;
 }
 
-async function forcePurchaseBedrock(interaction, requestedRevision) {
+async function setPurchasePlatform(interaction, platform, requestedRevision) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft || (requestedRevision && draft.revision !== requestedRevision)) {
     return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
   }
-  draft.platform = 'bedrock';
+  if (!['bedrock', 'java'].includes(String(platform).toLowerCase())) {
+    return replyPrivate(interaction, 'Escolha Bedrock ou Java para continuar.');
+  }
+  draft.platform = String(platform).toLowerCase();
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'A loja ASTHEN agora aceita somente Bedrock. Confira os dados do pedido.',
+    content: 'Plataforma selecionada: **' + (draft.platform === 'bedrock' ? 'Bedrock (+)' : 'Java') + '**. Confira os dados do pedido.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
+}
+
+async function forcePurchaseBedrock(interaction, requestedRevision) {
+  return setPurchasePlatform(interaction, 'bedrock', requestedRevision);
 }
 
 async function cancelPurchase(interaction, requestedRevision) {
@@ -2800,12 +2843,11 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     const member = await interaction.guild.members.fetch(interaction.user.id);
     const identity = await saveMinecraftIdentityForMember(
       member,
-      interaction.fields.getTextInputValue('minecraft-nick'),
+      String(interaction.fields.getTextInputValue('minecraft-nick') || '').trim().replace(/^\++/, ''),
       'loja'
     );
 
     draft.minecraftNick = identity.record.minecraft_nick;
-    draft.platform = 'bedrock';
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
     return confirmPurchase(interaction, requestedRevision, {
@@ -2862,6 +2904,7 @@ export async function handleInteraction(interaction) {
 
   if (interaction.isButton()) {
     if (interaction.customId.startsWith('coupon-admin:')) return handleCouponAdminButton(interaction);
+    if (interaction.customId === 'kit:store-image') return interaction.showModal(makeShopImageModal(getGuildConfig(interaction.guildId).shopBannerImageUrl));
     if (interaction.customId.startsWith('support:open:')) {
       return openSupportTicket(interaction, interaction.customId.split(':')[2]);
     }
@@ -2886,10 +2929,11 @@ export async function handleInteraction(interaction) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('shop:edit-platform:')) {
-      return forcePurchaseBedrock(interaction, interaction.customId.split(':').at(-1));
+      return setPurchasePlatform(interaction, 'bedrock', interaction.customId.split(':').at(-1));
     }
     if (interaction.customId.startsWith('shop:platform:')) {
-      return forcePurchaseBedrock(interaction, interaction.customId.split(':').at(-1));
+      const parts = interaction.customId.split(':');
+      return setPurchasePlatform(interaction, parts[2], parts.at(-1));
     }
     if (interaction.customId.startsWith('delivery:set-platform:')) {
       return setLegacyTicketPlatform(interaction);
