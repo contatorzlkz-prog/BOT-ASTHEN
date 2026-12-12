@@ -80,7 +80,7 @@ function normalizeVisibleText(value) {
   return String(value ?? '')
     .replace(/\r\n/g, '\n')
     .replace(/\\r\n/g, '\n')
-    .replace(/\n/g, '\n')
+    .replace(/\\n/g, '\n')
     .replace(/\\r/g, '\n')
     .replace(/\\t/g, '\t');
 }
