@@ -717,8 +717,18 @@ export function listCouponUses(guildId, code) {
  */
 export function getShopKits(guildId) {
   const config = ensureGuildConfig(guildId);
+  // The public catalog contains only kits that can actually be purchased.
+  // Disabled, removed, paused, hidden, and unpriced kits remain in admin config only.
   return config.kits.filter(kit =>
-    kit.pluginManaged === true && kit.storeVisible !== false
+    kit.pluginManaged === true
+    && kit.storeVisible !== false
+    && kit.missingFromPlugin !== true
+    && kit.enabled === true
+    && kit.pluginEnabled === true
+    && kit.pluginForSale === true
+    && kit.forSale === true
+    && Number.isSafeInteger(kit.priceCents)
+    && kit.priceCents > 0
   );
 }
 
@@ -770,9 +780,9 @@ export function getPluginCatalogStatus(guildId) {
   const config = ensureGuildConfig(guildId);
   const allPluginKits = config.kits.filter(kit => kit.pluginManaged === true);
   const current = allPluginKits.filter(kit => kit.missingFromPlugin !== true);
-  const visible = allPluginKits.filter(kit => kit.storeVisible !== false);
-  const saleable = visible.filter(kit =>
-    kit.missingFromPlugin !== true
+  const visible = allPluginKits.filter(kit =>
+    kit.storeVisible !== false
+    && kit.missingFromPlugin !== true
     && kit.enabled === true
     && kit.pluginEnabled === true
     && kit.pluginForSale === true
@@ -780,6 +790,7 @@ export function getPluginCatalogStatus(guildId) {
     && Number.isSafeInteger(kit.priceCents)
     && kit.priceCents > 0
   );
+  const saleable = visible;
   return {
     syncedCount: current.length,
     visibleCount: visible.length,
