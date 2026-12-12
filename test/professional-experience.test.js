@@ -19,7 +19,7 @@ test('anúncio público identifica comprador, nick Minecraft e kit sem expor pre
     minecraftNick: 'PlayerPrivate'
   }).toJSON();
   const serialized = JSON.stringify(embed);
-  assert.match(embed.title, /Nova compra/);
+  assert.match(embed.title, /Compra concluída/);
   assert.match(embed.description, /Kit Ferro/);
   assert.match(embed.description, /<@123456789012345678>/);
   assert.match(embed.description, /PlayerPrivate/);
@@ -233,7 +233,7 @@ test('cartões usam títulos curtos e não repetem ASTHEN nos rodapés', () => {
   assert.equal(payment.title, 'Pagamento');
   assert.equal(payment.footer, undefined);
   const announcement = makeBuyerAnnouncement({ kitName: 'Kit_Ferro', kitDisplayName: 'Kit Ferro' }).toJSON();
-  assert.equal(announcement.title, 'Nova compra');
+  assert.equal(announcement.title, 'Compra concluída');
   assert.equal(announcement.footer.text, 'Minecraft Bedrock');
 });
 
