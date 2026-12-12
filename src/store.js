@@ -148,6 +148,12 @@ function ensureGuildConfig(guildId) {
     pluginEnabled: typeof kit.pluginEnabled === 'boolean'
       ? kit.pluginEnabled
       : kit.missingFromPlugin === true ? false : kit.enabled !== false,
+    // Older plugin syncs stored pluginForSale/pluginEnabled but not pluginManaged.
+    // Recognize those records during migration so getShopKits does not hide them.
+    pluginManaged: kit.pluginManaged === true
+      || Object.prototype.hasOwnProperty.call(kit, 'pluginForSale')
+      || Object.prototype.hasOwnProperty.call(kit, 'pluginEnabled')
+      || kit.missingFromPlugin === true,
     storeVisible: kit.storeVisible !== false,
     storeConfigured: typeof kit.storeConfigured === 'boolean'
       ? kit.storeConfigured
