@@ -1,6 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.38.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.39.
 
 # Changelog
+
+## 2.25.39 — 12/12/2026 · Loja e confirmação segura de pedidos
+
+- A loja explica o conteúdo, preço e disponibilidade dos kits com regras de estoque objetivas.
+- Escolher Java ou Bedrock agora prepara o resumo; um botão de confirmação explícita evita abrir ticket por seleção acidental.
+- A plataforma fica salva com o nick e o apelido do Discord acompanha o formato: `+Nick` no Bedrock e `Nick` no Java.
+- Tickets de suporte com menos de duas mensagens humanas e sem anexos fecham sem criar transcrição; pedidos de loja e conversas com anexos continuam arquivados.
+
 
 ## 2.25.38 — 11/12/2026 · Compra direta pela loja
 
