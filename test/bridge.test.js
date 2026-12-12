@@ -239,6 +239,40 @@ test('a API aceita Bedrock e valida Java separadamente', async () => {
   );
 });
 
+test('a API aceita o nick Bedrock com o prefixo do Floodgate (+), mas recusa esse prefixo no Java', async () => {
+  const requestId = 'test-bedrock-prefix-001';
+  const pendingResult = deliverKit({
+    requestId,
+    player: '+ElbsxS1',
+    platform: 'bedrock',
+    kit: 'Kit_Ferro',
+    timeoutMs: 5000
+  });
+
+  const pull = await fetch(baseUrl + '/plugin/v1/pull?limit=5', { headers: authHeaders() });
+  const payload = await pull.json();
+  assert.deepEqual(payload.requests.find(item => item.request_id === requestId), {
+    request_id: requestId,
+    player: '+ElbsxS1',
+    platform: 'bedrock',
+    kit: 'Kit_Ferro'
+  });
+
+  const posted = await postResult(requestId, {
+    player: '+ElbsxS1',
+    platform: 'bedrock',
+    kit: 'Kit_Ferro',
+    message: 'Kit entregue.'
+  });
+  assert.equal(posted.status, 200);
+  assert.equal((await pendingResult).status, 'KIT_DELIVERED');
+
+  await assert.rejects(
+    deliverKit({ requestId: 'bad-java-prefix', player: '+ElbsxS1', platform: 'java', kit: 'Kit_Ferro' }),
+    /Nick Java inválido/
+  );
+});
+
 test('a API informa estado e rejeita nick ou nome de kit inválido', async () => {
   const status = getBridgeStatus();
   assert.equal(status.running, true);

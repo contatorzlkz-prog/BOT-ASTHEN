@@ -125,7 +125,7 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     kitWeeklyRemainingAtOrder: Number.isInteger(kit?.weeklyRemaining) ? kit.weeklyRemaining : null,
     kitWeekStart: kit?.weeklyWeekStart ?? null,
     minecraftNick,
-    platform: isShop ? 'bedrock' : platform,
+    platform,
     orderStatus: isShop ? 'pending' : null,
     status: 'open',
     createdAt: new Date().toISOString()

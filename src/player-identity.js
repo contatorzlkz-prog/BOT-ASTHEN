@@ -13,6 +13,31 @@ const FLAGS = PermissionsBitField.Flags;
 const REGISTRATION_CHANNEL_ID = '1575653966853972029';
 const INFO_PANEL_VERSION = 'minecraft-nick-info-v1';
 
+// O Floodgate do servidor marca nicks Bedrock com um prefixo (configurado em
+// floodgate-prefix no config.yml do Floodgate; este servidor usa "+"). Guardamos o nick
+// sempre "limpo" (sem prefixo) e só aplicamos o prefixo na hora da entrega, conforme a
+// plataforma escolhida — assim um jogador que já digita "+Nick" não tem o "+" duplicado.
+export const FLOODGATE_PREFIX = (process.env.FLOODGATE_PREFIX || '+').trim() || '+';
+
+/** Remove o prefixo do Floodgate do início do nick, mesmo se repetido (ex.: "++Nick" -> "Nick"). */
+export function stripBedrockPrefix(value) {
+  let nick = String(value ?? '');
+  while (FLOODGATE_PREFIX && nick.startsWith(FLOODGATE_PREFIX)) {
+    nick = nick.slice(FLOODGATE_PREFIX.length);
+  }
+  return nick;
+}
+
+/**
+ * Nome a enviar na entrega do kit: no Bedrock, garante exatamente um prefixo do Floodgate
+ * (ignorando qualquer "+" que o jogador já tenha digitado ao salvar o nick); no Java, nunca
+ * leva prefixo.
+ */
+export function resolveDeliveryPlayerName(minecraftNick, platform) {
+  const bare = stripBedrockPrefix(minecraftNick);
+  return platform === 'bedrock' ? FLOODGATE_PREFIX + bare : bare;
+}
+
 export function validateMinecraftNick(value) {
   const nick = String(value ?? '');
   return nick === nick.trim() && /^[A-Za-z0-9_. ]{1,32}$/.test(nick);
@@ -22,7 +47,9 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
   if (!member?.guild?.id || !member?.id) {
     throw new Error('Não foi possível identificar sua conta neste servidor.');
   }
-  const nick = String(minecraftNick ?? '');
+  // Se o jogador já digitar o nick com o prefixo Bedrock (ex.: "+Nick"), removemos antes de
+  // validar e salvar: o nick guardado fica sempre sem prefixo (veja resolveDeliveryPlayerName).
+  const nick = stripBedrockPrefix(String(minecraftNick ?? ''));
   if (!validateMinecraftNick(nick)) {
     throw new Error('Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
   }

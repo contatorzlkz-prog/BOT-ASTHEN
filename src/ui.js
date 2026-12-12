@@ -403,6 +403,9 @@ export function makePurchaseReviewEmbed(draft) {
   if (draft.minecraftNick) {
     fields.push({ name: 'Nick Minecraft', value: String(draft.minecraftNick), inline: true });
   }
+  if (draft.platform === 'java' || draft.platform === 'bedrock') {
+    fields.push({ name: 'Plataforma', value: draft.platform === 'java' ? 'Java' : 'Bedrock', inline: true });
+  }
 
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
@@ -446,6 +449,10 @@ export function makePurchaseReviewControls(draft) {
     new ButtonBuilder()
       .setCustomId((draft.coupon ? 'shop:coupon-remove:' : 'shop:coupon:') + revision)
       .setLabel(draft.coupon ? 'Remover cupom' : 'Adicionar cupom')
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId('shop:edit-platform:' + revision)
+      .setLabel(draft.platform === 'java' ? 'Trocar p/ Bedrock' : draft.platform === 'bedrock' ? 'Trocar p/ Java' : 'Java ou Bedrock')
       .setStyle(ButtonStyle.Secondary)
   );
 }

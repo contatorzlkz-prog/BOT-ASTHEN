@@ -13,7 +13,9 @@ const path = require('node:path');
 
 const ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const KIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
-const PLAYER_RE = /^[A-Za-z0-9_. ]{1,32}$/;
+// Bedrock gamertags relayed through Floodgate carry a configurable prefix (this server uses "+"),
+// so the general pattern must allow it; JAVA_PLAYER_RE below still rejects it for Java players.
+const PLAYER_RE = /^[A-Za-z0-9_.+ ]{1,32}$/;
 const JAVA_PLAYER_RE = /^[A-Za-z0-9_]{3,16}$/;
 const DEFAULT_MAX_LONG_POLL_MS = 25_000;
 const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;

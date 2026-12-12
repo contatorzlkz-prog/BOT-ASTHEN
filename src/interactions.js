@@ -62,6 +62,7 @@ import {
   makeOrderStaffControls,
   makeApprovedOrderControls,
   makeOrderEmbed,
+  makePlatformControls,
   makePurchaseReviewControls,
   makePurchaseReviewEmbed,
   makeSupportTicketEmbed,
@@ -73,7 +74,7 @@ import { PIX_KEY_DEFAULT, PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { exportTicketTranscript } from './transcripts.js';
 import { createBackup, listBackups } from './maintenance.js';
-import { saveMinecraftIdentityForMember } from './player-identity.js';
+import { resolveDeliveryPlayerName, saveMinecraftIdentityForMember } from './player-identity.js';
 import { publishTikTokVideo } from './tiktok.js';
 import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -971,7 +972,6 @@ async function openCatalog(interaction) {
     if (currentKit) {
       existingDraft.kit = { ...existingDraft.kit, ...currentKit };
       existingDraft.minecraftNick = existingDraft.minecraftNick || player?.minecraft_nick || null;
-      existingDraft.platform = 'bedrock';
       existingDraft.stage = 'review';
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
@@ -998,7 +998,6 @@ async function continuePurchase(interaction) {
   const player = getInteractionPlayerRegistration(interaction);
   const minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
   draft.minecraftNick = minecraftNick;
-  draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
@@ -1068,7 +1067,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       weeklyWeekStart: stockedKit.weeklyWeekStart
     },
     minecraftNick: player?.minecraft_nick || null,
-    platform: 'bedrock',
+    platform: null,
     stage: 'review',
     revision: randomUUID().slice(0, 8)
   };
@@ -1124,7 +1123,6 @@ async function confirmSelectedKit(interaction, requestedRevision) {
 
   const player = getInteractionPlayerRegistration(interaction);
   draft.minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
-  draft.platform = 'bedrock';
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
@@ -1191,20 +1189,43 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
   return message;
 }
 
-async function forcePurchaseBedrock(interaction, requestedRevision) {
+// Pergunta ao jogador se o pedido é para Java ou Bedrock. Chamado tanto quando o pedido
+// ainda não tem plataforma escolhida (confirmPurchase) quanto pelo botão "Trocar plataforma".
+async function openPlatformPicker(interaction, draft) {
+  return interaction.update({
+    content: 'Para qual versão do Minecraft é esse pedido?',
+    embeds: [makePurchaseReviewEmbed(draft)],
+    components: [makePlatformControls(draft)]
+  });
+}
+
+// Aplica a plataforma que o jogador escolheu (java ou bedrock) no botão da loja.
+async function choosePurchasePlatform(interaction, platform, requestedRevision) {
+  if (platform !== 'java' && platform !== 'bedrock') {
+    return replyPrivate(interaction, 'Plataforma inválida.');
+  }
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft || (requestedRevision && draft.revision !== requestedRevision)) {
     return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
   }
-  draft.platform = 'bedrock';
+  draft.platform = platform;
   draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'A loja ASTHEN agora aceita somente Bedrock. Confira os dados do pedido.',
+    content: 'Plataforma definida: ' + (platform === 'java' ? 'Minecraft Java.' : 'Minecraft Bedrock.') + ' Confira os dados do pedido.',
     embeds: [makePurchaseReviewEmbed(draft)],
     components: [makePurchaseReviewControls(draft)]
   });
+}
+
+// Botão "Trocar plataforma" na tela de revisão: reabre o seletor Java/Bedrock.
+async function editPurchasePlatform(interaction, requestedRevision) {
+  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+  if (!draft || (requestedRevision && draft.revision !== requestedRevision)) {
+    return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
+  }
+  return openPlatformPicker(interaction, draft);
 }
 
 async function cancelPurchase(interaction, requestedRevision) {
@@ -1321,6 +1342,17 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   if (!minecraftNick) {
     return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
   }
+  if (draft.platform !== 'java' && draft.platform !== 'bedrock') {
+    draft.minecraftNick = minecraftNick;
+    draft.revision = randomUUID().slice(0, 8);
+    savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
+    if (!options.alreadyAcknowledged) await interaction.deferUpdate();
+    return interaction.editReply({
+      content: 'Para qual versão do Minecraft é esse pedido?',
+      embeds: [makePurchaseReviewEmbed(draft)],
+      components: [makePlatformControls(draft)]
+    });
+  }
 
   const lockKey = interaction.guildId + ':' + interaction.user.id;
   if (purchaseCreationInFlight.has(lockKey)) {
@@ -1328,7 +1360,6 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   }
   purchaseCreationInFlight.add(lockKey);
   draft.minecraftNick = minecraftNick;
-  draft.platform = 'bedrock';
 
   let couponReservation = null;
   let createdTicket = null;
@@ -1468,7 +1499,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       type: 'shop',
       kit: orderKit,
       minecraftNick,
-      platform: 'bedrock',
+      platform: draft.platform,
       coupon: couponTicketData
     });
 
@@ -1514,7 +1545,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       interaction.user,
       orderKit,
       minecraftNick,
-      'bedrock',
+      draft.platform,
       couponTicketData
     );
 
@@ -2500,7 +2531,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
     ? 'ticket-' + ticket.channelId + '-' + randomUUID().slice(0, 8)
     : (ticket.deliveryRequestId || 'ticket-' + ticket.channelId);
   const persistedJob = getBridgeJob(ticket.deliveryRequestId || requestId);
-  const requestPlatform = newRequest ? 'bedrock' : (persistedJob?.payload?.platform || ticket.platform || 'bedrock');
+  const requestPlatform = newRequest ? (ticket.platform || 'bedrock') : (persistedJob?.payload?.platform || ticket.platform || 'bedrock');
   const current = updateTicket(ticket.channelId, {
     deliveryRequestId: requestId,
     platform: requestPlatform,
@@ -2527,7 +2558,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
   try {
     result = await measureInteractionStage('resposta da Bridge/plugin Minecraft', () => deliverWithTimeoutRetry({
       requestId,
-      player: current.minecraftNick,
+      player: resolveDeliveryPlayerName(current.minecraftNick, current.platform),
       platform: current.platform,
       kit: current.kitName,
       guildId: current.guildId,
@@ -2696,11 +2727,14 @@ async function setLegacyTicketPlatform(interaction) {
   if (!isAdministrator(interaction)) {
     return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
   }
+  const clicked = interaction.customId.split(':').at(-1);
   const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
-  const platform = existingJob?.payload?.platform || 'bedrock';
+  const platform = (clicked === 'java' || clicked === 'bedrock')
+    ? clicked
+    : (existingJob?.payload?.platform || 'bedrock');
   updateTicket(interaction.channelId, { platform });
   await interaction.reply({
-    content: 'Este pedido foi migrado para Bedrock. Uma entrega já enfileirada mantém o payload original.',
+    content: 'Este pedido foi migrado para ' + (platform === 'java' ? 'Java' : 'Bedrock') + '. Uma entrega já enfileirada mantém o payload original.',
     flags: MessageFlags.Ephemeral
   });
   void processApprovedDelivery(interaction.channel, getTicket(interaction.channelId), { interaction })
@@ -2805,7 +2839,6 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     );
 
     draft.minecraftNick = identity.record.minecraft_nick;
-    draft.platform = 'bedrock';
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
     return confirmPurchase(interaction, requestedRevision, {
@@ -2886,10 +2919,11 @@ export async function handleInteraction(interaction) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('shop:edit-platform:')) {
-      return forcePurchaseBedrock(interaction, interaction.customId.split(':').at(-1));
+      return editPurchasePlatform(interaction, interaction.customId.split(':').at(-1));
     }
     if (interaction.customId.startsWith('shop:platform:')) {
-      return forcePurchaseBedrock(interaction, interaction.customId.split(':').at(-1));
+      const parts = interaction.customId.split(':');
+      return choosePurchasePlatform(interaction, parts[2], parts.at(-1));
     }
     if (interaction.customId.startsWith('delivery:set-platform:')) {
       return setLegacyTicketPlatform(interaction);
