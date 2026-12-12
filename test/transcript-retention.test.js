@@ -10,12 +10,17 @@ test('ticket curto de suporte não gera transcrição', () => {
   }), true);
 });
 
-test('pedido de loja sempre mantém transcrição mesmo com pouca conversa', () => {
+test('pedido de loja com pouca conversa não gera transcrição vazia', () => {
   assert.equal(shouldSkipShortTranscript({
     ticket: { type: 'shop' },
     humanMessageCount: 1,
     attachmentCount: 0
-  }), false);
+  }), true);
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'shop' },
+    humanMessageCount: 0,
+    attachmentCount: 0
+  }), true);
 });
 
 test('anexo ou conversa com duas mensagens mantém transcrição', () => {
@@ -60,4 +65,20 @@ test('histórico administrativo preserva transcrição curta de atendimento', ()
     humanMessageCount: 0,
     attachmentCount: 0
   }), false);
+});
+
+test('registro curto com evento de pagamento preserva a transcrição', () => {
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'shop', history: [{ type: 'payment_approved', decision: 'approved' }] },
+    humanMessageCount: 0,
+    attachmentCount: 0
+  }), false);
+});
+
+test('marcador de transcrição ignorada não vira registro importante', () => {
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'support', history: [{ type: 'transcript_skipped' }] },
+    humanMessageCount: 1,
+    attachmentCount: 0
+  }), true);
 });
