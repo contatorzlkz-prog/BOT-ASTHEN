@@ -454,15 +454,16 @@ export async function exportTicketTranscript({
     'ticket ' + ticket.channelId + ' · ' + messages.length + ' mensagem(ns).');
 
   const attachmentCount = messages.reduce((total, message) => total + message.attachments.size, 0);
-  const humanMessageCount = messages.filter(message => !message.author?.bot).length;
-  const relevantMessageCount = messages.filter(message =>
-    Boolean(String(message.content || '').trim())
-    || (message.embeds?.length || 0) > 0
-    || (message.attachments?.size || 0) > 0
+  const humanMessageCount = messages.filter(message =>
+    !message.author?.bot && (
+      Boolean(String(message.content || '').trim())
+      || (message.embeds?.length || 0) > 0
+      || (message.attachments?.size || 0) > 0
+    )
   ).length;
   if (shouldSkipShortTranscript({
     ticket,
-    humanMessageCount: relevantMessageCount < 2 ? relevantMessageCount : humanMessageCount,
+    humanMessageCount,
     attachmentCount,
     hasPreviousExport: Boolean(progress.logMessageId),
     hasImportantRecord: Array.isArray(ticket.history) && ticket.history.some(event => /payment|order|coupon|delivery|decision|stock|admin/i.test(String(event?.type || '')))
