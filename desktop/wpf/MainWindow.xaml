@@ -193,8 +193,8 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <Ellipse x:Name="BotAvatar" Width="66" Height="66" Fill="#244762" Stroke="#6EBBEA" StrokeThickness="2" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
-                                        <TextBlock Text="ASTHEN BOT" FontSize="21" FontWeight="Bold"/>
-                                        <TextBlock x:Name="HeroState" Text="Aguardando conexão" FontSize="12" Foreground="{StaticResource TextSoftBrush}" Margin="0,3,0,0"/>
+                                        <TextBlock Text="ASTHEN CENTRAL" FontSize="21" FontWeight="Bold"/>
+                                        <TextBlock x:Name="HeroState" Text="Bot: aguardando conexão" FontSize="12" Foreground="{StaticResource TextSoftBrush}" Margin="0,3,0,0"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <TextBlock x:Name="BotVersionLabel" Text="v—" FontSize="11" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
                                             <TextBlock Text="  /  " FontSize="10" Foreground="{StaticResource TextDimBrush}"/>
