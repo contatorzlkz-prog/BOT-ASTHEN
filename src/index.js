@@ -99,7 +99,7 @@ async function refreshShopCatalogPanel(guild) {
   const channel = guild.channels.cache.get(config.shopPanelChannelId)
     ?? await guild.channels.fetch(config.shopPanelChannelId).catch(() => null);
   if (!channel || channel.type !== ChannelType.GuildText) return;
-  const shopPayload = makeShopPanel();
+  const shopPayload = makeShopPanel(config);
 
   let message = null;
   if (config.shopPanelMessageId) {
