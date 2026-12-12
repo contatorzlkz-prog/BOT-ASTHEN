@@ -294,20 +294,26 @@
                                                     <TextBlock Text="CPU" FontSize="10" Foreground="{StaticResource TextDimBrush}" FontWeight="Bold"/>
                                                     <TextBlock x:Name="CpuValue" Text="—%" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                                                 </Grid>
-                                                <Canvas x:Name="CpuChart" Height="68" Margin="0,8,0,0" ClipToBounds="True">
-                                                    <Polyline x:Name="CpuArea" StrokeThickness="0" Fill="#283C9BD2"/>
-                                                    <Polyline x:Name="CpuLine" Stroke="#6BBBE8" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                                </Canvas>
+                                                <Grid Height="76" Margin="0,8,0,0">
+                                                    <Canvas x:Name="CpuChart" ClipToBounds="True">
+                                                        <Polyline x:Name="CpuArea" StrokeThickness="0" Fill="#283C9BD2"/>
+                                                        <Polyline x:Name="CpuLine" Stroke="#6BBBE8" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                                    </Canvas>
+                                                    <TextBlock x:Name="CpuChartEmptyText" Text="Sem dados de CPU ainda" FontSize="10" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                                </Grid>
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
                                                 <Grid>
                                                     <TextBlock Text="MEMÓRIA" FontSize="10" Foreground="{StaticResource TextDimBrush}" FontWeight="Bold"/>
                                                     <TextBlock x:Name="MemoryValue" Text="— MB" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                                                 </Grid>
-                                                <Canvas x:Name="MemoryChart" Height="68" Margin="0,8,0,0" ClipToBounds="True">
-                                                    <Polyline x:Name="MemoryArea" StrokeThickness="0" Fill="#2948CF9A"/>
-                                                    <Polyline x:Name="MemoryLine" Stroke="#54D3A1" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                                </Canvas>
+                                                <Grid Height="76" Margin="0,8,0,0">
+                                                    <Canvas x:Name="MemoryChart" ClipToBounds="True">
+                                                        <Polyline x:Name="MemoryArea" StrokeThickness="0" Fill="#2948CF9A"/>
+                                                        <Polyline x:Name="MemoryLine" Stroke="#54D3A1" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                                    </Canvas>
+                                                    <TextBlock x:Name="MemoryChartEmptyText" Text="Sem dados de memória ainda" FontSize="10" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                                </Grid>
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
