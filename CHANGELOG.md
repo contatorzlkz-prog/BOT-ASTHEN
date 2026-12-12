@@ -1,6 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.37.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.38.
 
 # Changelog
+
+## 2.25.38 — 11/12/2026 · Compra direta pela loja
+
+- A loja pública agora mostra o seletor de kits diretamente no lugar do botão de abrir catálogo.
+- A escolha do kit segue para a seleção Java/Bedrock e pede o nick somente quando ainda não está cadastrado.
+- O painel existente é atualizado com os kits compráveis e o estoque conhecido; painéis antigos são substituídos durante a inicialização.
+
 
 ## 2.25.37 — 11/12/2026 · Loja só com kits compráveis
 
