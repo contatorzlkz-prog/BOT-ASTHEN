@@ -68,6 +68,28 @@ test('lista de permissão antiga não esconde kits sincronizados pelo plugin', (
     ['Kit_Ferro', 'Mochila', 'Kit_Nether', 'Kit_Novo']
   );
 });
+test('migra kits sincronizados antigos sem pluginManaged para a loja', () => {
+  const guildId = testGuildId();
+  updateGuildConfig(guildId, {
+    kits: [{
+      id: 'legacy-plugin-kit',
+      name: 'Kit_Legado',
+      displayName: 'Kit Legado',
+      enabled: true,
+      pluginEnabled: true,
+      pluginForSale: true,
+      forSale: true,
+      price: 'R$ 7,50',
+      priceCents: 750
+    }]
+  });
+
+  const visible = getShopKits(guildId);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].name, 'Kit_Legado');
+  assert.equal(visible[0].pluginManaged, true);
+});
+
 test('plugin kits are imported and keep Discord shop metadata across full syncs', () => {
   const guildId = testGuildId();
   const first = syncPluginKits(guildId, [
