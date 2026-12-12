@@ -322,7 +322,7 @@ function buildTranscriptHtml({
     '<h1>Histórico do ticket</h1><p class="subtitle">Resumo organizado da conversa, dos anexos e das decisões relacionadas a este atendimento.</p>' +
     '<span class="status">' + (complete ? 'Exportação completa' : 'Exportação parcial · ticket preservado') + '</span></header>' +
     '<section class="summary"><h2>Resumo do atendimento</h2><dl class="meta-grid">' + metadataHtml + '</dl></section>' +
-    warningHtml +
+    auditHtml + warningHtml +
     '<div class="conversation-title"><h2>Conversa em ordem cronológica</h2><span class="counter">' +
       messageCards.length.toLocaleString('pt-BR') + ' mensagem(ns)</span></div>' +
     '<section class="conversation">' + messageCards.join('') + '</section>' +
