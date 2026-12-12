@@ -36,6 +36,7 @@ export function messageHasPanel(message, customId, botUserId) {
   if (!message || !customId || !botUserId || message.author?.id !== botUserId) return false;
   const acceptedIds = new Set([customId]);
   if (customId === 'shop:select:0') acceptedIds.add('shop:catalog');
+  if (customId === 'shop:catalog') acceptedIds.add('shop:select:0');
   return Boolean(message.components?.some(row =>
     row.components?.some(component =>
       acceptedIds.has(component.customId || component.data?.custom_id)
