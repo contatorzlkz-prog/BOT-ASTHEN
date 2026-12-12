@@ -1700,6 +1700,8 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
         updateTicket(channelId, {
           transcriptSkippedAt: transcript.exportedAt,
           transcriptSkipReason: transcript.reason,
+          transcriptIncomplete: false,
+          transcriptIncompleteReason: null,
           transcriptSkippedMessageCount: transcript.messageCount,
           transcriptSkippedAttachmentCount: transcript.attachmentCount
         });
