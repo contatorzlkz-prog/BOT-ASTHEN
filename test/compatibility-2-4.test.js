@@ -73,16 +73,16 @@ test('painel público de kits é fixo e direciona ao catálogo privado', () => {
   }
 });
 
-test('shop catalog shows friendly names and marks inactive or unpriced kits unavailable', () => {
+test('shop catalog lists only purchasable kits and hides unavailable ones', () => {
   const row = makeCatalogMenu([
-    { id: '1', name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 5,00', enabled: true, pluginForSale: true, forSale: true },
-    { id: '2', name: 'Kit_Dima', displayName: 'Kit Dima', price: '', enabled: true, pluginForSale: false, forSale: false },
-    { id: '3', name: 'Kit_Elytra', displayName: 'Kit Elytra', price: 'R$ 9,00', enabled: false, pluginForSale: false, forSale: false }
+    { id: '1', name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 5,00', priceCents: 500, enabled: true, pluginEnabled: true, pluginForSale: true, forSale: true },
+    { id: '2', name: 'Kit_Dima', displayName: 'Kit Dima', price: '', priceCents: null, enabled: true, pluginEnabled: true, pluginForSale: false, forSale: false },
+    { id: '3', name: 'Kit_Elytra', displayName: 'Kit Elytra', price: 'R$ 9,00', priceCents: 900, enabled: false, pluginEnabled: false, pluginForSale: false, forSale: false }
   ]);
   const menu = row.components[0].toJSON();
 
-  assert.deepEqual(menu.options.map(option => option.label), ['Kit Ferro', 'Indisponível · Kit Dima', 'Indisponível · Kit Elytra']);
-  assert.deepEqual(menu.options.map(option => option.value), ['1', '2', '3']);
+  assert.deepEqual(menu.options.map(option => option.label), ['Kit Ferro']);
+  assert.deepEqual(menu.options.map(option => option.value), ['1']);
   assert.ok(menu.options.every(option => !option.label.includes('_')));
 });
 
@@ -141,14 +141,13 @@ test('buyer Pix control and staff order decisions are separated', () => {
 });
 
 
-test('catalog clearly marks weekly stock exhaustion and remaining units', () => {
+test('catalog hides sold out kits and keeps kits with stock', () => {
   const row = makeCatalogMenu([
-    { id: 'kit-stock', name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 9,90', enabled: true, pluginForSale: true, forSale: true, weeklyRemaining: 0, weeklyLimit: 10 },
-    { id: 'kit-left', name: 'Kit_Dima', displayName: 'Kit Dima', price: 'R$ 19,90', enabled: true, pluginForSale: true, forSale: true, weeklyRemaining: 4, weeklyLimit: 10 }
+    { id: 'kit-stock', name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 9,90', priceCents: 990, enabled: true, pluginEnabled: true, pluginForSale: true, forSale: true, weeklyRemaining: 0, weeklyLimit: 10 },
+    { id: 'kit-left', name: 'Kit_Dima', displayName: 'Kit Dima', price: 'R$ 19,90', priceCents: 1990, enabled: true, pluginEnabled: true, pluginForSale: true, forSale: true, weeklyRemaining: 4, weeklyLimit: 10 }
   ]);
   const menu = row.components[0].toJSON();
+  assert.deepEqual(menu.options.map(option => option.value), ['kit-left']);
   assert.equal(menu.options[0].label, 'Kit Dima');
   assert.ok(menu.options[0].description.includes('4/10'));
-  assert.equal(menu.options[1].label, 'Esgotado · Kit Ferro');
-  assert.ok(menu.options[1].description.includes('Limite semanal'));
 });
