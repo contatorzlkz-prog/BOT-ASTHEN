@@ -406,7 +406,7 @@ namespace AsthenCentral
 
             Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 70, Padding = new Padding(18, 13, 12, 8), BackColor = SidebarColor };
             Label footerTitle = new Label { Text = "ASTHEN Central", Font = new Font("Segoe UI Semibold", 9f), ForeColor = SecondaryText, Dock = DockStyle.Top, Height = 19 };
-            Label footerVersion = new Label { Text = "v" + CentralService.AppVersion + "  ·  Windows", Font = new Font("Segoe UI", 8f), ForeColor = MutedText, Dock = DockStyle.Top, Height = 18 };
+            Label footerVersion = new Label { Text = "ONYX · BETA  |  v" + CentralService.AppVersion + "  ·  Windows", Font = new Font("Segoe UI", 8f), ForeColor = MutedText, Dock = DockStyle.Top, Height = 18 };
             footer.Controls.Add(footerVersion);
             footer.Controls.Add(footerTitle);
             sidebar.Controls.Add(footer);
@@ -812,7 +812,7 @@ namespace AsthenCentral
                 heroSubtitle.Text = snapshot.Remote ? "Ativo em outro computador" :
                     snapshot.LocalControl ? (snapshot.DiscordOnline ? "Conectado ao Discord neste computador" : "Processo ativo · aguardando Discord") :
                     snapshot.Online ? "Presença compartilhada ativa" : (Directory.Exists(service.BotPath) ? "Pronto para iniciar neste computador" : "Selecione a pasta do bot");
-                versionValue.Text = "v" + snapshot.BotVersion + "   ·   " + (snapshot.Remote ? "HOST REMOTO" : (snapshot.LocalControl ? "LOCAL" : "OFFLINE"));
+                versionValue.Text = "ONYX · BETA  ·  BOT " + snapshot.BotVersion + "   ·   " + (snapshot.Remote ? "HOST REMOTO" : (snapshot.LocalControl ? "LOCAL" : "OFFLINE"));
                 statusBadge.Text = snapshot.Remote ? "EM OUTRO PC" : (snapshot.DiscordOnline ? "BOT ONLINE" : (snapshot.Online ? "CONECTANDO" : "BOT OFFLINE"));
                 statusBadge.BackColor = snapshot.DiscordOnline ? Color.FromArgb(24, 66, 53) : (snapshot.Online ? Color.FromArgb(71, 57, 35) : Color.FromArgb(28, 47, 63));
                 statusBadge.ForeColor = snapshot.DiscordOnline ? Success : (snapshot.Online ? Warning : SecondaryText);
