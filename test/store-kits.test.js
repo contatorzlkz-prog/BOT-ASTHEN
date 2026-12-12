@@ -379,16 +379,12 @@ test('catálogo separa kits recebidos, exibidos e realmente disponíveis para ve
   assert.equal(result.rejectedCount, 0);
   assert.deepEqual(getPluginCatalogStatus(guildId), {
     syncedCount: 3,
-    visibleCount: 3,
+    visibleCount: 1,
     saleableCount: 1,
-    unavailableCount: 2,
-    hiddenCount: 0
+    unavailableCount: 0,
+    hiddenCount: 2
   });
-  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), [
-    'Kit_Venda',
-    'Kit_Pausado',
-    'Kit_Sem_Preco'
-  ]);
+  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Kit_Venda']);
 });
 
 test('payload com preço em centavos como texto é normalizado e fica vendável', () => {
@@ -425,7 +421,7 @@ test('payload não reconhecido não apaga o último catálogo válido', () => {
 });
 
 
-test('kit ausente no último snapshot não conta como sincronizado, mesmo permanecendo visível como indisponível', () => {
+test('kit removido continua nos dados administrativos, mas some da loja', () => {
   const guildId = testGuildId();
   const original = syncPluginKits(guildId, [
     { name: 'Kit_Atual', enabled: true, items: 8, price_cents: 1500, for_sale: true },
@@ -437,10 +433,11 @@ test('kit ausente no último snapshot não conta como sincronizado, mesmo perman
     { name: 'Kit_Atual', enabled: true, items: 8, price_cents: 1500, for_sale: true }
   ]);
   assert.equal(next.syncedCount, 1);
-  assert.equal(next.visibleCount, 2);
+  assert.equal(next.visibleCount, 1);
   assert.equal(next.saleableCount, 1);
-  assert.equal(next.unavailableCount, 1);
-  assert.ok(getShopKits(guildId).some(kit => kit.name === 'Kit_Removido' && kit.missingFromPlugin));
+  assert.equal(next.unavailableCount, 0);
+  assert.deepEqual(getShopKits(guildId).map(kit => kit.name), ['Kit_Atual']);
+  assert.ok(getGuildConfig(guildId).kits.some(kit => kit.name === 'Kit_Removido' && kit.missingFromPlugin));
 });
 
 test('um payload parcialmente inválido preserva todo o último catálogo válido', () => {
