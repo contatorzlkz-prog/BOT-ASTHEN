@@ -485,6 +485,7 @@ export function makePlatformControls(draft) {
   return [
     new ActionRowBuilder().addComponents(menu),
     new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('shop:continue:' + revision).setLabel('Continuar').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Secondary)
     )
   ];
