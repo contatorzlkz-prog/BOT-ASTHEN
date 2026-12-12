@@ -90,13 +90,14 @@ test('canal já removido externamente é tratado como exclusão concluída', asy
 test('transcrição completa informa que pode ser arquivada com segurança', async () => {
   const channelId = '300000000000000004';
   const message = makeMessage();
+  const reply = makeMessage({ id: 'message-2', content: 'Resposta da equipe' });
   let page = 0;
   const channel = {
     id: channelId,
     messages: {
       fetch: async () => {
         page += 1;
-        return page === 1 ? makeMessageCollection([message]) : makeMessageCollection([]);
+        return page === 1 ? makeMessageCollection([message, reply]) : makeMessageCollection([]);
       }
     }
   };
@@ -322,6 +323,7 @@ test('transcrição HTML organiza o histórico e neutraliza HTML enviado por usu
   const message = makeMessage({
     content: '<script>alert("x")</script>\nConversa do jogador.'
   });
+  const reply = makeMessage({ id: 'html-reply', content: 'Resposta da equipe.' });
   message.embeds = [{
     title: 'Comprovante <não confiável>',
     description: 'Detalhes do pedido',
@@ -334,7 +336,7 @@ test('transcrição HTML organiza o histórico e neutraliza HTML enviado por usu
     messages: {
       fetch: async () => {
         page += 1;
-        return page === 1 ? makeMessageCollection([message]) : makeMessageCollection([]);
+        return page === 1 ? makeMessageCollection([message, reply]) : makeMessageCollection([]);
       }
     }
   };
@@ -366,5 +368,5 @@ test('transcrição HTML organiza o histórico e neutraliza HTML enviado por usu
   assert.doesNotMatch(html, /<script>alert/);
   assert.doesNotMatch(html, /javascript:alert/);
   assert.equal(result.complete, true);
-  assert.equal(result.includedMessageCount, 1);
+  assert.equal(result.includedMessageCount, 2);
 });
