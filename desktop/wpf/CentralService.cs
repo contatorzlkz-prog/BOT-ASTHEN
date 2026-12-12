@@ -1080,6 +1080,20 @@ namespace AsthenCentral
         public void OpenBotFolder() { OpenFolder(BotPath); }
         public void OpenDataFolder() { OpenFolder(Path.Combine(BotPath, "data")); }
         public void OpenLogFolder() { OpenFolder(LogPath); }
+
+        public void ClearLogs()
+        {
+            lock (this)
+            {
+                Directory.CreateDirectory(LogPath);
+                foreach (string name in new[] { "central.log", "central.previous.log" })
+                {
+                    string path = Path.Combine(LogPath, name);
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                lastActivity = "";
+            }
+        }
         private static void OpenFolder(string folder)
         {
             Directory.CreateDirectory(folder);
