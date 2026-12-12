@@ -465,7 +465,7 @@ export async function exportTicketTranscript({
     humanMessageCount: relevantMessageCount < 2 ? relevantMessageCount : humanMessageCount,
     attachmentCount,
     hasPreviousExport: Boolean(progress.logMessageId),
-    hasImportantRecord: Array.isArray(ticket.history) && ticket.history.length > 0
+    hasImportantRecord: Array.isArray(ticket.history) && ticket.history.some(event => /payment|order|coupon|delivery|decision|stock|admin/i.test(String(event?.type || '')))
   })) {
     return {
       skipped: true,
