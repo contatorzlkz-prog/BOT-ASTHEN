@@ -437,7 +437,8 @@ export async function exportTicketTranscript({
     ticket,
     humanMessageCount,
     attachmentCount,
-    hasPreviousExport: Boolean(progress.logMessageId)
+    hasPreviousExport: Boolean(progress.logMessageId),
+    hasImportantRecord: Array.isArray(ticket.history) && ticket.history.length > 0
   })) {
     return {
       skipped: true,
