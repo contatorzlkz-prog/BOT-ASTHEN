@@ -91,6 +91,7 @@ function defaultGuildConfig() {
     shopBannerImageUrl: '',
     shopCategoryId: null,
     logsChannelId: null,
+    ordersChannelId: null,
     buyersChannelId: null,
     pendingTicketRoleCleanupId: null,
     registrationChannelId: null,
