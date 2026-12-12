@@ -83,7 +83,7 @@ import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from './order-messages.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from './order-staff-panels.js';
-import { getRequiredOrderLogChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
+import { getRequiredOrdersChannel, getOptionalBuyerAnnouncementChannel, publishBuyerAnnouncement, createOrderDecisionGuard, createStockReservationId } from './order-channels.js';
 import { hasAdministratorPermission, isInteractionAuthorized, requiresAdministrator } from './permissions.js';
 
 const closingTickets = new Set();
@@ -226,10 +226,10 @@ function getActionTicketChannelId(interaction) {
   return /^\d{17,20}$/.test(candidate) ? candidate : interaction?.channelId;
 }
 
-async function findExistingOrderStaffPanel(logsChannel, ticket) {
-  if (ticket.staffPanelMessageId && logsChannel.messages?.fetch) {
+async function findExistingOrderStaffPanel(ordersChannel, ticket) {
+  if (ticket.staffPanelMessageId && ordersChannel.messages?.fetch) {
     try {
-      const saved = await logsChannel.messages.fetch(ticket.staffPanelMessageId);
+      const saved = await ordersChannel.messages.fetch(ticket.staffPanelMessageId);
       if (isStoredOrderStaffPanelMessage(saved, ticket)) {
         return { message: saved, duplicateCount: 1 };
       }
@@ -239,12 +239,12 @@ async function findExistingOrderStaffPanel(logsChannel, ticket) {
     }
   }
 
-  if (!logsChannel.messages?.fetch) return { message: null, duplicateCount: 0 };
-  const recent = await logsChannel.messages.fetch({ limit: 100 });
+  if (!ordersChannel.messages?.fetch) return { message: null, duplicateCount: 0 };
+  const recent = await ordersChannel.messages.fetch({ limit: 100 });
   const matches = Array.from(recent.values()).filter(message => isOrderStaffPanelMessage(message, ticket));
   if (matches.length > 1) {
     console.warn('[Asthen Orders] Foram encontrados ' + matches.length +
-      ' painéis do mesmo pedido em #logs; somente o painel identificado será atualizado (' +
+      ' painéis do mesmo pedido em #pedidos; somente o painel identificado será atualizado (' +
       ticket.channelId + ').');
   }
   return { message: matches[0] || null, duplicateCount: matches.length };
@@ -289,12 +289,12 @@ async function makeOrderStaffPanelPayload(guild, ticket, {
 
 async function findOrderStaffPanelContext(guild, ticket) {
   const config = getGuildConfig(ticket.guildId || guild.id);
-  const logsChannel = await fetchTextChannel(guild, config.logsChannelId);
-  if (!logsChannel) {
-    console.error('[Asthen Orders] #logs não está disponível para identificar o painel do pedido ' + ticket.channelId + '.');
+  const ordersChannel = await fetchTextChannel(guild, config.ordersChannelId);
+  if (!ordersChannel) {
+    console.error('[Asthen Orders] #pedidos não está disponível para identificar o painel do pedido ' + ticket.channelId + '.');
     return null;
   }
-  return { logsChannel, ...(await findExistingOrderStaffPanel(logsChannel, ticket)) };
+  return { ordersChannel, ...(await findExistingOrderStaffPanel(ordersChannel, ticket)) };
 }
 
 export async function refreshOrderStaffPanel(guild, ticket, options = {}) {
@@ -323,7 +323,7 @@ async function ensureOrderStaffPanel(guild, ticket, options = {}) {
   const payload = await makeOrderStaffPanelPayload(guild, ticket, options);
   // Usado somente na abertura de um pedido novo. A busca anterior torna a
   // criação idempotente caso o processo repita a mesma operação.
-  const message = context.message || await context.logsChannel.send(payload);
+  const message = context.message || await context.ordersChannel.send(payload);
   if (context.message) await message.edit(payload);
   updateTicket(ticket.channelId, {
     staffPanelMessageId: message.id,
@@ -1664,7 +1664,7 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
     if (!alreadyAcknowledged) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
-      // O painel interativo em #logs já é o registro do pedido; não cria um segundo embed.
+      // O painel interativo em #pedidos já é o registro do pedido; não cria um segundo embed.
       updateTicket(channelId, {
         orderStatus: 'closed_without_result',
         closedWithoutResultBy: interaction.user.id,
@@ -1886,10 +1886,10 @@ export async function handleCentralAction(client, command) {
       throw new Error('Este pedido não está aguardando aprovação.');
     }
     const config = getGuildConfig(ticket.guildId || guild.id);
-    const logsChannel = await fetchTextChannel(guild, config.logsChannelId);
-    if (!logsChannel) throw new Error('O canal #logs não está disponível.');
-    const context = await findExistingOrderStaffPanel(logsChannel, ticket);
-    if (!context.message) throw new Error('O painel original do pedido não foi encontrado em #logs. Nenhuma cópia foi criada.');
+    const ordersChannel = await fetchTextChannel(guild, config.ordersChannelId);
+    if (!ordersChannel) throw new Error('O canal #pedidos não está disponível.');
+    const context = await findExistingOrderStaffPanel(ordersChannel, ticket);
+    if (!context.message) throw new Error('O painel original do pedido não foi encontrado em #pedidos. Nenhuma cópia foi criada.');
     interaction.message = context.message;
     await decideOrder(interaction, action === 'order.approve' ? 'approved' : 'rejected');
     const latest = getTicket(channelId);
@@ -1928,13 +1928,13 @@ async function decideOrder(interaction, decision) {
   if (!releaseDecisionLock) return replyPrivate(interaction, 'Este pedido já está sendo analisado por outro administrador.');
 
   try {
-    const logsChannel = await measureInteractionStage('consulta de #logs', () => getRequiredOrderLogChannel(
-      interaction.guild, config.logsChannelId, fetchTextChannel, console
+    const ordersChannel = await measureInteractionStage('consulta de #pedidos', () => getRequiredOrdersChannel(
+      interaction.guild, config.ordersChannelId, fetchTextChannel, console
     ));
-    if (!logsChannel) return replyPrivate(interaction, 'O painel interno não está disponível em #logs. A decisão foi interrompida.');
-    if (String(interaction.message?.channelId || '') !== String(logsChannel.id)
+    if (!ordersChannel) return replyPrivate(interaction, 'O canal #pedidos não está disponível. A decisão foi interrompida.');
+    if (String(interaction.message?.channelId || '') !== String(ordersChannel.id)
         || !isOrderStaffPanelMessage(interaction.message, ticket)) {
-      return replyPrivate(interaction, 'Abra o painel deste pedido em #logs para aprovar ou recusar. Nenhum registro separado será criado.');
+      return replyPrivate(interaction, 'Abra o painel deste pedido em #pedidos para aprovar ou recusar. Nenhum registro separado será criado.');
     }
 
     const buyersChannel = decision === 'approved'
