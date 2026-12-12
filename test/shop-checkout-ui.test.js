@@ -4,6 +4,7 @@ import {
   makePurchaseReviewControls,
   makePurchaseReviewEmbed,
   makeShopPanel,
+  makePlatformControls,
   makeOrderControls,
   makeFreeOrderControls,
   makePixCopyControls,
@@ -70,11 +71,16 @@ test('resumo da compra mostra descrição, preço, nick e quantidade de itens', 
   assert.match(fields['Estoque semanal'], /7\/10 disponíveis/);
 });
 
-test('painel da loja e botões do ticket usam ações claras', () => {
+test('loja oferece kit direto e checkout usa um seletor compacto de plataforma', () => {
   const shopPanel = makeShopPanel();
-  const shopButton = shopPanel.components[0].components[0].toJSON();
-  assert.equal(shopButton.label, 'Explorar kits');
+  const shopMenu = shopPanel.components[0].components[0].toJSON();
+  assert.equal(shopMenu.custom_id, 'shop:select:0');
+  assert.equal(shopMenu.type, 3);
   assert.equal(shopPanel.embeds[0].data.title, 'ASTHEN · Loja de Kits');
+
+  const platformRows = makePlatformControls({ revision: 'rev12345' }).map(row => row.toJSON());
+  assert.deepEqual(platformRows[0].components[0].options.map(option => option.value), ['bedrock', 'java']);
+  assert.equal(platformRows[1].components[0].custom_id, 'shop:cancel:rev12345');
   const bannerPanel = makeShopPanel({ shopBannerImageUrl: 'https://cdn.example.test/asthen-shop.png' });
   assert.equal(bannerPanel.embeds[0].data.image.url, 'https://cdn.example.test/asthen-shop.png');
 
