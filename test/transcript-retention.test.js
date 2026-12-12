@@ -39,3 +39,17 @@ test('exportação anterior incompleta é retomada mesmo em ticket curto', () =>
     hasPreviousExport: true
   }), false);
 });
+
+test('registro de pedido ou decisão administrativa preserva transcrição curta', () => {
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'support', orderStatus: 'approved' },
+    humanMessageCount: 0,
+    attachmentCount: 0
+  }), false);
+  assert.equal(shouldSkipShortTranscript({
+    ticket: { type: 'support' },
+    humanMessageCount: 0,
+    attachmentCount: 0,
+    hasImportantRecord: true
+  }), false);
+});
