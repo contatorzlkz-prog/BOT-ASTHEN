@@ -388,8 +388,11 @@ function groupAttachments(items) {
   return groups;
 }
 
-export function shouldSkipShortTranscript({ ticket, humanMessageCount, attachmentCount, hasPreviousExport = false }) {
+export function shouldSkipShortTranscript({ ticket, humanMessageCount, attachmentCount, hasPreviousExport = false, hasImportantRecord = false }) {
+  const hasOrderOrAuditData = hasImportantRecord === true
+    || Boolean(ticket?.orderStatus && ticket.orderStatus !== '');
   return ticket?.type !== 'shop'
+    && !hasOrderOrAuditData
     && Number(humanMessageCount) < 2
     && Number(attachmentCount) === 0
     && hasPreviousExport !== true;
