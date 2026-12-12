@@ -1706,6 +1706,12 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
           humanMessageCount: transcript.humanMessageCount,
           attachmentCount: transcript.attachmentCount
         });
+        await interaction.editReply({
+          content: 'Ainda há poucas mensagens para gerar uma transcrição útil. O ticket foi mantido aberto para consulta; feche novamente quando houver conteúdo suficiente.'
+        }).catch(error => {
+          console.warn('[Asthen Transcript] Não foi possível informar que o ticket foi mantido aberto:', error.message);
+        });
+        return;
       } else if (transcript.complete !== true) {
         const details = [
           transcript.truncated ? 'limite de mensagens atingido' : null,
