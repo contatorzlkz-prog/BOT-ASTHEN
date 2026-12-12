@@ -1,6 +1,13 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.32.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.35.
 
 # Changelog
+
+## 2.25.35 — 11/12/2026 · Catálogo da loja e atualização confiável
+
+- Migra kits sincronizados por versões anteriores para o catálogo, inclusive quando falta o marcador interno `pluginManaged`.
+- Corrige a normalização do nick Bedrock usado na compra e mantém Java sem prefixo duplicado.
+- Permite configurar a imagem de destaque da loja no `/kit configurar`.
+- Atualiza a ASTHEN Central para incluir este runtime corrigido e substituir instalações locais quebradas por uma versão mais nova.
 
 ## 2.25.32 — 11/12/2026 · Persistência do catálogo Minecraft
 
