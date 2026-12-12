@@ -395,7 +395,7 @@ export function getUnresolvedLegacyPlayerRegistrationCount() {
   ).length;
 }
 
-export function savePlayerRegistration(discordId, minecraftNick, guildId = null) {
+export function savePlayerRegistration(discordId, minecraftNick, guildId = null, platform = null) {
   const id = String(discordId || '').trim();
   const rawNick = String(minecraftNick ?? '');
   const nick = rawNick.trim();
@@ -417,6 +417,9 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null)
   const now = new Date().toISOString();
   const record = {
     discord_id: id, minecraft_nick: nick,
+    platform: ['java', 'bedrock'].includes(String(platform || '').toLowerCase())
+      ? String(platform).toLowerCase()
+      : previous?.platform || 'bedrock',
     created_at: previous?.created_at || now, updated_at: now,
     ...(guild ? { guild_id: guild } : {})
   };
