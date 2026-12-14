@@ -70,7 +70,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
-    Delete(ExpandConstant('{autoprograms}\ASTHEN Central.lnk'));
-    Delete(ExpandConstant('{autodesktop}\ASTHEN Central.lnk'));
+    DeleteFile(ExpandConstant('{autoprograms}\ASTHEN Central.lnk'));
+    DeleteFile(ExpandConstant('{autodesktop}\ASTHEN Central.lnk'));
   end;
 end;

@@ -248,6 +248,7 @@ test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX',
   assert.ok(window.includes('Text="v1"'));
   assert.ok(metadata.includes('AssemblyProduct("BOT-ASTHEN v1")'));
   assert.ok(installer.includes('#define AppName "BOT-ASTHEN v1"'));
+  assert.ok(installer.includes('DeleteFile(ExpandConstant'), 'atalhos com o nome antigo devem ser removidos sem usar a função Pascal de strings');
   assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'),
     'o caminho existente é mantido para atualizar sem criar uma segunda instalação');
 });
