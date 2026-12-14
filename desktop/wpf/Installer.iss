@@ -1,4 +1,4 @@
-#define AppName "ASTHEN Central"
+#define AppName "BOT-ASTHEN v1"
 #define AppVersion GetEnv("APP_VERSION")
 #define SourceDir GetEnv("CENTRAL_SOURCE")
 #define OutputDir GetEnv("CENTRAL_OUTPUT")
@@ -19,13 +19,13 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=ASTHEN
 DefaultDirName={localappdata}\Programs\ASTHEN Central
-DefaultGroupName=ASTHEN Central
+DefaultGroupName=BOT-ASTHEN v1
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64
 OutputDir={#OutputDir}
-OutputBaseFilename=ASTHEN-CENTRAL-v{#AppVersion}-setup
+OutputBaseFilename=BOT-ASTHEN-v1-v{#AppVersion}-setup
 SetupIconFile={#SourceDir}\assets\icon.ico
 UninstallDisplayIcon={app}\ASTHEN-CENTRAL.exe
 Compression=lzma2
@@ -49,11 +49,11 @@ Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDesc
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\ASTHEN Central"; Filename: "{app}\ASTHEN-CENTRAL.exe"
-Name: "{autodesktop}\ASTHEN Central"; Filename: "{app}\ASTHEN-CENTRAL.exe"; Tasks: desktopicon
+Name: "{autoprograms}\BOT-ASTHEN v1"; Filename: "{app}\ASTHEN-CENTRAL.exe"
+Name: "{autodesktop}\BOT-ASTHEN v1"; Filename: "{app}\ASTHEN-CENTRAL.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ASTHEN-CENTRAL.exe"; Description: "Abrir ASTHEN Central"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ASTHEN-CENTRAL.exe"; Description: "Abrir BOT-ASTHEN v1"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -65,4 +65,12 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM asthen-central-native.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ASTHEN-CENTRAL.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(900);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then begin
+    Delete(ExpandConstant('{autoprograms}\ASTHEN Central.lnk'));
+    Delete(ExpandConstant('{autodesktop}\ASTHEN Central.lnk'));
+  end;
 end;

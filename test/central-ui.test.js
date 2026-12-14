@@ -133,7 +133,7 @@ test('atualizações oficiais usam SHA-256 e manifestos separados', () => {
   assert.ok(service.includes('AppManifestUrl'));
   assert.ok(service.includes('SHA256.Create()'));
   assert.ok(service.includes('DownloadVerifiedAsync'));
-  assert.ok(workflow.includes('ASTHEN-CENTRAL-v$version-setup.exe'));
+  assert.ok(workflow.includes('BOT-ASTHEN-v1-v$version-setup.exe'));
   assert.equal(botManifest.sha256.length, 64);
   assert.equal(appManifest.sha256.length, 64);
 });
@@ -230,4 +230,24 @@ test('falha de sincronização dos kits é repetida e o snapshot remoto é confi
   assert.ok(manager.includes('lastAuthErrorAt: bridge.lastUnauthorizedAt'));
   assert.ok(interactions.includes('Autenticação recusada'));
   assert.ok(interactions.includes('Snapshot Supabase'));
+});
+
+
+test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX', () => {
+  const app = read('desktop/wpf/App.xaml');
+  const window = read('desktop/wpf/MainWindow.xaml');
+  const code = read('desktop/wpf/MainWindow.xaml.cs');
+  const metadata = read('desktop/wpf/VersionInfo.cs');
+  const installer = read('desktop/wpf/Installer.iss');
+
+  for (const source of [app, window, code, metadata, installer]) {
+    assert.doesNotMatch(source, /onyx/i);
+  }
+  assert.ok(window.includes('Title="BOT-ASTHEN v1"'));
+  assert.ok(window.includes('Text="BOT-ASTHEN"'));
+  assert.ok(window.includes('Text="v1"'));
+  assert.ok(metadata.includes('AssemblyProduct("BOT-ASTHEN v1")'));
+  assert.ok(installer.includes('#define AppName "BOT-ASTHEN v1"'));
+  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'),
+    'o caminho existente é mantido para atualizar sem criar uma segunda instalação');
 });

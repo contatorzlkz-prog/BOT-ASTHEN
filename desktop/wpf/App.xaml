@@ -5,7 +5,7 @@
    
     ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <Color x:Key="Onyx">#07111C</Color>
+        <Color x:Key="AppBackground">#07111C</Color>
         <Color x:Key="Panel">#101F2E</Color>
         <Color x:Key="PanelLight">#162A3D</Color>
         <Color x:Key="Line">#273F54</Color>
@@ -18,7 +18,7 @@
         <Color x:Key="Warning">#E8B96F</Color>
         <Color x:Key="Danger">#F07886</Color>
 
-        <SolidColorBrush x:Key="OnyxBrush" Color="{StaticResource Onyx}"/>
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackground}"/>
         <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource Panel}"/>
         <SolidColorBrush x:Key="PanelLightBrush" Color="{StaticResource PanelLight}"/>
         <SolidColorBrush x:Key="LineBrush" Color="{StaticResource Line}"/>

@@ -1,4 +1,4 @@
-# ASTHEN Central
+# BOT-ASTHEN v1
 
 Aplicativo desktop Windows em **C# WPF/XAML e .NET Framework 4.8**. A interface usa janela redimensionável, barra de título nativa personalizada, ícones vetoriais, transições curtas, menu de bandeja azul translúcido com blur do compositor do Windows e logs estruturados. Sem Chromium, WebView ou WebGL.
 

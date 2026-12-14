@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.45/ASTHEN-CENTRAL-v2.25.45-setup.exe">Baixar ASTHEN Central para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.46/BOT-ASTHEN-v1-v2.25.46-setup.exe">Baixar BOT-ASTHEN v1 para Windows</a>
 </p>
 
 <p align="center">
@@ -62,9 +62,9 @@ Os comandos administrativos abaixo exigem a permissão nativa **Administrator**.
 
 O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele será solicitado somente ao finalizar o primeiro pedido de pagamento, salvo no perfil e reutilizado nas próximas compras. O nick também identifica a entrega no ticket.
 
-## ASTHEN Central para Windows
+## BOT-ASTHEN v1 para Windows
 
-A ASTHEN Central é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja azul translúcido com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
+O BOT-ASTHEN v1 é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja azul translúcido com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
 
 A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. A fila de tickets e pedidos vem do heartbeat do bot e, quando a versão local não publica o resumo, do `data/state.json`. As ações ficam ativas quando o processo é gerenciado pela Central e o Discord está conectado; aprovação e fechamento reutilizam as rotinas internas de estoque, entrega e transcrição.
 
@@ -74,7 +74,7 @@ O bot continua independente da Central. O `INICIAR.bat` permanece disponível pa
 
 ## Instalação no Windows
 
-1. Baixe e execute o instalador **ASTHEN-CENTRAL-v2.25.45-setup.exe**.
+1. Baixe e execute o instalador **BOT-ASTHEN-v1-v2.25.46-setup.exe**.
 2. Abra a Central e vincule a pasta local do ASTHEN BOT, caso ainda não esteja vinculada.
 3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.32**.
 
@@ -104,7 +104,7 @@ Ao atualizar, preserve os arquivos `.env`, `data/` e `backups/`. Eles guardam cr
 Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operação e restauração](docs/GUIA.md), [registro Minecraft](docs/REGISTRO-MINECRAFT.md) e [configuração da Bridge](docs/PLUGIN-INTEGRATION.md).
 
 
-<p align="center"><sub>ASTHEN BOT · 2.25.32</sub></p>
+<p align="center"><sub>ASTHEN BOT · 2.25.40</sub></p>
 
 
 
