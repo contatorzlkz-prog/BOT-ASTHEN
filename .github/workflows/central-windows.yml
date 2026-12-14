@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - desktop/wpf/**
+      - .github/workflows/central-windows.yml
       - desktop/CENTRAL_VERSION.txt
       - desktop/update-central.json
       - src/**
