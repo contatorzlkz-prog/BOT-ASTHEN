@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: asthen-release-manifests
+  group: bot-asthen-v1-windows-release
   cancel-in-progress: false
 
 jobs:
