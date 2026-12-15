@@ -1122,6 +1122,18 @@ pub fn send_settings(runtime: &Runtime, tx: &Sender<UiMessage>) {
     send(tx, UiMessage::Settings(settings_snapshot(runtime)));
 }
 
+fn try_complete_manager_action(runtime: &Runtime, line: &str) -> bool {
+    const PREFIX: &str = "ASTHEN_CENTRAL_RESULT:";
+    let Some(payload) = line.strip_prefix(PREFIX) else { return false; };
+    let Ok(response) = serde_json::from_str::<Value>(payload) else { return false; };
+    let Some(id) = response.get("id").and_then(Value::as_str) else { return false; };
+    let sender = runtime.pending_actions.lock().unwrap_or_else(|error| error.into_inner()).remove(id);
+    if let Some(sender) = sender {
+        let _ = sender.send(response);
+    }
+    true
+}
+
 fn spawn_pipe<R: Read + Send + 'static>(
     reader: R,
     runtime: Arc<Runtime>,
@@ -1131,7 +1143,12 @@ fn spawn_pipe<R: Read + Send + 'static>(
     thread::spawn(move || {
         for line in BufReader::new(reader).lines() {
             match line {
-                Ok(message) => push_log(&runtime, &tx, source, &message),
+                Ok(message) => {
+                    if source == "ASTHEN BOT" && try_complete_manager_action(&runtime, &message) {
+                        continue;
+                    }
+                    push_log(&runtime, &tx, source, &message);
+                }
                 Err(_) => break,
             }
         }
