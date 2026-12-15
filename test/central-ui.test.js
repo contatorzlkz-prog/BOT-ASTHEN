@@ -233,7 +233,7 @@ test('falha de sincronização dos kits é repetida e o snapshot remoto é confi
 });
 
 
-test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX', () => {
+test('identidade do aplicativo é CENTRAL ASTHEN e diferencia o produto do ASTHEN BOT', () => {
   const app = read('desktop/wpf/App.xaml');
   const window = read('desktop/wpf/MainWindow.xaml');
   const code = read('desktop/wpf/MainWindow.xaml.cs');
@@ -243,12 +243,13 @@ test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX',
   for (const source of [app, window, code, metadata, installer]) {
     assert.doesNotMatch(source, /onyx/i);
   }
-  assert.ok(window.includes('Title="BOT-ASTHEN v1"'));
-  assert.ok(window.includes('Text="BOT-ASTHEN"'));
-  assert.ok(window.includes('Text="v1"'));
-  assert.ok(metadata.includes('AssemblyProduct("BOT-ASTHEN v1")'));
-  assert.ok(installer.includes('#define AppName "BOT-ASTHEN v1"'));
-  assert.ok(installer.includes('DeleteFile(ExpandConstant'), 'atalhos com o nome antigo devem ser removidos sem usar a função Pascal de strings');
+  assert.ok(window.includes('Title="CENTRAL ASTHEN"'));
+  assert.ok(window.includes('Text="CENTRAL ASTHEN"'));
+  assert.ok(window.includes('Text="ASTHEN BOT"'));
+  assert.ok(metadata.includes('AssemblyProduct("CENTRAL ASTHEN")'));
+  assert.ok(installer.includes('#define AppName "CENTRAL ASTHEN"'));
+  assert.ok(installer.includes('OutputBaseFilename=CENTRAL-ASTHEN-v{#AppVersion}-setup'));
+  assert.ok(installer.includes('DeleteFile(ExpandConstant'), 'atalhos antigos devem ser removidos sem usar a função Pascal de strings');
   assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'),
     'o caminho existente é mantido para atualizar sem criar uma segunda instalação');
 });
