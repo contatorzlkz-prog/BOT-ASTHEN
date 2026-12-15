@@ -1986,6 +1986,103 @@ pub fn stop_bot_managed(runtime: &Runtime, tx: &Sender<UiMessage>) -> Result<(),
     result
 }
 
+
+pub fn send_manager_action(
+    runtime: &Runtime,
+    tx: &Sender<UiMessage>,
+    action: &str,
+    channel_id: &str,
+) -> Result<String, String> {
+    if !["order.approve", "order.reject", "ticket.close"].contains(&action) {
+        return Err("Ação de gerenciamento desconhecida.".into());
+    }
+    if channel_id.is_empty() || !channel_id.chars().all(|character| character.is_ascii_digit()) {
+        return Err("ID do canal inválido.".into());
+    }
+    if !is_process_running(runtime) {
+        return Err("As ações de pedidos e tickets exigem o ASTHEN BOT iniciado nesta Central.".into());
+    }
+
+    let id = format!(
+        "central-{}-{}",
+        now_ms(),
+        runtime.action_counter.fetch_add(1, Ordering::Relaxed)
+    );
+    let (response_tx, response_rx) = mpsc::channel::<Value>();
+    runtime.pending_actions.lock().unwrap_or_else(|error| error.into_inner())
+        .insert(id.clone(), response_tx);
+
+    let request = serde_json::json!({
+        "type": "central-action",
+        "id": id,
+        "action": action,
+        "channelId": channel_id
+    });
+    let serialized = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
+
+    let write_result = {
+        let mut input = runtime.child_stdin.lock().unwrap_or_else(|error| error.into_inner());
+        match input.as_mut() {
+            Some(stdin) => stdin.write_all(&serialized)
+                .and_then(|_| stdin.write_all(b"\n"))
+                .and_then(|_| stdin.flush()),
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "A entrada do processo do bot não está disponível.",
+            )),
+        }
+    };
+    if let Err(error) = write_result {
+        runtime.pending_actions.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
+        return Err(format!("Não foi possível enviar a ação ao ASTHEN BOT: {error}"));
+    }
+
+    let response = response_rx.recv_timeout(Duration::from_secs(35));
+    runtime.pending_actions.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
+    let response = response.map_err(|error| match error {
+        mpsc::RecvTimeoutError::Timeout => {
+            "O bot não respondeu à ação. Confira a aba Atividade antes de tentar novamente.".to_string()
+        }
+        mpsc::RecvTimeoutError::Disconnected => "A resposta do bot foi interrompida.".to_string(),
+    })?;
+
+    let ok = response.get("ok").and_then(Value::as_bool).unwrap_or(false);
+    let message = response.get("error").and_then(Value::as_str)
+        .or_else(|| response.get("result").and_then(|result| result.get("message")).and_then(Value::as_str))
+        .unwrap_or("Ação concluída.")
+        .to_string();
+    if !ok {
+        return Err(message);
+    }
+
+    push_log(runtime, tx, "Central", &message);
+    send_dashboard(runtime, tx);
+    Ok(message)
+}
+
+pub fn open_discord_channel(guild_id: &str, channel_id: &str) -> Result<(), String> {
+    if guild_id.is_empty() || channel_id.is_empty()
+        || !guild_id.chars().all(|character| character.is_ascii_digit())
+        || !channel_id.chars().all(|character| character.is_ascii_digit())
+    {
+        return Err("IDs do Discord inválidos.".into());
+    }
+    let url = format!("https://discord.com/channels/{guild_id}/{channel_id}");
+    #[cfg(windows)]
+    {
+        let mut command = Command::new("cmd.exe");
+        command.args(["/D", "/C", "start", "", &url]);
+        hide_console(&mut command);
+        command.spawn().map_err(|error| format!("Não foi possível abrir o canal no Discord: {error}"))?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = url;
+        Err("Abrir canais do Discord está disponível na versão Windows da Central.".into())
+    }
+}
+
 pub fn bot_folder(runtime: &Runtime) -> PathBuf {
     runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).bot.clone()
 }
