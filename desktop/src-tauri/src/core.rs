@@ -930,6 +930,7 @@ pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
         minecraft_state,
         minecraft_detail,
         minecraft_online,
+        bridge_online,
         supabase_state,
         supabase_detail,
         supabase_online,
