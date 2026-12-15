@@ -80,8 +80,8 @@
     setDetailDot("bot-minecraft-dot", data.minecraft_online);
     setDetailDot("bot-supabase-dot", data.supabase_online);
     $("bot-start").disabled = botOnline;
-    $("bot-stop").disabled = !botOnline;
-    $("bot-restart").disabled = !botOnline;
+    $("bot-stop").disabled = !data.local_control;
+    $("bot-restart").disabled = !data.local_control;
     $("quick-start-bot").disabled = botOnline;
     $("quick-start-bot").classList.toggle("is-disabled", botOnline);
   }
