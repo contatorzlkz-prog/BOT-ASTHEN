@@ -193,7 +193,7 @@ fn local_app_data() -> PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
-pub fn runtime_paths() -> Paths {
+fn runtime_paths() -> Paths {
     let local = local_app_data();
     let home = local.join("br.com.asthen.central");
     let link_dir = local.join("ASTHEN Central");
