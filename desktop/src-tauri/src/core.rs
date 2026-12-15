@@ -1835,3 +1835,22 @@ pub fn current_settings(runtime: &Runtime) -> SettingsData {
 pub fn current_dashboard(runtime: &Runtime) -> DashboardData {
     get_dashboard(runtime)
 }
+
+
+pub fn frontend_event(message: UiMessage) -> Option<(&'static str, Value)> {
+    match message {
+        UiMessage::Dashboard(data) => Some(("dashboard", serde_json::to_value(data).ok()?)),
+        UiMessage::Settings(data) => Some(("settings", serde_json::to_value(data).ok()?)),
+        UiMessage::Log(line) => Some(("log", serde_json::json!({ "line": line }))),
+        UiMessage::Toast(message) => Some(("toast", serde_json::json!({ "message": message }))),
+        UiMessage::Busy(value) => Some(("busy", serde_json::json!({ "value": value }))),
+        UiMessage::Progress { message, percent, visible } => Some(("progress", serde_json::json!({
+            "message": message, "percent": percent, "visible": visible
+        }))),
+        UiMessage::BotUpdate(result) => Some(("bot-update", serde_json::to_value(result).ok()?)),
+        UiMessage::AppUpdate(result) => Some(("app-update", serde_json::to_value(result).ok()?)),
+        UiMessage::UpdateCheckFinished(label) => Some(("update-check-finished", serde_json::json!({ "label": label }))),
+        UiMessage::Quit { preserve_bot } => Some(("quit", serde_json::json!({ "preserve_bot": preserve_bot }))),
+    }
+}
+
