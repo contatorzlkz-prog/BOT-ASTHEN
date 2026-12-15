@@ -243,7 +243,7 @@ fn main() {
         ])
         .setup(move |app| {
             let app_handle = app.handle().clone();
-            let rx = event_receiver.take().ok_or("Canal de eventos já inicializado.")?;
+            let rx = event_receiver.take().expect("Canal de eventos já inicializado.");
             thread::spawn(move || {
                 while let Ok(message) = rx.recv() {
                     if let Some((event, payload)) = core::frontend_event(message) {
