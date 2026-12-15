@@ -1,10 +1,10 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("BOT-ASTHEN v1")]
-[assembly: AssemblyDescription("BOT-ASTHEN v1 — aplicativo Windows para operação do ASTHEN BOT")]
+[assembly: AssemblyTitle("CENTRAL ASTHEN")]
+[assembly: AssemblyDescription("CENTRAL ASTHEN — central desktop para gerenciamento do servidor Minecraft e ASTHEN BOT")]
 [assembly: AssemblyCompany("ASTHEN")]
-[assembly: AssemblyProduct("BOT-ASTHEN v1")]
+[assembly: AssemblyProduct("CENTRAL ASTHEN")]
 [assembly: AssemblyCopyright("Copyright © ASTHEN")]
 [assembly: ComVisible(false)]
 [assembly: Guid("02c9de11-482b-4bfb-a4a2-40d54f000001")]
