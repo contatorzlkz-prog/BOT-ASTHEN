@@ -1056,6 +1056,18 @@ pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
         .and_then(Value::as_u64)
         .unwrap_or_default();
     let last_log = runtime.last_log.lock().unwrap_or_else(|error| error.into_inner()).clone();
+    let mut ticket_status = runtime_status.and_then(|status| status.get("tickets")).cloned();
+    if ticket_status.as_ref().and_then(|value| value.get("recent")).and_then(Value::as_array).is_none()
+        && (local_control || local_online)
+    {
+        ticket_status = read_local_ticket_status(&paths.bot.join("data/state.json")).or(ticket_status);
+    }
+    let tickets_open = ticket_status.as_ref().map(|value| json_number(value, "openCount")).unwrap_or_default();
+    let support_open = ticket_status.as_ref().map(|value| json_number(value, "supportOpen")).unwrap_or_default();
+    let shop_open = ticket_status.as_ref().map(|value| json_number(value, "shopOpen")).unwrap_or_default();
+    let orders_pending = ticket_status.as_ref().map(|value| json_number(value, "ordersPending")).unwrap_or_default();
+    let tickets_today = ticket_status.as_ref().map(|value| json_number(value, "openedToday")).unwrap_or_default();
+    let recent_tickets = parse_ticket_list(ticket_status.as_ref(), local_control && discord_online);
 
     DashboardData {
         bot_running,
@@ -1092,6 +1104,12 @@ pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
         } else {
             last_log
         },
+        tickets_open,
+        support_open,
+        shop_open,
+        orders_pending,
+        tickets_today,
+        recent_tickets,
     }
 }
 
