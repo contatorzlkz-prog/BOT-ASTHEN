@@ -146,6 +146,24 @@ fn install_central_update(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn manager_action(
+    action: String,
+    channel_id: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let runtime = state.runtime.clone();
+    let tx = state.tx.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core::send_manager_action(&runtime, &tx, &action, &channel_id)
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn open_discord_channel(guild_id: String, channel_id: String) -> Result<(), String> {
+    core::open_discord_channel(&guild_id, &channel_id)
+}
+
+#[tauri::command]
 fn server_snapshot(server: State<'_, server::ServerManager>) -> server::ServerSnapshot {
     server.snapshot()
 }
@@ -236,6 +254,8 @@ fn main() {
             check_updates,
             install_bot_update,
             install_central_update,
+            manager_action,
+            open_discord_channel,
             server_snapshot,
             save_server_config,
             choose_server_folder,
