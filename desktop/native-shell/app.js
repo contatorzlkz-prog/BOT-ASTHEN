@@ -4,7 +4,7 @@
   const invoke = tauri?.core?.invoke;
   const listen = tauri?.event?.listen;
   const $ = (id) => document.getElementById(id);
-  const state = { dashboard: null, settings: null, server: null, activity: [], consoleKey: "", toastTimer: 0, busy: false };
+  const state = { dashboard: null, settings: null, server: null, activity: [], consoleKey: "", toastTimer: 0, busy: false, cpuSamples: [], memorySamples: [] };
 
   async function call(command, args = {}) {
     if (!invoke) throw new Error("A interface precisa ser iniciada pelo aplicativo CENTRAL ASTHEN.");
@@ -50,6 +50,175 @@
   }
   function setDetailDot(id, online) {
     $(id).classList.toggle("online", Boolean(online));
+  }
+  function ticketStatus(ticket) {
+    if (ticket.type !== "shop") return "Aberto";
+    if (ticket.order_status === "pending") return "Pendente";
+    if (ticket.order_status === "approved") return "Aprovado";
+    if (ticket.order_status === "rejected") return "Recusado";
+    return ticket.order_status || "Pedido";
+  }
+  function ticketAge(value) {
+    const date = new Date(value || "");
+    if (Number.isNaN(date.getTime())) return "—";
+    const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+    if (minutes < 1) return "Agora";
+    if (minutes < 60) return minutes + " min";
+    if (minutes < 1440) return Math.floor(minutes / 60) + " h";
+    return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  }
+  function createTicketButton(label, className, disabled, handler) {
+    const button = document.createElement("button");
+    button.className = "button " + className;
+    button.type = "button";
+    button.textContent = label;
+    button.disabled = Boolean(disabled);
+    button.addEventListener("click", handler);
+    return button;
+  }
+  async function runTicketAction(ticket, actionName) {
+    if (!ticket.actions_available) {
+      toast("Inicie o ASTHEN BOT nesta Central para liberar as ações.");
+      return;
+    }
+    const prompts = {
+      "order.approve": "Aprovar o pagamento de " + (ticket.minecraft_nick || "este jogador") + " pelo produto " + (ticket.kit_name || "selecionado") + "? A entrega seguirá o fluxo normal do bot.",
+      "order.reject": "Recusar este pedido? O bot vai arquivar o ticket pelo fluxo normal.",
+      "ticket.close": "Fechar e arquivar este ticket? A transcrição seguirá para o canal de logs."
+    };
+    if (!window.confirm(prompts[actionName] || "Executar esta ação?")) return;
+    setBusy(true, "Aguardando resposta do ASTHEN BOT");
+    const result = await action("manager_action", { action: actionName, channelId: ticket.channel_id });
+    setBusy(false);
+    if (result) {
+      toast(result);
+      await refreshDashboard();
+    }
+  }
+  function buildTicketRow(ticket) {
+    const row = document.createElement("article");
+    row.className = "ticket-row";
+    const main = document.createElement("div");
+    main.className = "ticket-main";
+    const title = document.createElement("strong");
+    title.textContent = ticket.type === "shop" ? (ticket.kit_name || "Pedido") : "Suporte";
+    const subtitle = document.createElement("small");
+    subtitle.textContent = ticket.type === "shop"
+      ? [ticket.minecraft_nick, ticket.delivery_status].filter(Boolean).join(" · ") || ("Ticket #" + String(ticket.channel_id || "").slice(-5))
+      : "Ticket #" + String(ticket.channel_id || "").slice(-5);
+    main.append(title, subtitle);
+
+    const status = document.createElement("span");
+    const orderState = String(ticket.order_status || "").toLowerCase();
+    status.className = "ticket-status" + (orderState === "pending" ? " pending" : orderState === "approved" ? " approved" : orderState === "rejected" ? " rejected" : "");
+    status.textContent = ticketStatus(ticket);
+
+    const price = document.createElement("div");
+    price.className = "ticket-meta";
+    const priceLabel = document.createElement("span");
+    priceLabel.textContent = "VALOR";
+    const priceValue = document.createElement("strong");
+    priceValue.textContent = ticket.price || "—";
+    price.append(priceLabel, priceValue);
+
+    const age = document.createElement("div");
+    age.className = "ticket-meta";
+    const ageLabel = document.createElement("span");
+    ageLabel.textContent = "ABERTO";
+    const ageValue = document.createElement("strong");
+    ageValue.textContent = ticketAge(ticket.created_at);
+    age.append(ageLabel, ageValue);
+
+    const actions = document.createElement("div");
+    actions.className = "ticket-actions";
+    actions.append(createTicketButton("Abrir", "button-quiet", false, () =>
+      action("open_discord_channel", { guildId: ticket.guild_id, channelId: ticket.channel_id })
+    ));
+    const canManage = Boolean(ticket.actions_available);
+    const isPending = ticket.type === "shop" && orderState === "pending";
+    if (isPending) {
+      actions.append(createTicketButton("Aprovar", "button-primary", !canManage, () => runTicketAction(ticket, "order.approve")));
+      actions.append(createTicketButton("Recusar", "button-danger", !canManage, () => runTicketAction(ticket, "order.reject")));
+    }
+    if (ticket.can_close) {
+      actions.append(createTicketButton("Fechar", "button-secondary", !canManage, () => runTicketAction(ticket, "ticket.close")));
+    }
+    row.append(main, status, price, age, actions);
+    return row;
+  }
+  function renderTicketLists(data) {
+    const tickets = Array.isArray(data.recent_tickets) ? data.recent_tickets : [];
+    const orders = tickets.filter(ticket => ticket.type === "shop");
+    const render = (targetId, rows, emptyText) => {
+      const target = $(targetId);
+      target.replaceChildren();
+      if (!rows.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = emptyText;
+        target.append(empty);
+        return;
+      }
+      rows.forEach(ticket => target.append(buildTicketRow(ticket)));
+    };
+    render("orders-list", orders, "Nenhum pedido em andamento.");
+    render("tickets-list", tickets, "Nenhum ticket aberto.");
+    $("order-pending-count").textContent = String(data.orders_pending || 0);
+    $("orders-open-count").textContent = String(data.shop_open || 0);
+    $("tickets-open-value").textContent = String(data.tickets_open || 0);
+    $("tickets-support-value").textContent = String(data.support_open || 0);
+    $("tickets-shop-value").textContent = String(data.shop_open || 0);
+    $("tickets-today-value").textContent = String(data.tickets_today || 0);
+    const actionsAvailable = Boolean(data.local_control && data.discord_online);
+    $("orders-actions-hint").hidden = actionsAvailable;
+    $("tickets-actions-hint").hidden = actionsAvailable;
+  }
+  function addPerformanceSample(value, samples) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) return;
+    samples.push(number);
+    if (samples.length > 60) samples.shift();
+  }
+  function drawPerformanceChart(id, samples, maxValue) {
+    const svg = $(id);
+    svg.replaceChildren();
+    const ns = "http://www.w3.org/2000/svg";
+    const width = 500, height = 160, left = 12, right = 488, top = 12, bottom = 144;
+    for (let i = 0; i < 4; i++) {
+      const y = top + i * ((bottom - top) / 3);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", String(left));
+      line.setAttribute("x2", String(right));
+      line.setAttribute("y1", String(y));
+      line.setAttribute("y2", String(y));
+      line.setAttribute("class", "chart-grid");
+      svg.append(line);
+    }
+    if (!samples.length) return;
+    const points = samples.map((value, index) => {
+      const x = samples.length === 1 ? width / 2 : left + index * ((right - left) / (samples.length - 1));
+      const y = bottom - Math.min(1, value / Math.max(1, maxValue)) * (bottom - top);
+      return [x, y];
+    });
+    const line = document.createElementNS(ns, "polyline");
+    line.setAttribute("class", "chart-line");
+    line.setAttribute("points", points.map(point => point.join(",")).join(" "));
+    const area = document.createElementNS(ns, "polygon");
+    area.setAttribute("class", "chart-area");
+    area.setAttribute("points", String(left) + "," + String(bottom) + " " + points.map(point => point.join(",")).join(" ") + " " + String(right) + "," + String(bottom));
+    svg.append(area, line);
+  }
+  function updatePerformance(data) {
+    addPerformanceSample(data.cpu_value, state.cpuSamples);
+    addPerformanceSample(data.memory_value, state.memorySamples);
+    $("cpu-large-value").textContent = data.cpu_value && data.cpu_value !== "—" ? data.cpu_value + "%" : "—";
+    $("memory-large-value").textContent = data.memory_value && data.memory_value !== "—" ? data.memory_value + " MB" : "—";
+    $("performance-guilds").textContent = data.server_value || "—";
+    $("performance-pending").textContent = data.pending_value || "—";
+    $("performance-saleable").textContent = data.saleable_value || "—";
+    drawPerformanceChart("cpu-chart", state.cpuSamples, 100);
+    const memoryMax = Math.max(512, ...state.memorySamples) * 1.15;
+    drawPerformanceChart("memory-chart", state.memorySamples, memoryMax);
   }
   function applyDashboard(data) {
     if (!data) return;
