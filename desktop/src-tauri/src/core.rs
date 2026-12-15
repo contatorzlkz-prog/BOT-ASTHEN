@@ -61,6 +61,7 @@ pub struct DashboardData {
     minecraft_state: String,
     minecraft_detail: String,
     minecraft_online: bool,
+    bridge_online: bool,
     supabase_state: String,
     supabase_detail: String,
     supabase_online: bool,
@@ -1541,7 +1542,6 @@ fn extract_bot_zip(bytes: &[u8], version: &str, staging: &Path) -> Result<(), St
     let mut archive = ZipArchive::new(std::io::Cursor::new(bytes))
         .map_err(|error| format!("O ZIP está inválido: {error}"))?;
     let root_expected = format!("ASTHEN-BOT-v{version}");
-    let mut found_version = false;
     let mut files = 0usize;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
