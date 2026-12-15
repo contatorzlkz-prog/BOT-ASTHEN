@@ -48,7 +48,7 @@
       }
     },
     "resources": {
-      "resources/bot/": "resources/bot/"
+      "resources/bot/": "bot/"
     }
   }
 }
