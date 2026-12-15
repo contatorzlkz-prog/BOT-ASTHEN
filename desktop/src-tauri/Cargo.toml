@@ -4,6 +4,7 @@ version = "2.25.47"
 description = "CENTRAL ASTHEN — gerenciamento do servidor Minecraft e do ASTHEN BOT"
 authors = ["ASTHEN"]
 edition = "2021"
+autobins = false
 default-run = "central-asthen"
 
 [[bin]]
