@@ -239,6 +239,8 @@
     $("memory-value").textContent = data.memory_value && data.memory_value !== "—" ? data.memory_value + " MB" : "—";
     $("pending-value").textContent = data.pending_value || "0";
     $("guild-value").textContent = data.server_value || "0";
+    renderTicketLists(data);
+    updatePerformance(data);
     setService("discord", data.discord_online, data.discord_detail, data.discord_state);
     setService("bridge", data.bridge_online, data.minecraft_detail, data.minecraft_state);
     setService("supabase", data.supabase_online, data.supabase_detail, data.supabase_state);
@@ -391,6 +393,7 @@
     document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "page-" + name));
     const content = document.querySelector(".content-area");
     content.scrollTop = 0;
+    if (name === "orders" || name === "tickets" || name === "performance") refreshDashboard();
     if (name === "activity") refreshActivity();
     if (name === "server") refreshServer();
     if (name === "settings") refreshSettings();
@@ -433,6 +436,8 @@
   }));
 
   bindClick("refresh-overview", refreshDashboard);
+  bindClick("refresh-orders", refreshDashboard);
+  bindClick("refresh-tickets", refreshDashboard);
   bindClick("quick-start-server", async () => { await action("start_server"); await refreshServer(); });
   bindClick("quick-start-bot", () => action("start_bot"));
   bindClick("quick-open-folder", () => action("open_bot_folder"));
