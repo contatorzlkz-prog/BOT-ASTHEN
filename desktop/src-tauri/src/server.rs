@@ -326,7 +326,9 @@ fn parse_players(line: &str) -> Option<(String, String)> {
     let max_rest = &line[marker_start..];
     let max_end = max_rest.find(char::is_whitespace).unwrap_or(max_rest.len());
     let max = max_rest[..max_end].trim();
-    let names = line.split_once(':').map(|(_, value)| value.trim()).filter(|value| !value.is_empty()).unwrap_or("Nenhum jogador online");
+    let players_marker = lower.find("players online")? + "players online".len();
+    let after_marker = line[players_marker..].trim_start();
+    let names = after_marker.strip_prefix(':').map(str::trim).filter(|value| !value.is_empty()).unwrap_or("Nenhum jogador online");
     Some((format!("{online} / {max}"), names.to_string()))
 }
 
