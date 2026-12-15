@@ -41,7 +41,10 @@
         ],
         "displayLanguageSelector": false,
         "compression": "lzma",
-        "startMenuFolder": "CENTRAL ASTHEN"
+        "startMenuFolder": "CENTRAL ASTHEN",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/bootstrapper-header.bmp",
+        "sidebarImage": "icons/bootstrapper-side.bmp"
       }
     },
     "resources": {
