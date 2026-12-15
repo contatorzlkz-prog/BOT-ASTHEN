@@ -133,7 +133,7 @@ test('atualizações oficiais usam SHA-256 e manifestos separados', () => {
   assert.ok(service.includes('AppManifestUrl'));
   assert.ok(service.includes('SHA256.Create()'));
   assert.ok(service.includes('DownloadVerifiedAsync'));
-  assert.ok(workflow.includes('BOT-ASTHEN-v1-v$version-setup.exe'));
+  assert.ok(workflow.includes('CENTRAL-ASTHEN-v$version-setup.exe'));
   assert.equal(botManifest.sha256.length, 64);
   assert.equal(appManifest.sha256.length, 64);
 });
