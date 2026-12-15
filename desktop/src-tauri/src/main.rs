@@ -273,7 +273,9 @@ fn main() {
             thread::spawn(move || {
                 while let Ok(message) = rx.recv() {
                     if let Some((event, payload)) = core::frontend_event(message) {
-                        if event != "quit" {
+                        if event == "quit" {
+                            app_handle.exit(0);
+                        } else {
                             let _ = app_handle.emit("central-event", serde_json::json!({
                                 "event": event,
                                 "data": payload
@@ -359,7 +361,9 @@ fn main() {
     app.run(move |handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
             if let Some(state) = handle.try_state::<AppState>() {
-                let _ = core::stop_bot(&state.runtime, &state.tx);
+                if !core::should_preserve_bot_on_exit(&state.runtime) {
+                    let _ = core::stop_bot(&state.runtime, &state.tx);
+                }
             }
         }
     });
