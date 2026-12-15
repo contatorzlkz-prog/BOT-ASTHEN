@@ -4,7 +4,7 @@ mod core;
 mod server;
 
 use std::{sync::Arc, thread};
-use tauri::{Emitter, Manager, State};
+use tauri::{menu::{Menu, MenuItem, PredefinedMenuItem}, tray::TrayIconBuilder, Emitter, Manager, State};
 
 struct AppState {
     runtime: Arc<core::Runtime>,
@@ -12,8 +12,10 @@ struct AppState {
 }
 
 #[tauri::command]
-fn dashboard(state: State<'_, AppState>) -> core::DashboardData {
-    core::current_dashboard(&state.runtime)
+async fn dashboard(state: State<'_, AppState>) -> Result<core::DashboardData, String> {
+    let runtime = state.runtime.clone();
+    tauri::async_runtime::spawn_blocking(move || core::current_dashboard(&runtime))
+        .await.map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -163,13 +165,17 @@ fn choose_server_folder() -> Option<String> {
 }
 
 #[tauri::command]
-fn start_server(server: State<'_, server::ServerManager>) -> Result<server::ServerSnapshot, String> {
-    server.start()
+async fn start_server(server: State<'_, server::ServerManager>) -> Result<server::ServerSnapshot, String> {
+    let manager = server.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || manager.start())
+        .await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn stop_server(server: State<'_, server::ServerManager>) -> Result<server::ServerSnapshot, String> {
-    server.stop()
+async fn stop_server(server: State<'_, server::ServerManager>) -> Result<server::ServerSnapshot, String> {
+    let manager = server.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || manager.stop())
+        .await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -258,6 +264,72 @@ fn main() {
             });
 
             core::start_runtime_workers(runtime_setup.clone(), tx_setup.clone());
+
+            let show = MenuItem::with_id(app, "show", "Abrir CENTRAL ASTHEN", true, None::<&str>)?;
+            let start_bot_item = MenuItem::with_id(app, "start-bot", "Iniciar ASTHEN BOT", true, None::<&str>)?;
+            let stop_bot_item = MenuItem::with_id(app, "stop-bot", "Parar ASTHEN BOT", true, None::<&str>)?;
+            let start_server_item = MenuItem::with_id(app, "start-server", "Iniciar servidor Minecraft", true, None::<&str>)?;
+            let stop_server_item = MenuItem::with_id(app, "stop-server", "Parar servidor Minecraft", true, None::<&str>)?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let exit = MenuItem::with_id(app, "exit", "Sair da Central", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[
+                &show, &separator, &start_server_item, &stop_server_item,
+                &start_bot_item, &stop_bot_item, &separator, &exit
+            ])?;
+
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().expect("Ícone padrão não foi carregado.").clone())
+                .tooltip("CENTRAL ASTHEN")
+                .menu(&menu)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "start-bot" => {
+                        let state = app.state::<AppState>();
+                        let runtime = state.runtime.clone();
+                        let tx = state.tx.clone();
+                        thread::spawn(move || {
+                            if let Err(error) = core::start_bot_managed(&runtime, &tx) {
+                                let _ = tx.send(core::UiMessage::Toast(error));
+                            }
+                        });
+                    }
+                    "stop-bot" => {
+                        let state = app.state::<AppState>();
+                        let runtime = state.runtime.clone();
+                        let tx = state.tx.clone();
+                        thread::spawn(move || {
+                            if let Err(error) = core::stop_bot_managed(&runtime, &tx) {
+                                let _ = tx.send(core::UiMessage::Toast(error));
+                            }
+                        });
+                    }
+                    "start-server" => {
+                        let server = app.state::<server::ServerManager>().inner().clone();
+                        thread::spawn(move || { let _ = server.start(); });
+                    }
+                    "stop-server" => {
+                        let server = app.state::<server::ServerManager>().inner().clone();
+                        thread::spawn(move || { let _ = server.stop(); });
+                    }
+                    "exit" => app.exit(0),
+                    _ => {}
+                })
+                .build(app)?;
+
+            if let Some(window) = app.get_webview_window("main") {
+                let close_window = window.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = close_window.hide();
+                    }
+                });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
