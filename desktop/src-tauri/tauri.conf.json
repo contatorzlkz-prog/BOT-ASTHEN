@@ -12,10 +12,10 @@
       {
         "label": "main",
         "title": "CENTRAL ASTHEN",
-        "width": 1280,
-        "height": 820,
-        "minWidth": 1024,
-        "minHeight": 680,
+        "width": 1200,
+        "height": 700,
+        "minWidth": 900,
+        "minHeight": 600,
         "center": true,
         "resizable": true,
         "decorations": false,
@@ -26,7 +26,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/icon.png",
       "icons/icon.ico"
@@ -34,7 +36,9 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["PortugueseBR"],
+        "languages": [
+          "PortugueseBR"
+        ],
         "displayLanguageSelector": false,
         "compression": "lzma",
         "startMenuFolder": "CENTRAL ASTHEN"
