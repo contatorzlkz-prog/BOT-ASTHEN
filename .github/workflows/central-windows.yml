@@ -93,14 +93,14 @@ jobs:
         run: |
           $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $tag = "central-v$version"
-          $installer = "dist/BOT-ASTHEN-v1-v$version-setup.exe"
+          $installer = "dist/CENTRAL-ASTHEN-v$version-setup.exe"
           if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  BOT-ASTHEN-v1-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
+          "$hash  CENTRAL-ASTHEN-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
           gh release create $tag "$installer" "$installer.sha256" --title "BOT-ASTHEN v1 · build $version" --notes "BOT-ASTHEN v1 para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
           if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
-          "installer=BOT-ASTHEN-v1-v$version-setup.exe" >> $env:GITHUB_OUTPUT
+          "installer=CENTRAL-ASTHEN-v$version-setup.exe" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
 
       - name: Atualizar manifesto e README
