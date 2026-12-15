@@ -46,7 +46,7 @@ ${StrCase}
 Name "${APP_NAME}"
 Caption "${APP_NAME} · Instalador"
 OutFile "release\CENTRAL-ASTHEN-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\CENTRAL ASTHEN"
+InstallDir "$LOCALAPPDATA\CENTRAL ASTHEN"
 ShowUninstDetails show
 SilentInstall normal
 SilentUnInstall normal
