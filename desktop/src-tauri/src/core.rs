@@ -21,10 +21,10 @@ use zip::ZipArchive;
 
 const REPOSITORY: &str = "contatorzlkz-prog/BOT-ASTHEN";
 const BOT_MANIFEST_URL: &str = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-bot.json";
-const APP_MANIFEST_URL: &str = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-central.json";
+const APP_MANIFEST_URL: &str = "https://raw.githubusercontent.com/contatorzlkz-prog/BOT-ASTHEN/main/desktop/update-central-tauri.json";
 const AUTOSTART_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const AUTOSTART_APPROVED_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const AUTOSTART_NAME: &str = "ASTHEN Central";
+const AUTOSTART_NAME: &str = "CENTRAL ASTHEN";
 
 #[derive(Clone)]
 struct Paths {
@@ -1413,7 +1413,7 @@ fn validate_manifest(manifest: &UpdateManifest, app_update: bool) -> Result<(), 
         .map_err(|_| "A versão publicada no manifesto é inválida.".to_string())?;
     let _ = version;
     let tag = if app_update {
-        format!("central-v{}", manifest.version)
+        format!("central-tauri-v{}", manifest.version)
     } else {
         format!("v{}", manifest.version)
     };
@@ -2118,6 +2118,10 @@ pub fn open_discord_channel(guild_id: &str, channel_id: &str) -> Result<(), Stri
 
 pub fn bot_folder(runtime: &Runtime) -> PathBuf {
     runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).bot.clone()
+}
+
+pub fn should_preserve_bot_on_exit(runtime: &Runtime) -> bool {
+    runtime.preserve_bot_on_exit.load(Ordering::SeqCst)
 }
 
 pub fn activity_snapshot(runtime: &Runtime) -> Vec<String> {
