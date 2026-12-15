@@ -1,0 +1,212 @@
+name: CENTRAL ASTHEN · Release Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/src-tauri/**"
+      - "desktop/native-shell/**"
+      - "desktop/bootstrapper/**"
+      - ".github/workflows/central-asthen-publish.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "src/**"
+      - "bot-integration/**"
+      - "windows/**"
+      - "VERSION.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: central-asthen-release
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    name: Build and publish CENTRAL ASTHEN · Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Ler versão do aplicativo
+        shell: pwsh
+        run: |
+          $line = Get-Content "desktop/src-tauri/Cargo.toml" | Where-Object { $_ -match '^version\s*=\s*"' } | Select-Object -First 1
+          if ($line -notmatch '^version\s*=\s*"([^"]+)"') {
+            throw "Não foi possível ler a versão do CENTRAL ASTHEN em Cargo.toml."
+          }
+          $version = $Matches[1]
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+          Write-Host "Versão CENTRAL ASTHEN: $version"
+
+      - name: Validar JavaScript da Central
+        run: node --check desktop/native-shell/app.js
+
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Gerar ícones e imagens do instalador
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python desktop/src-tauri/scripts/generate-icon.py
+
+      - name: Preparar runtime local do ASTHEN BOT
+        run: node desktop/src-tauri/scripts/prepare-bot.mjs
+
+      - name: Instalar NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            throw "NSIS não foi instalado."
+          }
+
+      - name: Instalar Tauri CLI
+        run: cargo install tauri-cli --locked
+
+      - name: Compilar CENTRAL ASTHEN
+        shell: pwsh
+        working-directory: desktop/src-tauri
+        run: |
+          cargo tauri build --bundles nsis --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw "A compilação Tauri falhou." }
+
+      - name: Preparar instalador completo
+        shell: pwsh
+        run: |
+          $source = Get-ChildItem "desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | Select-Object -First 1
+          if (-not $source) { throw "Instalador NSIS completo não foi gerado." }
+          New-Item -ItemType Directory -Force "desktop/bootstrapper/release" | Out-Null
+          $fullName = "CENTRAL-ASTHEN-v$env:APP_VERSION-full-setup.exe"
+          Copy-Item $source.FullName "desktop/bootstrapper/release/$fullName" -Force
+          $fullSize = [math]::Round((Get-Item "desktop/bootstrapper/release/$fullName").Length / 1MB, 2)
+          Write-Host "Pacote completo: $fullName · $fullSize MB"
+          if ((Get-Item "desktop/bootstrapper/release/$fullName").Length -lt 1MB) {
+            throw "O pacote completo não contém todos os componentes."
+          }
+
+      - name: Baixar plugin HTTPS do bootstrapper
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:TEMP "Inetc.zip"
+          $expanded = Join-Path $env:TEMP "Inetc"
+          Invoke-WebRequest -Uri "https://nsis.sourceforge.io/mediawiki/images/c/c9/Inetc.zip" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $expanded -Force
+          $plugin = Get-ChildItem $expanded -Recurse -File |
+            Where-Object { $_.Name -ieq "inetc.dll" -and $_.FullName -match "unicode" } |
+            Select-Object -First 1
+          if (-not $plugin) { throw "A versão Unicode do plugin HTTPS Inetc não foi encontrada." }
+          New-Item -ItemType Directory -Force "desktop/bootstrapper/plugins/x86-unicode" | Out-Null
+          Copy-Item $plugin.FullName "desktop/bootstrapper/plugins/x86-unicode/inetc.dll" -Force
+          New-Item -ItemType Directory -Force "desktop/bootstrapper/assets" | Out-Null
+          Copy-Item "desktop/src-tauri/icons/icon.ico" "desktop/bootstrapper/assets/icon.ico" -Force
+          Copy-Item "desktop/src-tauri/icons/bootstrapper-side.bmp" "desktop/bootstrapper/assets/bootstrapper-side.bmp" -Force
+          Copy-Item "desktop/src-tauri/icons/bootstrapper-header.bmp" "desktop/bootstrapper/assets/bootstrapper-header.bmp" -Force
+
+      - name: Compilar e validar bootstrapper leve
+        shell: pwsh
+        run: |
+          $version = $env:APP_VERSION
+          $fullName = "CENTRAL-ASTHEN-v$version-full-setup.exe"
+          $fullPath = "desktop/bootstrapper/release/$fullName"
+          $sha = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToUpperInvariant()
+          $url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-tauri-v$version/$fullName"
+          Push-Location "desktop/bootstrapper"
+          try {
+            & "C:\Program Files (x86)\NSIS\makensis.exe" /V3 "/DAPP_VERSION=$version" "/DAPP_DOWNLOAD_URL=$url" "/DAPP_SHA256=$sha" "CENTRAL-ASTHEN.nsi"
+            if ($LASTEXITCODE -ne 0) { throw "A compilação do bootstrapper falhou." }
+          } finally {
+            Pop-Location
+          }
+          $bootstrapperPath = "desktop/bootstrapper/release/CENTRAL-ASTHEN-Setup.exe"
+          $bootstrapper = Get-Item $bootstrapperPath
+          $size = [math]::Round($bootstrapper.Length / 1KB, 1)
+          Write-Host "Bootstrapper: $size KB"
+          if ($bootstrapper.Length -ge 1MB) {
+            throw "O bootstrapper ultrapassou o limite de 1 MB."
+          }
+          $bootstrapperSha = (Get-FileHash -LiteralPath $bootstrapperPath -Algorithm SHA256).Hash.ToUpperInvariant()
+          "$sha  $fullName" | Set-Content "$fullPath.sha256" -NoNewline -Encoding ascii
+          "$bootstrapperSha  CENTRAL-ASTHEN-Setup.exe" | Set-Content "$bootstrapperPath.sha256" -NoNewline -Encoding ascii
+          "FULL_SETUP_NAME=$fullName" >> $env:GITHUB_ENV
+          "FULL_SETUP_SHA256=$sha" >> $env:GITHUB_ENV
+          "BOOTSTRAPPER_SHA256=$bootstrapperSha" >> $env:GITHUB_ENV
+
+      - name: Publicar release oficial
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:APP_VERSION
+          $tag = "central-tauri-v$version"
+          $releaseUrl = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/$tag"
+          $fullUrl = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/$tag/$env:FULL_SETUP_NAME"
+          $manifestSha = $env:FULL_SETUP_SHA256.ToLowerInvariant()
+          $manifest = @{
+            schema_version = 1
+            version = $version
+            asset_url = $fullUrl
+            sha256 = $manifestSha
+            release_url = $releaseUrl
+            notes = "CENTRAL ASTHEN $version — gerenciamento do servidor Minecraft e ASTHEN BOT."
+          } | ConvertTo-Json -Depth 4
+          Set-Content "desktop/update-central-tauri.json" $manifest -Encoding utf8
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add desktop/update-central-tauri.json
+          $hasManifestChanges = $false
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(central): publish Tauri update manifest $version [skip ci]"
+            if ($LASTEXITCODE -ne 0) { throw "Não foi possível registrar o manifesto atualizado." }
+            $hasManifestChanges = $true
+          }
+
+          $fullPath = "desktop/bootstrapper/release/$env:FULL_SETUP_NAME"
+          $bootstrapperPath = "desktop/bootstrapper/release/CENTRAL-ASTHEN-Setup.exe"
+          $releaseFiles = @(
+            $fullPath,
+            $bootstrapperPath,
+            "$fullPath.sha256",
+            "$bootstrapperPath.sha256"
+          )
+
+          gh release view $tag --repo contatorzlkz-prog/BOT-ASTHEN *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $releaseFiles --repo contatorzlkz-prog/BOT-ASTHEN --clobber
+          } else {
+            gh release create $tag $releaseFiles --repo contatorzlkz-prog/BOT-ASTHEN --target $env:GITHUB_SHA --title "CENTRAL ASTHEN $version" --notes "Instalador leve (bootstrapper) e pacote completo da CENTRAL ASTHEN $version. O bootstrapper baixa o pacote completo por HTTPS e verifica SHA-256 antes da instalação."
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar os instaladores na release $tag." }
+
+          if ($hasManifestChanges) {
+            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw "A release foi publicada, mas não foi possível atualizar o manifesto na main." }
+          }
+
+      - name: Publicar artefatos de validação
+        uses: actions/upload-artifact@v4
+        with:
+          name: CENTRAL-ASTHEN-Windows-x64
+          path: |
+            desktop/bootstrapper/release/CENTRAL-ASTHEN-Setup.exe
+            desktop/bootstrapper/release/CENTRAL-ASTHEN-Setup.exe.sha256
+            desktop/bootstrapper/release/CENTRAL-ASTHEN-v*-full-setup.exe
+            desktop/bootstrapper/release/CENTRAL-ASTHEN-v*-full-setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
