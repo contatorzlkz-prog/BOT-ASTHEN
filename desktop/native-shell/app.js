@@ -71,7 +71,7 @@
     $("pending-value").textContent = data.pending_value || "0";
     $("guild-value").textContent = data.server_value || "0";
     setService("discord", data.discord_online, data.discord_detail, data.discord_state);
-    setService("bridge", data.minecraft_online, data.minecraft_detail, data.minecraft_state);
+    setService("bridge", data.bridge_online, data.minecraft_detail, data.minecraft_state);
     setService("supabase", data.supabase_online, data.supabase_detail, data.supabase_state);
     $("bot-discord-detail").textContent = data.discord_state || "—";
     $("bot-minecraft-detail").textContent = data.minecraft_state || "—";
