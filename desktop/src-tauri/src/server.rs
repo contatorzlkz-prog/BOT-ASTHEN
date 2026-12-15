@@ -272,22 +272,23 @@ fn validate_config(config: &ServerConfig) -> Result<(), String> {
 }
 
 fn is_child_running(state: &mut ServerState) -> bool {
-    match state.child.as_mut() {
-        Some(child) => match child.try_wait() {
-            Ok(None) => true,
-            Ok(Some(_)) => {
-                state.child = None;
-                state.stdin = None;
-                state.started_at = None;
-                push_log(state, "O processo do servidor foi encerrado.");
-                false
-            }
-            Err(error) => {
-                push_log(state, &format!("Não foi possível consultar o processo: {error}"));
-                true
-            }
-        },
-        None => false,
+    let status = match state.child.as_mut() {
+        Some(child) => child.try_wait(),
+        None => return false,
+    };
+    match status {
+        Ok(None) => true,
+        Ok(Some(_)) => {
+            state.child = None;
+            state.stdin = None;
+            state.started_at = None;
+            push_log(state, "O processo do servidor foi encerrado.");
+            false
+        }
+        Err(error) => {
+            push_log(state, &format!("Não foi possível consultar o processo: {error}"));
+            true
+        }
     }
 }
 
@@ -308,7 +309,8 @@ fn spawn_reader<R: std::io::Read + Send + 'static>(reader: R, state: Arc<Mutex<S
                 state.online_players = players;
                 state.player_names = names;
             }
-            push_log(&mut state, &if is_error { format!("[erro] {line}") } else { line });
+            let message = if is_error { format!("[erro] {line}") } else { line };
+            push_log(&mut state, &message);
         }
     });
 }
