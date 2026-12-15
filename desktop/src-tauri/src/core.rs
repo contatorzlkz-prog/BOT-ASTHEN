@@ -221,11 +221,18 @@ fn save_bot_link(paths: &Paths) -> Result<(), String> {
 
 fn bundled_resources() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
-    let resources = executable.parent()?.parent()?;
-    if resources.join("bot/VERSION.txt").is_file() {
-        return Some(resources.to_path_buf());
-    }
-    None
+    let install = executable.parent()?;
+    let candidates = [
+        install.join("resources"),
+        install.join("resources/native"),
+        install.join("..").join("resources"),
+        install.join("..").join("resources/native"),
+        install.to_path_buf(),
+    ];
+    candidates
+        .into_iter()
+        .map(|path| path.canonicalize().unwrap_or(path))
+        .find(|path| path.join("bot/VERSION.txt").is_file())
 }
 
 fn copy_directory<F>(
