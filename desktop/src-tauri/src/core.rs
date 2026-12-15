@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, Sender},
         Arc, Mutex, OnceLock,
     },
@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use zip::ZipArchive;
+use uuid::Uuid;
 
 
 const REPOSITORY: &str = "contatorzlkz-prog/BOT-ASTHEN";
@@ -44,7 +45,6 @@ pub struct Runtime {
     shutting_down: AtomicBool,
     preserve_bot_on_exit: AtomicBool,
     pending_actions: Mutex<HashMap<String, Sender<Value>>>,
-    action_counter: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -842,8 +842,11 @@ fn parse_ticket_summary(value: &Value, actions_available: bool) -> TicketSummary
         .iter()
         .any(|status| delivery_status.eq_ignore_ascii_case(status));
     let released = !json_text(value, "stockReleasedAt", "").trim().is_empty();
-    let can_close = !is_shop
-        || (order_status.eq_ignore_ascii_case("approved") && (delivered || released));
+    let can_close = if value.get("canClose").and_then(Value::as_bool).is_some() {
+        json_bool(value, "canClose")
+    } else {
+        !is_shop || (order_status.eq_ignore_ascii_case("approved") && (delivered || released))
+    };
 
     TicketSummary {
         channel_id: json_text(value, "channelId", ""),
@@ -1981,7 +1984,6 @@ pub fn bootstrap_runtime() -> (Arc<Runtime>, Sender<UiMessage>, Receiver<UiMessa
         shutting_down: AtomicBool::new(false),
         preserve_bot_on_exit: AtomicBool::new(false),
         pending_actions: Mutex::new(HashMap::new()),
-        action_counter: AtomicU64::new(0),
     });
     let (tx, rx) = mpsc::channel();
     let initial_paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
@@ -2036,11 +2038,7 @@ pub fn send_manager_action(
         return Err("As ações de pedidos e tickets exigem o ASTHEN BOT iniciado nesta Central.".into());
     }
 
-    let id = format!(
-        "central-{}-{}",
-        now_ms(),
-        runtime.action_counter.fetch_add(1, Ordering::Relaxed)
-    );
+    let id = Uuid::new_v4().to_string();
     let (response_tx, response_rx) = mpsc::channel::<Value>();
     runtime.pending_actions.lock().unwrap_or_else(|error| error.into_inner())
         .insert(id.clone(), response_tx);
