@@ -84,7 +84,8 @@ download_ok:
     MessageBox MB_ICONSTOP|MB_OK "O Windows não conseguiu verificar o arquivo baixado."
     Abort
 hash_command_ok:
-  ${StrStr} $2 $1 "${APP_SHA256}"
+  ${StrCase} $3 $1 "U"
+  ${StrStr} $2 $3 "${APP_SHA256}"
   StrCmp $2 "" hash_invalid hash_valid
 hash_invalid:
   Delete "$PLUGINSDIR\${FULL_SETUP}"
