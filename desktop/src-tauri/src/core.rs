@@ -9,9 +9,9 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, Sender},
-        Arc, Mutex, OnceLock,
+        Arc, Mutex, OnceLock, HashMap,
     },
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -43,6 +43,8 @@ pub struct Runtime {
     refreshing: AtomicBool,
     shutting_down: AtomicBool,
     preserve_bot_on_exit: AtomicBool,
+    pending_actions: Mutex<HashMap<String, Sender<Value>>>,
+    action_counter: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -68,6 +70,29 @@ pub struct DashboardData {
     server_value: String,
     runtime_line: String,
     recent_activity: String,
+    tickets_open: u64,
+    support_open: u64,
+    shop_open: u64,
+    orders_pending: u64,
+    tickets_today: u64,
+    recent_tickets: Vec<TicketSummary>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct TicketSummary {
+    channel_id: String,
+    guild_id: String,
+    #[serde(rename = "type")]
+    ticket_type: String,
+    order_status: String,
+    kit_name: String,
+    minecraft_nick: String,
+    price: String,
+    delivery_status: String,
+    can_close: bool,
+    actions_available: bool,
+    created_at: String,
+    updated_at: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -1772,6 +1797,8 @@ pub fn bootstrap_runtime() -> (Arc<Runtime>, Sender<UiMessage>, Receiver<UiMessa
         refreshing: AtomicBool::new(false),
         shutting_down: AtomicBool::new(false),
         preserve_bot_on_exit: AtomicBool::new(false),
+        pending_actions: Mutex::new(HashMap::new()),
+        action_counter: AtomicU64::new(0),
     });
     let (tx, rx) = mpsc::channel();
     let initial_paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
