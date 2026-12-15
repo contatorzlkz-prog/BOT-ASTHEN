@@ -814,6 +814,121 @@ fn fresh_presence(value: Option<&Value>) -> bool {
             > now_ms()
 }
 
+
+fn json_text(value: &Value, key: &str, fallback: &str) -> String {
+    value.get(key)
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+fn json_bool(value: &Value, key: &str) -> bool {
+    value.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn json_number(value: &Value, key: &str) -> u64 {
+    value.get(key).and_then(Value::as_u64).unwrap_or_default()
+}
+
+fn parse_ticket_summary(value: &Value, actions_available: bool) -> TicketSummary {
+    let ticket_type = json_text(value, "type", "support");
+    let order_status = json_text(value, "orderStatus", "");
+    let delivery_status = json_text(value, "deliveryStatus", "");
+    let is_shop = ticket_type.eq_ignore_ascii_case("shop");
+    let delivered = ["KIT_DELIVERED", "SUCCESS", "OK"]
+        .iter()
+        .any(|status| delivery_status.eq_ignore_ascii_case(status));
+    let released = !json_text(value, "stockReleasedAt", "").trim().is_empty();
+    let can_close = !is_shop
+        || (order_status.eq_ignore_ascii_case("approved") && (delivered || released));
+
+    TicketSummary {
+        channel_id: json_text(value, "channelId", ""),
+        guild_id: json_text(value, "guildId", ""),
+        ticket_type,
+        order_status,
+        kit_name: json_text(value, "kitName", ""),
+        minecraft_nick: json_text(value, "minecraftNick", ""),
+        price: json_text(value, "price", ""),
+        delivery_status,
+        can_close,
+        actions_available,
+        created_at: json_text(value, "createdAt", ""),
+        updated_at: json_text(value, "updatedAt", ""),
+    }
+}
+
+fn read_local_ticket_status(path: &Path) -> Option<Value> {
+    let text = fs::read_to_string(path).ok()?;
+    let state = serde_json::from_str::<Value>(&text).ok()?;
+    let tickets = state.get("tickets")?.as_object()?;
+    let mut open: Vec<&Value> = tickets.values()
+        .filter(|ticket| json_text(ticket, "status", "").eq_ignore_ascii_case("open"))
+        .collect();
+    open.sort_by(|a, b| {
+        json_text(b, "updatedAt", &json_text(b, "createdAt", ""))
+            .cmp(&json_text(a, "updatedAt", &json_text(a, "createdAt", "")))
+    });
+
+    let today = chrono::Utc::now().date_naive();
+    let opened_today = tickets.values().filter(|ticket| {
+        let created = json_text(ticket, "createdAt", "");
+        chrono::DateTime::parse_from_rfc3339(&created)
+            .map(|date| date.with_timezone(&chrono::Utc).date_naive() == today)
+            .unwrap_or(false)
+    }).count() as u64;
+
+    let support_open = open.iter()
+        .filter(|ticket| !json_text(ticket, "type", "support").eq_ignore_ascii_case("shop"))
+        .count() as u64;
+    let shop_open = open.len() as u64 - support_open;
+    let orders_pending = open.iter()
+        .filter(|ticket| {
+            json_text(ticket, "type", "").eq_ignore_ascii_case("shop")
+                && json_text(ticket, "orderStatus", "").eq_ignore_ascii_case("pending")
+        })
+        .count() as u64;
+
+    let recent: Vec<Value> = open.iter().take(100).map(|ticket| {
+        let is_shop = json_text(ticket, "type", "support").eq_ignore_ascii_case("shop");
+        serde_json::json!({
+            "channelId": json_text(ticket, "channelId", ""),
+            "guildId": json_text(ticket, "guildId", ""),
+            "type": if is_shop { "shop" } else { "support" },
+            "status": "open",
+            "orderStatus": json_text(ticket, "orderStatus", ""),
+            "kitName": json_text(ticket, "kitDisplayName", &json_text(ticket, "kitName", "")),
+            "minecraftNick": json_text(ticket, "minecraftNick", ""),
+            "price": json_text(ticket, "kitPrice", ""),
+            "deliveryStatus": json_text(ticket, "deliveryStatus", ""),
+            "stockReleasedAt": json_text(ticket, "stockReleasedAt", ""),
+            "createdAt": json_text(ticket, "createdAt", ""),
+            "updatedAt": json_text(ticket, "updatedAt", &json_text(ticket, "createdAt", ""))
+        })
+    }).collect();
+
+    Some(serde_json::json!({
+        "openCount": open.len() as u64,
+        "supportOpen": support_open,
+        "shopOpen": shop_open,
+        "ordersPending": orders_pending,
+        "openedToday": opened_today,
+        "recent": recent
+    }))
+}
+
+fn parse_ticket_list(status: Option<&Value>, actions_available: bool) -> Vec<TicketSummary> {
+    let Some(rows) = status.and_then(|value| value.get("recent")).and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut tickets: Vec<TicketSummary> = rows.iter()
+        .map(|value| parse_ticket_summary(value, actions_available))
+        .collect();
+    tickets.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    tickets
+}
+
 pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
     let local_control = is_process_running(runtime);
     let paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
