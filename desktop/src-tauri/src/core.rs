@@ -930,6 +930,40 @@ fn parse_ticket_list(status: Option<&Value>, actions_available: bool) -> Vec<Tic
     tickets
 }
 
+
+static SHARED_PRESENCE_CACHE: OnceLock<Mutex<Option<(Instant, bool, Option<Value>)>>> = OnceLock::new();
+
+fn read_shared_presence_cached(
+    env: &std::collections::BTreeMap<String, String>,
+) -> (bool, Option<Value>) {
+    let cache = SHARED_PRESENCE_CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let cached = cache.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some((checked_at, reachable, payload)) = cached.as_ref() {
+            if checked_at.elapsed() < Duration::from_secs(3) {
+                return (*reachable, payload.clone());
+            }
+        }
+    }
+
+    match read_shared_presence(env) {
+        Ok((reachable, payload)) => {
+            *cache.lock().unwrap_or_else(|error| error.into_inner()) =
+                Some((Instant::now(), reachable, payload.clone()));
+            (reachable, payload)
+        }
+        Err(_) => {
+            let cached = cache.lock().unwrap_or_else(|error| error.into_inner());
+            if let Some((checked_at, reachable, payload)) = cached.as_ref() {
+                if checked_at.elapsed() < Duration::from_secs(15) {
+                    return (*reachable, payload.clone());
+                }
+            }
+            (false, None)
+        }
+    }
+}
+
 pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
     let local_control = is_process_running(runtime);
     let paths = runtime.paths.lock().unwrap_or_else(|error| error.into_inner()).clone();
@@ -938,10 +972,7 @@ pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok());
     let local_online = fresh_presence(local_runtime.as_ref());
-    let (supabase_online, shared_runtime) = match read_shared_presence(&env) {
-        Ok(result) => result,
-        Err(_) => (false, None)
-    };
+    let (supabase_online, shared_runtime) = read_shared_presence_cached(&env);
     let shared_online = fresh_presence(shared_runtime.as_ref());
     let runtime_status = if local_online {
         local_runtime.as_ref()
