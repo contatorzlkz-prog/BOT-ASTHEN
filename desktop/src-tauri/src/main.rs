@@ -270,11 +270,12 @@ fn main() {
             let stop_bot_item = MenuItem::with_id(app, "stop-bot", "Parar ASTHEN BOT", true, None::<&str>)?;
             let start_server_item = MenuItem::with_id(app, "start-server", "Iniciar servidor Minecraft", true, None::<&str>)?;
             let stop_server_item = MenuItem::with_id(app, "stop-server", "Parar servidor Minecraft", true, None::<&str>)?;
-            let separator = PredefinedMenuItem::separator(app)?;
+            let separator_a = PredefinedMenuItem::separator(app)?;
+            let separator_b = PredefinedMenuItem::separator(app)?;
             let exit = MenuItem::with_id(app, "exit", "Sair da Central", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[
-                &show, &separator, &start_server_item, &stop_server_item,
-                &start_bot_item, &stop_bot_item, &separator, &exit
+                &show, &separator_a, &start_server_item, &stop_server_item,
+                &start_bot_item, &stop_bot_item, &separator_b, &exit
             ])?;
 
             TrayIconBuilder::new()
