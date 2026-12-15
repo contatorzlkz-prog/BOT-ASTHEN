@@ -1,26 +1,20 @@
 [package]
-name = "asthen-central"
-version = "2.25.28"
-description = "Central nativa de gerenciamento do ASTHEN BOT"
+name = "central-asthen"
+version = "2.25.47"
+description = "CENTRAL ASTHEN — gerenciamento do servidor Minecraft e do ASTHEN BOT"
 authors = ["ASTHEN"]
 edition = "2021"
-default-run = "asthen-central"
+default-run = "central-asthen"
 
 [[bin]]
-name = "asthen-central"
+name = "central-asthen"
 path = "src/main.rs"
-
-[[bin]]
-name = "asthen-central-native"
-path = "src/bin/native.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-slint-build = "=1.19.1"
 
 [dependencies]
 tauri = { version = "2", features = [] }
-slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "system-tray", "raw-window-handle-06"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
@@ -35,8 +29,4 @@ opt-level = "s"
 lto = "thin"
 codegen-units = 1
 strip = true
-
-[target.'cfg(target_os = "windows")'.dependencies]
-base64 = "0.23"
-png = "0.17"
-wry = "0.58.2"
+panic = "abort"
