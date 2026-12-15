@@ -68,6 +68,7 @@ pub struct DashboardData {
     cpu_value: String,
     pending_value: String,
     server_value: String,
+    saleable_value: String,
     runtime_line: String,
     recent_activity: String,
     tickets_open: u64,
@@ -1098,6 +1099,7 @@ pub fn get_dashboard(runtime: &Runtime) -> DashboardData {
             .unwrap_or_else(|| "—".into()),
         pending_value: if runtime_status.is_some() { pending.to_string() } else { "—".into() },
         server_value: if runtime_status.is_some() { guild_count.to_string() } else { "—".into() },
+        saleable_value: if runtime_status.is_some() { saleable_kits.to_string() } else { "—".into() },
         runtime_line: format!("Atualizado às {}", now_label()),
         recent_activity: if last_log.is_empty() {
             "Nenhum evento registrado.".into()
