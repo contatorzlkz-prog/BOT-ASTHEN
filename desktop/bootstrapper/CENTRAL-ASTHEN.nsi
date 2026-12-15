@@ -21,6 +21,7 @@ BrandingText "KEY BYTES  /  ASTHEN"
 !include "StrFunc.nsh"
 !include "LogicLib.nsh"
 ${StrStr}
+${StrCase}
 !addplugindir "plugins\x86-unicode"
 
 !define APP_NAME "CENTRAL ASTHEN"
