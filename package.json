@@ -1,9 +1,9 @@
 {
-  "name": "asthen-discord-bot",
+  "name": "coin-discord-bot",
   "version": "2.25.40",
   "private": false,
   "type": "module",
-  "description": "Bot de Discord com atendimento privado e loja de kits.",
+  "description": "COIN BOT — atendimento, loja de kits e integração com Minecraft para o Coin MC.",
   "engines": {
     "node": ">=22"
   },
