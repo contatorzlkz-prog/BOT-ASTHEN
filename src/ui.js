@@ -69,7 +69,7 @@ const supportTitles = {
   geral: 'Outro assunto'
 };
 
-const supportColor = () => hexToInt(CONFIG.colors.neutral, 0x626979);
+const supportColor = () => hexToInt(CONFIG.colors.neutral, 0x34302A);
 
 function displayKitName(kit) {
   const value = String(kit?.displayName || kit?.name || 'Kit');
@@ -117,7 +117,7 @@ export function makeMinecraftNickInfoPanel() {
       'Informar o nick é opcional para entrar e jogar. Você pode ver a loja normalmente.\n\n' +
       'O bot só vai pedir seu nick quando você abrir o primeiro pedido de pagamento. Depois, ele fica salvo e é usado como seu apelido no Discord.'
     )
-    .setFooter({ text: 'ASTHEN · Minecraft Bedrock' });
+    .setFooter({ text: 'COIN BOT · MINECRAFT' });
   return { embeds: [embed], components: [] };
 }
 
@@ -324,7 +324,7 @@ export function makeKitPreviewEmbed(kit) {
   const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x34302A))
     .setTitle(displayKitName(kit))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Preço indisponível no momento'), inline: true },
@@ -420,7 +420,7 @@ export function makePurchaseReviewEmbed(draft) {
   }
 
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.info, 0x536F8C))
+    .setColor(hexToInt(CONFIG.colors.info, 0xD5A11E))
     .setTitle('Resumo do pedido')
     .setDescription(
       (kitDescription ? kitDescription.slice(0, 850) + '\n\n' : '') +
@@ -501,7 +501,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não faça Pix; aguarde a equipe confirmar o pedido.'
     : 'Realize o pagamento via Pix e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.pending, 0xB88632))
+    .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
     .setTitle('Pagamento')
     .setDescription(description)
     .addFields(
@@ -572,7 +572,7 @@ export function makeDeliveryEmbed(result) {
       : pending ? 'Entrega pendente'
         : 'Entrega precisa de revisão';
   return new EmbedBuilder()
-    .setColor(hexToInt(color, 0x626979))
+    .setColor(hexToInt(color, 0x34302A))
     .setTitle(title)
     .setDescription(
       String(result.message || 'O resultado foi registrado. Consulte o histórico da solicitação para os detalhes técnicos.') +
@@ -709,7 +709,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
     : closed ? CONFIG.colors.neutral
       : CONFIG.colors.danger;
   return new EmbedBuilder()
-    .setColor(hexToInt(color, 0x536F8C))
+    .setColor(hexToInt(color, 0xD5A11E))
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
         : alreadyOwned ? 'Mochila já possuída · compra cancelada'
@@ -757,7 +757,7 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
     closed: 'Atendimento encerrado'
   };
   return new EmbedBuilder()
-    .setColor(hexToInt(palette, 0x626979))
+    .setColor(hexToInt(palette, 0x34302A))
     .setTitle('Pedido · ' + displayKitName({ displayName: ticket.kitDisplayName, name: ticket.kitName || 'Kit' }))
     .setDescription(detail || statusLabels[state] || 'Pedido registrado para acompanhamento da equipe.')
     .addFields(
@@ -814,12 +814,12 @@ export function makeBuyerAnnouncement(ticket) {
   const playerLine = player ? '**No Minecraft:** ' + player + '\n' : '';
   const platform = isBedrock ? 'Bedrock' : 'Java';
   return new EmbedBuilder()
-    .setColor(hexToInt(CONFIG.colors.neutral, 0x626979))
+    .setColor(hexToInt(CONFIG.colors.neutral, 0x34302A))
     .setTitle('Compra concluída')
     .setDescription(buyer + playerLine + 'Levou o kit **' + displayKitName({
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
     }) + '** para o servidor.')
-    .setFooter({ text: 'ASTHEN · Minecraft ' + platform })
+    .setFooter({ text: 'COIN BOT · MINECRAFT ' + platform })
     .setTimestamp();
 }
