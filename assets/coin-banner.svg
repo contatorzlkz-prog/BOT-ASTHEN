@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFE08A"/><stop offset=".48" stop-color="#E3AD24"/><stop offset="1" stop-color="#A8750A"/></linearGradient><pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M44 0H0V44" fill="none" stroke="#FFFFFF" stroke-opacity=".035"/></pattern></defs>
+<rect width="1600" height="520" fill="#11110F"/><rect width="1600" height="520" fill="url(#grid)"/>
+<path d="M1080-80h620v680h-620l180-300z" fill="#E3AD24" opacity=".06"/><path d="M0 440h1600" stroke="url(#gold)" stroke-width="3" opacity=".8"/>
+<g transform="translate(120 112)"><path d="M105 0 210 190H0Z" fill="none" stroke="url(#gold)" stroke-width="17" stroke-linejoin="miter"/><path d="M55 132h100" stroke="#F7D36D" stroke-width="15"/><path d="M105 55v70" stroke="#E3AD24" stroke-width="10" opacity=".9"/></g>
+<text x="390" y="245" fill="#F4F0E5" font-family="Arial,Helvetica,sans-serif" font-size="112" font-weight="900" letter-spacing="5">COIN BOT</text>
+<text x="398" y="315" fill="#E3AD24" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" letter-spacing="9">COIN MC  /  DISCORD SYSTEM</text>
+<text x="400" y="390" fill="#A7A195" font-family="Arial,Helvetica,sans-serif" font-size="23" letter-spacing="3">KITS  •  PAYMENTS  •  SUPPORT  •  MINECRAFT</text>
+<path d="M1390 125v210m-28-182h56m-56 154h56" stroke="#E3AD24" stroke-width="8" opacity=".75"/>
+</svg>
