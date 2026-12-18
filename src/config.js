@@ -1,12 +1,12 @@
 export const CONFIG = {
   brand: {
-    color: '#753389'
+    color: '#E3AD24'
   },
   colors: {
-    neutral: '#626979',
-    info: '#596B83',
+    neutral: '#34302A',
+    info: '#D5A11E',
     success: '#388467',
-    pending: '#B58A45',
+    pending: '#E3AD24',
     danger: '#B45660'
   },
   support: {
@@ -45,7 +45,7 @@ export const CONFIG = {
   }
 };
 
-export function hexToInt(hex, fallback = 0x753389) {
+export function hexToInt(hex, fallback = 0xE3AD24) {
   const clean = String(hex ?? '').trim().replace(/^#/, '');
   return /^[0-9a-fA-F]{6}$/.test(clean) ? Number.parseInt(clean, 16) : fallback;
 }
