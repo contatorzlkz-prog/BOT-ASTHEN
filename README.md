@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="assets/asthen-banner.png" alt="ASTHEN BOT — integração entre Discord e Minecraft Bedrock" width="100%">
+  <img src="assets/coin-banner.svg" alt="COIN BOT — integração entre Discord e Minecraft Bedrock" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.40/ASTHEN-BOT-v2.25.40.zip">
-    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do ASTHEN BOT">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.40/COIN-BOT-v2.25.40.zip">
+    <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do COIN BOT">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.46/BOT-ASTHEN-v1-v2.25.46-setup.exe">Baixar BOT-ASTHEN v1 para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.46/COIN-BOT-v1-v2.25.46-setup.exe">Baixar COIN BOT v1 para Windows</a>
 </p>
 
 <p align="center">
@@ -18,11 +18,11 @@
   &nbsp;&nbsp; <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/issues">Suporte</a>
 </p>
 
-## ASTHEN BOT
+## COIN BOT
 
 Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue para Java ou Bedrock sem abrir uma segunda tela de catálogo. Tickets privados organizam pagamentos, suporte e histórico dos pedidos. Runtime atual: **2.25.40** — escolha explícita de plataforma, identificação Java/Bedrock e transcrições com retenção de histórico relevante.
 
-A identidade visual usa grafite, roxo ASTHEN e tons frios discretos, sem efeitos chamativos.
+A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto contraste, com tipografia forte e hierarquia direta.
 
 <table>
   <tr>
@@ -62,9 +62,9 @@ Os comandos administrativos abaixo exigem a permissão nativa **Administrator**.
 
 O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele será solicitado somente ao finalizar o primeiro pedido de pagamento, salvo no perfil e reutilizado nas próximas compras. O nick também identifica a entrega no ticket.
 
-## BOT-ASTHEN v1 para Windows
+## COIN BOT v1 para Windows
 
-O BOT-ASTHEN v1 é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja azul translúcido com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
+O COIN BOT v1 é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja em grafite e dourado com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
 
 A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. A fila de tickets e pedidos vem do heartbeat do bot e, quando a versão local não publica o resumo, do `data/state.json`. As ações ficam ativas quando o processo é gerenciado pela Central e o Discord está conectado; aprovação e fechamento reutilizam as rotinas internas de estoque, entrega e transcrição.
 
@@ -74,9 +74,9 @@ O bot continua independente da Central. O `INICIAR.bat` permanece disponível pa
 
 ## Instalação no Windows
 
-1. Baixe e execute o instalador **BOT-ASTHEN-v1-v2.25.46-setup.exe**.
-2. Abra a Central e vincule a pasta local do ASTHEN BOT, caso ainda não esteja vinculada.
-3. Para que a Central mostre a fila de um host remoto, atualize também o ASTHEN BOT desse host para **v2.25.32**.
+1. Baixe e execute o instalador **COIN-BOT-v1-v2.25.46-setup.exe**.
+2. Abra a Central e vincule a pasta local do COIN BOT, caso ainda não esteja vinculada.
+3. Para que a Central mostre a fila de um host remoto, atualize também o COIN BOT desse host para **v2.25.32**.
 
 ### Bot e Minecraft no mesmo PC host
 
@@ -104,7 +104,7 @@ Ao atualizar, preserve os arquivos `.env`, `data/` e `backups/`. Eles guardam cr
 Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operação e restauração](docs/GUIA.md), [registro Minecraft](docs/REGISTRO-MINECRAFT.md) e [configuração da Bridge](docs/PLUGIN-INTEGRATION.md).
 
 
-<p align="center"><sub>ASTHEN BOT · 2.25.40</sub></p>
+<p align="center"><sub>COIN BOT · 2.25.40</sub></p>
 
 
 
