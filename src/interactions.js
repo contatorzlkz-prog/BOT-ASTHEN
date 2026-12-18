@@ -396,7 +396,7 @@ function makeShopImageModal(currentImage = '') {
   if (currentImage) input.setValue(String(currentImage).slice(0, 500));
   return new ModalBuilder()
     .setCustomId('kit:edit-modal:shop-image')
-    .setTitle('Imagem da loja ASTHEN')
+    .setTitle('Imagem da loja Coin MC')
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
@@ -477,7 +477,7 @@ function makeCouponSelectRow(coupons, customId, placeholder) {
 
 function couponPanelText() {
   return [
-    '**Cupons da loja ASTHEN**',
+    '**Cupons da loja Coin MC**',
     'Crie códigos de desconto, acompanhe os usos ou exclua um cupom.',
     '',
     'Informe o desconto como **10%** ou **R$ 5,00**.',
@@ -527,7 +527,7 @@ function makeCouponCreateModal() {
   const code = new TextInputBuilder()
     .setCustomId('code')
     .setLabel('Código do cupom')
-    .setPlaceholder('Ex.: ASTHEN10')
+    .setPlaceholder('Ex.: COIN10')
     .setMinLength(3)
     .setMaxLength(24)
     .setRequired(true)
@@ -814,7 +814,7 @@ async function handleKitCommand(interaction) {
     return replyPrivate(interaction, 'Nenhum kit foi sincronizado ainda. Crie os kits no Minecraft e confira /minecraft status.');
   }
   return interaction.reply({
-    content: 'Configuração da loja ASTHEN · edite nome, descrição e imagem de cada kit, ou defina a imagem de identidade da loja.',
+    content: 'Configuração da loja Coin MC · edite nome, descrição e imagem de cada kit, ou defina a imagem de identidade da loja.',
     components: makeKitAdminComponents(pluginKits, 0),
     flags: MessageFlags.Ephemeral
   });
@@ -1283,7 +1283,7 @@ function makeCouponModal(revision) {
   const input = new TextInputBuilder()
     .setCustomId('code')
     .setLabel('Código do cupom')
-    .setPlaceholder('Ex.: ASTHEN10')
+    .setPlaceholder('Ex.: COIN10')
     .setMinLength(3)
     .setMaxLength(24)
     .setRequired(true);
@@ -2061,14 +2061,14 @@ async function handleBackupCommand(interaction) {
     );
     const embed = new EmbedBuilder()
       .setColor(color(!backups.length ? colors.pending : valid.length === backups.length ? colors.success : colors.danger))
-      .setTitle('Backups do ASTHEN')
+      .setTitle('Backups do Coin Bot')
       .setDescription(!backups.length ? 'Nenhuma cópia de segurança foi criada ainda.' : lines.join('\n'))
       .addFields(
         { name: 'Disponíveis', value: String(backups.length), inline: true },
         { name: 'Íntegros', value: String(valid.length), inline: true },
         { name: 'Mais recente', value: latest?.createdAt ? new Date(latest.createdAt).toLocaleString('pt-BR') : '—', inline: true }
       )
-      .setFooter({ text: 'ASTHEN · Administração' })
+      .setFooter({ text: 'COIN BOT · ADMINISTRAÇÃO' })
       .setTimestamp();
     if (backups.length) embed.addFields({
       name: 'Restauração',
@@ -2090,7 +2090,7 @@ async function handleBackupCommand(interaction) {
         { name: 'Arquivos', value: String(result.files), inline: true },
         { name: 'Tamanho', value: (result.bytes / 1024).toFixed(1) + ' KB', inline: true }
       )
-      .setFooter({ text: 'ASTHEN · Administração' })
+      .setFooter({ text: 'COIN BOT · ADMINISTRAÇÃO' })
       .setTimestamp();
     return interaction.editReply({ content: '', embeds: [embed] });
   } catch (error) {
@@ -2099,7 +2099,7 @@ async function handleBackupCommand(interaction) {
       .setColor(color(colors.danger))
       .setTitle('Não foi possível criar o backup')
       .setDescription('Confira o espaço disponível no disco e consulte o console do bot para o diagnóstico.')
-      .setFooter({ text: 'ASTHEN · Administração' })
+      .setFooter({ text: 'COIN BOT · ADMINISTRAÇÃO' })
       .setTimestamp();
     return interaction.editReply({ content: '', embeds: [embed] });
   }
@@ -2226,7 +2226,7 @@ async function handleBridgeCommand(interaction) {
       inline: false
     });
   }
-  embed.setFooter({ text: 'ASTHEN · Administração' }).setTimestamp();
+  embed.setFooter({ text: 'COIN BOT · ADMINISTRAÇÃO' }).setTimestamp();
   return replyPrivate(interaction, '', [], [embed]);
 }
 
@@ -2865,7 +2865,7 @@ async function openSupportTicket(interaction, kind) {
 }
 
 async function handleShopNickSubmit(interaction, requestedRevision) {
-  if (!interaction.guild) return replyPrivate(interaction, 'Use a loja dentro do servidor ASTHEN.');
+  if (!interaction.guild) return replyPrivate(interaction, 'Use a loja dentro do servidor Coin MC.');
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
     return replyPrivate(interaction, 'Esta compra expirou ou já está sendo processada. Abra a loja novamente.');
