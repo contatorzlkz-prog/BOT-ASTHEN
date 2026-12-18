@@ -44,7 +44,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
 
     if (!channel || channel.type !== ChannelType.GuildText) {
       updateGuildConfig(guild.id, { [keys.channel]: null, [keys.message]: null, [keys.version]: null });
-      console.warn('[Asthen] O canal de ' + label + ' não existe mais. Será procurado novamente pelo nome.');
+      console.warn('[Coin Bot] O canal de ' + label + ' não existe mais. Será procurado novamente pelo nome.');
       return;
     }
 
@@ -67,7 +67,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
       } catch (error) {
         // Without history permission we cannot know whether the panel already exists.
         // Do not post a second copy when discovery is inconclusive.
-        console.warn('[Asthen] Sem permissão para verificar mensagens recentes em #' + channel.name + '; painel não será duplicado.');
+        console.warn('[Coin Bot] Sem permissão para verificar mensagens recentes em #' + channel.name + '; painel não será duplicado.');
         return;
       }
       message = recent.find(item => messageHasPanel(item, customId, guild.client.user?.id)) || null;
@@ -89,7 +89,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
       [keys.version]: PANEL_LAYOUT_VERSION
     });
   } catch (error) {
-    console.error('[Asthen] Não foi possível verificar o painel de ' + label + ' em ' + guild.name + ':', error.message);
+    console.error('[Coin Bot] Não foi possível verificar o painel de ' + label + ' em ' + guild.name + ':', error.message);
   }
 }
 
@@ -115,7 +115,7 @@ async function refreshShopCatalogPanel(guild) {
         };
       });
     } catch (error) {
-      console.warn('[Asthen Shop] Estoque semanal indisponível; exibindo apenas itens permanentes:', error.message);
+      console.warn('[Coin Bot Shop] Estoque semanal indisponível; exibindo apenas itens permanentes:', error.message);
       shopKits = shopKits.filter(isPermanentBackpackProduct);
     }
   }
@@ -154,7 +154,7 @@ async function discoverGuildChannels(guild) {
     await guild.channels.fetch();
     channelsFetched = true;
   } catch (error) {
-    console.warn('[Asthen] Não foi possível listar os canais de ' + guild.name + ':', error.message);
+    console.warn('[Coin Bot] Não foi possível listar os canais de ' + guild.name + ':', error.message);
   }
 
   const config = getGuildConfig(guild.id);
@@ -202,7 +202,7 @@ async function findTicketChannel(client, ticket) {
       guild = await client.guilds.fetch(ticket.guildId);
     } catch (error) {
       console.error(
-        '[Asthen Bridge] Não foi possível localizar o servidor do ticket ' +
+        '[Coin Bot Bridge] Não foi possível localizar o servidor do ticket ' +
         String(ticket.channelId) + ' (guild ' + String(ticket.guildId) + '):',
         error.message
       );
@@ -210,7 +210,7 @@ async function findTicketChannel(client, ticket) {
     }
   }
   if (!guild) {
-    console.error('[Asthen Bridge] Servidor ausente para o ticket ' + String(ticket.channelId) + '.');
+    console.error('[Coin Bot Bridge] Servidor ausente para o ticket ' + String(ticket.channelId) + '.');
     return null;
   }
 
@@ -228,10 +228,10 @@ async function findTicketChannel(client, ticket) {
         ticketChannelUnavailableAt: new Date().toISOString(),
         ticketChannelUnavailableReason: 'CHANNEL_DELETED'
       });
-      console.warn('[Asthen Bridge] Resultado preservado; ticket privado já removido (' + String(ticket.channelId) + '). Aviso não será repetido.');
+      console.warn('[Coin Bot Bridge] Resultado preservado; ticket privado já removido (' + String(ticket.channelId) + '). Aviso não será repetido.');
     } else {
       console.error(
-        '[Asthen Bridge] Não foi possível acessar o canal privado do ticket ' +
+        '[Coin Bot Bridge] Não foi possível acessar o canal privado do ticket ' +
         String(ticket.channelId) + '. Verifique ViewChannel/ReadMessageHistory do bot. Código: ' +
         String(code || 'desconhecido') + '. ' + String(error.message || '')
       );
@@ -278,7 +278,7 @@ async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
 
   const cancellationNote = [
     'ALREADY_OWNED: o jogador já possui a mochila permanente.',
-    'Compra cancelada no BOT-ASTHEN; o plugin não concedeu outra mochila.',
+    'Compra cancelada no COIN BOT; o plugin não concedeu outra mochila.',
     'Reembolso Pix manual necessário: o bot não possui integração de estorno.',
     stockNote
   ].join(' ');
@@ -308,7 +308,7 @@ async function handleBridgeResult(client, event) {
   const requestId = event?.request?.request_id;
   const ticket = findTicketByDeliveryRequestId(requestId);
   if (!ticket) {
-    console.warn('[Asthen Bridge] Resultado recebido para request_id sem ticket local:', requestId);
+    console.warn('[Coin Bot Bridge] Resultado recebido para request_id sem ticket local:', requestId);
     return;
   }
 
@@ -352,7 +352,7 @@ async function handleBridgeResult(client, event) {
         refundStatus: 'manual_required'
       }, requestId);
     } catch (error) {
-      console.error('[Asthen Bridge] Não foi possível registrar ALREADY_OWNED em #logs:', error.message);
+      console.error('[Coin Bot Bridge] Não foi possível registrar ALREADY_OWNED em #logs:', error.message);
       updateTicket(ticket.channelId, {
         backpackAlreadyOwnedAdminNotificationPending: true,
         backpackAlreadyOwnedAdminNotificationError: String(error.message || 'Falha ao avisar a equipe.')
@@ -429,14 +429,14 @@ async function retryPendingDeliveryNotification(client, channelId) {
           : staffState === 'failed'
             ? 'A entrega precisa de revisão. Consulte o resultado técnico e escolha a próxima ação.'
             : 'A entrega ainda aguarda reconciliação. O pedido foi preservado.'
-  }).catch(error => console.error('[Asthen Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
+  }).catch(error => console.error('[Coin Bot Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
 }
 
 async function handleBridgeDeliveryUpdate(client, event) {
   const requestId = event?.update?.request_id;
   const ticket = findTicketByDeliveryRequestId(requestId);
   if (!ticket) {
-    console.error('[Asthen Bridge] Atualização de entrega sem ticket local:', requestId);
+    console.error('[Coin Bot Bridge] Atualização de entrega sem ticket local:', requestId);
     return;
   }
 
@@ -474,7 +474,7 @@ async function handleBridgeDeliveryUpdate(client, event) {
   await refreshOrderStaffPanel(channel.guild, current, {
     state: 'delivered',
     detail: 'O Minecraft confirmou a entrega após a retirada da pendência.'
-  }).catch(error => console.error('[Asthen Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
+  }).catch(error => console.error('[Coin Bot Bridge] Não foi possível atualizar o painel interno da entrega:', error.message));
 
   if (alreadySent) return;
   await replaceOrderTicketMessage(channel, ticket, {
@@ -516,7 +516,7 @@ async function retryPendingTicketNotifications(client) {
         });
       }
     } catch (error) {
-      console.error('[Asthen] Não foi possível recuperar uma notificação pendente do ticket ' +
+      console.error('[Coin Bot] Não foi possível recuperar uma notificação pendente do ticket ' +
         ticket.channelId + ':', error.message);
     }
   }
@@ -539,12 +539,12 @@ async function refreshConfiguredPanels(client) {
       // Refresh even if the saved panel layout version is unchanged.
       await refreshShopCatalogPanel(guild);
     } catch (error) {
-      console.error('[Asthen] Não foi possível atualizar o estoque do painel #kits em ' + guild.name + ':', error.message);
+      console.error('[Coin Bot] Não foi possível atualizar o estoque do painel #kits em ' + guild.name + ':', error.message);
     }
     try {
       await refreshMinecraftNickInfoPanel(guild);
     } catch (error) {
-      console.error('[Asthen Nick] Não foi possível atualizar a mensagem de #registro em ' + guild.name + ':', error.message);
+      console.error('[Coin Bot Nick] Não foi possível atualizar a mensagem de #registro em ' + guild.name + ':', error.message);
     }
   }
 }
@@ -567,7 +567,7 @@ function scheduleWeeklyShopRefresh(client) {
         await refreshShopCatalogPanel(guild);
       } catch (error) {
         failed = true;
-        console.error('[Asthen] Falha ao atualizar o estoque semanal do painel #kits em ' + guild.name + ':', error.message);
+        console.error('[Coin Bot] Falha ao atualizar o estoque semanal do painel #kits em ' + guild.name + ':', error.message);
       }
     }
     const nextDelay = failed
@@ -613,7 +613,7 @@ async function main() {
   await initializeStoreSync();
   const bridgeSecret = ensureBridgeSecret();
   if (bridgeSecret.generated) {
-    console.log('[Asthen Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
+    console.log('[Coin Bot Bridge] Chave de integração criada e salva no .env. Configure o mesmo valor de DKB_SECRET diretamente em bridge.secret no config.yml do plugin; a chave não é exibida no Discord.');
   }
   const rest = new REST({ version: '10' }).setToken(token);
   const body = commandDefinitions.map(command => command.toJSON());
@@ -640,7 +640,7 @@ async function main() {
       const label = stage === 'refresh'
         ? 'Kits sincronizados, mas não foi possível conferir o painel da loja em '
         : 'Não foi possível salvar os kits sincronizados em ';
-      console.error('[Asthen API] ' + label + guild.name + ':', error.message);
+      console.error('[Coin Bot API] ' + label + guild.name + ':', error.message);
     }
   });
   let bridgeServer = null;
@@ -724,11 +724,11 @@ async function main() {
     try {
       database = getSupabaseStatus();
     } catch (error) {
-      console.error('[Asthen Supabase] Não foi possível verificar a configuração antes de salvar o catálogo:', error.message);
+      console.error('[Coin Bot Supabase] Não foi possível verificar a configuração antes de salvar o catálogo:', error.message);
       return false;
     }
     if (!database.enabled) {
-      console.warn('[Asthen Supabase] O catálogo do plugin foi processado localmente, mas a integração Supabase está desativada.');
+      console.warn('[Coin Bot Supabase] O catálogo do plugin foi processado localmente, mas a integração Supabase está desativada.');
       return false;
     }
 
@@ -737,14 +737,14 @@ async function main() {
     try { latest = getSupabaseStatus(); } catch { latest = database; }
     if (!saved) {
       console.error(
-        '[Asthen Supabase] O catálogo foi salvo em data/state.json, mas o snapshot remoto não foi confirmado: ' +
+        '[Coin Bot Supabase] O catálogo foi salvo em data/state.json, mas o snapshot remoto não foi confirmado: ' +
         String(latest.lastError || 'a sincronização inicial do Supabase ainda não está pronta.')
       );
       return false;
     }
 
     console.info(
-      '[Asthen Supabase] Snapshot do catálogo confirmado · ' +
+      '[Coin Bot Supabase] Snapshot do catálogo confirmado · ' +
       Number(result.acceptedCount || 0) + ' kit(s) aceito(s), ' +
       Number(result.rejectedCount || 0) + ' rejeitado(s), ' +
       Number(result.synchronizedGuilds || 0) + ' servidor(es).'
@@ -771,14 +771,14 @@ async function main() {
           catalogRetryTimer = null;
         }
       } catch (error) {
-        console.error('[Asthen Catálogo] Não foi possível concluir a sincronização pendente:', error.message);
+        console.error('[Coin Bot Catálogo] Não foi possível concluir a sincronização pendente:', error.message);
       }
     }, 2000);
     catalogRetryTimer.unref?.();
   }
 
   client.once(Events.ClientReady, async readyClient => {
-    console.log('[ASTHEN] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
+    console.log('[COIN BOT] Online · ' + readyClient.guilds.cache.size + ' servidor(es).');
     const initialCatalog = await measureSlowTask('sincronização inicial do catálogo', () => catalogSync.flush());
     if (initialCatalog.deferred || initialCatalog.failed || catalogSync.hasPending()) retryPendingCatalogSync();
     else if (!initialCatalog.invalid && Number(initialCatalog.synchronizedGuilds) > 0) {
@@ -789,21 +789,21 @@ async function main() {
       try {
         const migration = await measureSlowTask('migração de permissões de tickets em ' + guild.id, () => migrateLegacyTicketPermissions(guild));
         if (migration.errors.length) {
-          console.warn('[Asthen Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
+          console.warn('[Coin Bot Permissões] A limpeza de permissões antigas continuará pendente em ' + guild.name + ': ' + migration.errors.join(' | '));
         }
         const permissions = await measureSlowTask('reconciliação de permissões privadas de tickets em ' + guild.id,
           () => reconcileGuildTicketPermissions(guild));
         if (permissions.failed) {
-          console.warn('[Asthen Permissões] Não foi possível atualizar ' + permissions.failed + ' ticket(s) de ' + guild.name + '.');
+          console.warn('[Coin Bot Permissões] Não foi possível atualizar ' + permissions.failed + ' ticket(s) de ' + guild.name + '.');
         }
       } catch (error) {
-        console.error('[Asthen Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
+        console.error('[Coin Bot Permissões] Não foi possível migrar as permissões dos tickets de ' + guild.name + ':', error.message);
       }
       try {
         await measureSlowTask('sincronização dos nicks Minecraft em ' + guild.id,
           () => reconcileGuildMinecraftIdentities(guild));
       } catch (error) {
-        console.error('[Asthen Nick] Não foi possível sincronizar os nicks de ' + guild.name + ':', error.message);
+        console.error('[Coin Bot Nick] Não foi possível sincronizar os nicks de ' + guild.name + ':', error.message);
       }
     }
     stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
@@ -817,7 +817,7 @@ async function main() {
     try {
       await reconcileMinecraftIdentity(member);
     } catch (error) {
-      console.error('[Asthen Nick] Falha ao sincronizar o nick de um novo membro:', error.message);
+      console.error('[Coin Bot Nick] Falha ao sincronizar o nick de um novo membro:', error.message);
     }
   });
 
@@ -825,7 +825,7 @@ async function main() {
     try {
       await handleMinecraftNicknameUpdate(oldMember, newMember);
     } catch (error) {
-      console.error('[Asthen Nick] Falha ao manter o apelido Minecraft:', error.message);
+      console.error('[Coin Bot Nick] Falha ao manter o apelido Minecraft:', error.message);
     }
   });
 
@@ -836,7 +836,7 @@ async function main() {
       await measureSlowTask('reconciliação de apelidos após mudança de hierarquia em ' + newRole.guild.id,
         () => reconcileStoredMinecraftNicknames(newRole.guild));
     } catch (error) {
-      console.error('[Asthen Nick] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
+      console.error('[Coin Bot Nick] Falha ao reconciliar apelidos após mudança na hierarquia do bot:', error.message);
     }
   });
 
@@ -850,7 +850,7 @@ async function main() {
     try {
       await handleInteraction(interaction);
     } catch (error) {
-      console.error('[Asthen] Erro ao processar interação:', error);
+      console.error('[Coin Bot] Erro ao processar interação:', error);
       const message = error?.message?.includes('Missing Permissions')
         ? 'O bot não tem permissões para criar ou administrar esse canal. Verifique o cargo e as permissões dele.'
         : error?.message || 'Não foi possível concluir essa ação. Verifique as configurações e tente novamente.';
@@ -861,7 +861,7 @@ async function main() {
           else await interaction.reply(payload);
         }
       } catch (replyError) {
-        console.error('[Asthen] Falha ao responder à interação:', replyError);
+        console.error('[Coin Bot] Falha ao responder à interação:', replyError);
       }
     } finally {
       const elapsedMs = Date.now() - startedAt;
@@ -874,7 +874,7 @@ async function main() {
         const intentionalNote = intentionalWaitMs > 0
           ? ' de trabalho + ' + intentionalWaitMs + ' ms de espera intencional (total ' + elapsedMs + ' ms)'
           : ' para concluir';
-        console.warn('[Asthen Performance] Interação ' + interactionKind +
+        console.warn('[Coin Bot Performance] Interação ' + interactionKind +
           ' levou ' + effectiveMs + ' ms' + intentionalNote + '.');
       }
     }
@@ -889,7 +889,7 @@ async function main() {
   const shutdown = signal => {
     if (shutdownPromise) return shutdownPromise;
     shutdownPromise = (async () => {
-      console.log('[Asthen] Encerrando com segurança (' + signal + ')...');
+      console.log('[Coin Bot] Encerrando com segurança (' + signal + ')...');
       managerControl?.close();
       stopWeeklyShopRefresh?.();
       stopMaintenance?.();
@@ -898,7 +898,7 @@ async function main() {
       try {
         await bridgeServer?.close();
       } catch (error) {
-        console.error('[Asthen Bridge] Não foi possível fechar a API de integração:', error.message);
+        console.error('[Coin Bot Bridge] Não foi possível fechar a API de integração:', error.message);
       }
       await stopManagerStatus?.();
       stopManagerStatus = null;
@@ -908,9 +908,9 @@ async function main() {
           flush.then(() => true),
           new Promise(resolve => setTimeout(() => resolve(false), 20_000))
         ]);
-        if (!completed) console.error('[Asthen Supabase] Limite de encerramento atingido; os dados locais permanecem salvos e a sincronização será tentada no próximo início.');
+        if (!completed) console.error('[Coin Bot Supabase] Limite de encerramento atingido; os dados locais permanecem salvos e a sincronização será tentada no próximo início.');
       } catch (error) {
-        console.error('[Asthen Supabase] Não foi possível concluir a última sincronização:', error.message);
+        console.error('[Coin Bot Supabase] Não foi possível concluir a última sincronização:', error.message);
       }
       client.destroy();
       releaseRuntimeLock?.();
@@ -933,18 +933,18 @@ async function main() {
       port: Number(process.env.DKB_PORT || 8787),
       onResult: event => {
         void measureSlowTask('resultado recebido do plugin/Minecraft', () => handleBridgeResult(client, event), 500)
-          .catch(error => console.error('[Asthen Bridge] Falha ao reconciliar resultado:', error));
+          .catch(error => console.error('[Coin Bot Bridge] Falha ao reconciliar resultado:', error));
       },
       onDeliveryUpdate: event => {
         void measureSlowTask('evento de entrega recebido do plugin/Minecraft', () => handleBridgeDeliveryUpdate(client, event), 500)
-          .catch(error => console.error('[Asthen Bridge] Falha ao atualizar ticket:', error));
+          .catch(error => console.error('[Coin Bot Bridge] Falha ao atualizar ticket:', error));
       },
       onKits: async kits => {
         const result = await catalogSync.receive(kits);
         if (result.invalid) {
-          console.error('[Asthen Catálogo] O plugin enviou um formato de kit inválido; o último catálogo válido foi preservado.');
+          console.error('[Coin Bot Catálogo] O plugin enviou um formato de kit inválido; o último catálogo válido foi preservado.');
         } else if (result.failed) {
-          console.error('[Asthen Catálogo] Alguns kits foram recebidos, mas não puderam ser salvos em todos os servidores. A sincronização será repetida.');
+          console.error('[Coin Bot Catálogo] Alguns kits foram recebidos, mas não puderam ser salvos em todos os servidores. A sincronização será repetida.');
           retryPendingCatalogSync();
         } else if (result.deferred) {
           retryPendingCatalogSync();
@@ -952,27 +952,27 @@ async function main() {
           await confirmCatalogSnapshotInSupabase(result);
         }
         if (Number(result.rejectedCount) > 0) {
-          console.warn('[Asthen Catálogo] ' + result.rejectedCount + ' kit(s) ignorados por nome incompatível com a integração.');
+          console.warn('[Coin Bot Catálogo] ' + result.rejectedCount + ' kit(s) ignorados por nome incompatível com a integração.');
         }
       }
     });
     if (client.isReady()) {
       void recoverApprovedDeliveries(client).catch(error => {
-        console.error('[Asthen] Falha ao recuperar entregas aprovadas após reinício:', error.message);
+        console.error('[Coin Bot] Falha ao recuperar entregas aprovadas após reinício:', error.message);
       });
     }
   } catch (error) {
-    console.error('[Asthen Bridge] Não foi possível iniciar a API de integração:', error.message);
-    console.error('[Asthen Bridge] O bot do Discord continuará online, mas a entrega automática ficará indisponível.');
+    console.error('[Coin Bot Bridge] Não foi possível iniciar a API de integração:', error.message);
+    console.error('[Coin Bot Bridge] O bot do Discord continuará online, mas a entrega automática ficará indisponível.');
   }
 }
 
 process.on('unhandledRejection', error => {
-  console.error('[Asthen] Erro não tratado:', error);
+  console.error('[Coin Bot] Erro não tratado:', error);
 });
 
 main().catch(error => {
-  console.error(`\n[Asthen] Inicialização interrompida: ${error.message}\n`);
+  console.error(`\n[Coin Bot] Inicialização interrompida: ${error.message}\n`);
   releaseRuntimeLock?.();
   releaseRuntimeLock = null;
   process.exitCode = 1;
