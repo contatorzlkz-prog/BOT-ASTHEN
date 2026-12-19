@@ -872,7 +872,7 @@ namespace AsthenCentral
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url + "?v=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
             {
                 checker.Timeout = TimeSpan.FromSeconds(18);
-                checker.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
+                checker.DefaultRequestHeaders.UserAgent.ParseAdd("COIN-Central/1.0");
                 request.Headers.TryAddWithoutValidation("Cache-Control", "no-cache");
                 using (HttpResponseMessage response = await checker.SendAsync(request))
                 {
@@ -1061,7 +1061,7 @@ namespace AsthenCentral
                 using (HttpClient downloader = new HttpClient())
                 {
                     downloader.Timeout = TimeSpan.FromMinutes(5);
-                    downloader.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
+                    downloader.DefaultRequestHeaders.UserAgent.ParseAdd("COIN-Central/1.0");
                     using (HttpResponseMessage response = await downloader.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead))
                     {
                         response.EnsureSuccessStatusCode();
@@ -1095,7 +1095,7 @@ namespace AsthenCentral
             using (HttpClient downloader = new HttpClient())
             {
                 downloader.Timeout = TimeSpan.FromMinutes(4);
-                downloader.DefaultRequestHeaders.UserAgent.ParseAdd("ASTHEN-Central/1.0");
+                downloader.DefaultRequestHeaders.UserAgent.ParseAdd("COIN-Central/1.0");
                 using (HttpResponseMessage response = await downloader.GetAsync(update.AssetUrl))
                 {
                     response.EnsureSuccessStatusCode();
