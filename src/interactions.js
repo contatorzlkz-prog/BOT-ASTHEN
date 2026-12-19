@@ -1029,20 +1029,6 @@ async function openCatalog(interaction) {
     embeds: []
   });
 }
-async function continuePurchase(interaction, requestedRevision) {
-  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'platform') {
-    return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
-  }
-  if (!['java', 'bedrock'].includes(draft.platform)) {
-    return replyPrivate(interaction, 'Selecione Java ou Bedrock antes de continuar.');
-  }
-  draft.stage = 'review';
-  draft.revision = randomUUID().slice(0, 8);
-  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return confirmPurchase(interaction, draft.revision);
-}
-
 async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = false) {
   const config = getGuildConfig(interaction.guildId);
   const kit = config.kits.find(item => item.id === kitId);
@@ -1792,6 +1778,25 @@ async function decideOrder(interaction, decision) {
       stockWeekStart: reservation ? reservation.week_start : null,
       at: reviewedAt
     });
+    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
+    if (logsChannel?.isTextBased?.() && logsChannel.send) {
+      const decisionLabel = decision === 'approved' ? 'Pedido aprovado' : 'Pedido recusado';
+      const decisionEmbed = new EmbedBuilder()
+        .setColor(decision === 'approved' ? 0x388467 : 0xB45660)
+        .setTitle(decisionLabel)
+        .addFields(
+          { name: 'Comprador', value: '<@' + ticket.userId + '>', inline: true },
+          { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
+          { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
+          { name: 'Nick Bedrock', value: String(ticket.minecraftNick || '—'), inline: true },
+          { name: 'Responsável', value: '<@' + interaction.user.id + '>', inline: true },
+          { name: 'Pedido', value: '<#' + channelId + '>', inline: true }
+        )
+        .setFooter({ text: 'COIN MC · COIN BOT' })
+        .setTimestamp();
+      await logsChannel.send({ embeds: [decisionEmbed], allowedMentions: { parse: [] } })
+        .catch(error => console.warn('[COIN BOT] Não foi possível registrar a decisão do pedido:', error.message));
+    }
 
     if (reservation) await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
     if (decision === 'approved') {
@@ -1801,12 +1806,12 @@ async function decideOrder(interaction, decision) {
     const updated = getTicket(channelId) || { ...ticket, orderStatus: decision };
     if (decision === 'rejected') {
       await interaction.message.edit({
-        embeds: [makeOrderStaffPanelEmbed(updated, 'rejected', 'Pedido recusado. O ticket será arquivado automaticamente.')],
+        embeds: [makeOrderStaffPanelEmbed(updated, 'rejected', 'Pedido recusado. O atendimento será finalizado.')],
         components: makeOrderStaffControls(channelId, 'rejected')
       });
 
       await replaceOrderTicketMessage(ticketChannel, updated, {
-        content: 'Pedido recusado. Este atendimento será encerrado e arquivado.',
+        content: 'Pedido recusado. Este atendimento foi finalizado.',
         embeds: [],
         attachments: [],
         components: [],
@@ -2685,7 +2690,6 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     return confirmPurchase(interaction, requestedRevision, {
       alreadyAcknowledged: true,
       identityErrors: identity.sync.errors,
-      nickSubmitted: true,
       nickSubmitted: true
     });
   } catch (error) {
@@ -2796,9 +2800,6 @@ export async function handleInteraction(interaction) {
     return openSupportTicket(interaction, interaction.values[0]);
   }
 
-  if (interaction.isStringSelectMenu() && interaction.customId.startsWith('shop:platform-select:')) {
-    return setPurchasePlatform(interaction, interaction.values[0], interaction.customId.split(':').at(-1));
-  }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith('shop:select')) {
     return handleCatalogSelection(interaction);
   }
