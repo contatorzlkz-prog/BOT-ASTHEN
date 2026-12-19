@@ -1,14 +1,19 @@
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1] / "assets"
 root.mkdir(parents=True, exist_ok=True)
 size = 256
-image = Image.new("RGBA", (size, size), (8, 18, 29, 255))
+image = Image.new("RGBA", (size, size), (12, 12, 12, 255))
 draw = ImageDraw.Draw(image)
-draw.rounded_rectangle((9, 9, 247, 247), radius=48, fill=(14, 34, 51, 255), outline=(49, 89, 119, 255), width=3)
-draw.polygon([(61, 193), (113, 58), (144, 58), (92, 193)], fill=(71, 158, 211, 255))
-draw.polygon([(130, 58), (198, 193), (164, 193), (112, 94)], fill=(236, 245, 251, 255))
-draw.polygon([(91, 143), (171, 143), (185, 171), (79, 171)], fill=(71, 158, 211, 255))
+draw.rounded_rectangle((8, 8, 248, 248), radius=48, fill=(18, 18, 18, 255), outline=(255, 196, 0, 255), width=7)
+draw.ellipse((48, 48, 208, 208), fill=(255, 196, 0, 255))
+draw.ellipse((76, 76, 180, 180), fill=(18, 18, 18, 255))
+try:
+    font = ImageFont.truetype("arialbd.ttf", 104)
+except OSError:
+    font = ImageFont.load_default()
+box = draw.textbbox((0, 0), "C", font=font)
+draw.text(((size - (box[2] - box[0])) / 2, (size - (box[3] - box[1])) / 2 - box[1]), "C", font=font, fill=(255, 196, 0, 255))
 image.save(root / "icon.png")
 image.save(root / "icon.ico", format="ICO", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
