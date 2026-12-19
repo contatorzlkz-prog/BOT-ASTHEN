@@ -12,7 +12,7 @@ export const CONFIG = {
   support: {
     panel: {
       accentColor: '#FFC400',
-      bannerUrl: 'https://cdn.discordapp.com/attachments/1580369729976008745/1583705668660105267/coin-mc-1line-2800x560-2x-hd.png?ex=6b275c57&is=6b260ad7&hm=4a03600c598b58b38afd575e5f7a3a6571e966ad2b0f6fe3fe0c716e18fe999e',
+      bannerUrl: 'https://cdn.discordapp.com/attachments/1580369729976008745/1583708962556219482/coin-mc-1line-2800x560-2x-hd.png?ex=6b275f68&is=6b260de8&hm=28829e86d1eb470c2117657199e533899dca4e230120cb8a1ea215f814725b7d',
       emojis: {
         ticket: { id: '1583648118963179550', name: 'ticket' },
         clock24: { id: '1583648210197418155', name: 'clock24' },
