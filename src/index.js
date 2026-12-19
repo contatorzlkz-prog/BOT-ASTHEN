@@ -94,7 +94,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
   }
 }
 
-async function refreshShopCatalogPanel(guild) {
+async function refreshShopCatalogPanel(guild, { refreshExisting = false } = {}) {
   let config = getGuildConfig(guild.id);
   // Canal oficial da loja informado para o COIN MC. Não depende do nome #kits.
   const configuredChannelId = config.shopPanelChannelId || '1574078457057509396';
@@ -105,34 +105,63 @@ async function refreshShopCatalogPanel(guild) {
     });
   if (!channel || channel.type !== ChannelType.GuildText || channel.guildId !== guild.id) {
     console.error('[Coin Bot Shop] O ID 1574078457057509396 não corresponde a um canal de texto deste servidor.');
-    return;
+    return false;
   }
+
   if (config.shopPanelChannelId !== channel.id) {
     updateGuildConfig(guild.id, { shopPanelChannelId: channel.id });
     config = getGuildConfig(guild.id);
   }
-  const shopKits = getShopKits(guild.id);
-  const shopPayload = makeShopPanel(config, shopKits);
-  if (config.shopPanelMessageId || config.shopPanelVersion) {
-    updateGuildConfig(guild.id, { shopPanelMessageId: null, shopPanelVersion: null });
+
+  const shopPayload = makeShopPanel(config, getShopKits(guild.id));
+  let existing = null;
+
+  // Primeiro tenta o ID salvo; se o estado local foi perdido, procura o componente
+  // real no histórico. Nunca publica uma segunda mensagem por falta de state.json.
+  if (config.shopPanelMessageId) {
+    existing = await channel.messages.fetch(config.shopPanelMessageId).catch(error => {
+      if (!isMissingDiscordMessage(error)) {
+        console.warn('[Coin Bot Shop] Não foi possível consultar o painel salvo:', error.message);
+      }
+      return null;
+    });
+    if (existing && !messageHasPanel(existing, 'shop:select:0', guild.client.user?.id)) {
+      existing = null;
+    }
   }
 
-  // Painel de kits sem ID persistido: localiza pelo componente em cada inicialização.
-  // Se não houver histórico verificável, não publica às cegas e evita duplicações.
-  let recent;
-  try {
-    recent = await channel.messages.fetch({ limit: 100 });
-  } catch (error) {
-    console.warn('[Coin Bot Shop] Sem acesso ao histórico de #' + channel.name + '; painel não será publicado para evitar duplicação.');
-    return;
+  if (!existing) {
+    let recent;
+    try {
+      recent = await channel.messages.fetch({ limit: 100 });
+    } catch (error) {
+      console.warn('[Coin Bot Shop] Sem acesso ao histórico de #' + channel.name +
+        '; painel não será publicado para evitar duplicação.');
+      return false;
+    }
+    existing = recent.find(message =>
+      messageHasPanel(message, 'shop:select:0', guild.client.user?.id)
+    ) || null;
   }
 
-  const existing = recent.find(message =>
-    messageHasPanel(message, 'shop:select:0', guild.client.user?.id)
-  );
-  if (existing) return;
+  if (existing) {
+    updateGuildConfig(guild.id, {
+      shopPanelMessageId: existing.id,
+      shopPanelVersion: getGuildConfig(guild.id).shopPanelVersion || PANEL_LAYOUT_VERSION
+    });
 
-  await channel.send(shopPayload);
+    // Na inicialização, apenas reconecta a mensagem. Atualizações ocorrem quando
+    // o sincronizador detecta mudança real no catálogo do plugin.
+    if (refreshExisting) await existing.edit(shopPayload);
+    return true;
+  }
+
+  const created = await channel.send(shopPayload);
+  updateGuildConfig(guild.id, {
+    shopPanelMessageId: created.id,
+    shopPanelVersion: PANEL_LAYOUT_VERSION
+  });
+  return true;
 }
 
 async function discoverGuildChannels(guild) {
@@ -535,7 +564,7 @@ async function main() {
     isReady: () => client.isReady(),
     getGuilds: () => client.guilds.cache.values(),
     syncGuild: syncPluginKits,
-    refreshGuildPanel: refreshShopCatalogPanel,
+    refreshGuildPanel: guild => refreshShopCatalogPanel(guild, { refreshExisting: true }),
     onSyncError: (guild, error, stage) => {
       const label = stage === 'refresh'
         ? 'Kits sincronizados, mas não foi possível conferir o painel da loja em '
