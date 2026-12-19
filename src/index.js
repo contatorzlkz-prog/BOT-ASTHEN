@@ -74,29 +74,11 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
     }
 
     if (message) {
-      // O painel de atendimento só é recriado quando a versão salva é antiga.
-      // Na mesma versão, não edita, apaga nem publica nada durante a inicialização.
-      if (label === 'atendimento') {
-        const savedVersion = getGuildConfig(guild.id)[keys.version];
-        if (savedVersion === PANEL_LAYOUT_VERSION) {
-          return;
-        }
-
-        // Só publica a nova mensagem depois que a antiga for removida com sucesso.
-        await message.delete();
-        const created = await channel.send(payload);
-        updateGuildConfig(guild.id, {
-          [keys.message]: created.id,
-          [keys.version]: PANEL_LAYOUT_VERSION
-        });
-        console.info('[Coin Bot] Painel de atendimento atualizado: versão ' +
-          String(savedVersion || 'antiga/desconhecida') + ' → ' + PANEL_LAYOUT_VERSION + '.');
-        return;
-      }
-
+      // Painéis fixos são imutáveis após a primeira publicação.
+      // Reinicializações nunca editam, apagam ou recriam uma mensagem existente.
       updateGuildConfig(guild.id, {
         [keys.message]: message.id,
-        [keys.version]: PANEL_LAYOUT_VERSION
+        [keys.version]: getGuildConfig(guild.id)[keys.version] || PANEL_LAYOUT_VERSION
       });
       return;
     }
@@ -140,6 +122,8 @@ async function refreshShopCatalogPanel(guild) {
   }
   const shopPayload = makeShopPanel(config, shopKits);
 
+  // O catálogo é uma mensagem fixa: estoque e catálogo não provocam edições.
+  // Se o ID salvo sumiu, refreshPanelMessage procura um painel existente antes de criar.
   let message = null;
   if (config.shopPanelMessageId) {
     message = await channel.messages.fetch(config.shopPanelMessageId).catch(error => {
@@ -147,15 +131,8 @@ async function refreshShopCatalogPanel(guild) {
       throw error;
     });
   }
-  if (message) {
-    await message.edit(shopPayload);
-    updateGuildConfig(guild.id, {
-      shopPanelMessageId: message.id,
-      shopPanelVersion: PANEL_LAYOUT_VERSION
-    });
-    return;
-  }
-  updateGuildConfig(guild.id, { shopPanelMessageId: null, shopPanelVersion: null });
+  if (message) return;
+
   await refreshPanelMessage(
     guild,
     config.shopPanelChannelId,
