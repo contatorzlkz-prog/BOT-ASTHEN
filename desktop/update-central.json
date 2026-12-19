@@ -1,8 +1,8 @@
 {
-  "sha256": "58be49960dfb00b7af20a344bc0087ff9892706338ac03690a9e05b15be2631c",
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.52/Central-COIN-v2.25.52-setup.exe",
+  "version": "2.25.52",
   "notes": "Central COIN para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados.",
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.52/Central-COIN-v2.25.52-setup.exe",
   "schema_version": 1,
   "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.52",
-  "version": "2.25.52"
+  "sha256": "7d752ee73cb987ecc0d59eb04fe76507ca5a2e75d76847855af5459992468621"
 }
