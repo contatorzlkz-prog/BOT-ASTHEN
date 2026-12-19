@@ -13,6 +13,7 @@ on:
       - src/**
       - test/**
       - bot-integration/**
+      - desktop/**
       - linux/**
       - windows/**
       - assets/**
