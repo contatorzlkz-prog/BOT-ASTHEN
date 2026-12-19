@@ -35,7 +35,7 @@ test('resumo da compra não oferece seleção Java/Bedrock e informa Bedrock', (
   const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
   assert.equal(fields['Edição'], 'Minecraft Bedrock');
   assert.equal(fields['Nick Bedrock'], undefined);
-  assert.match(embed.description, /nick Bedrock será solicitado/i);
+  assert.match(embed.description, /informe seu nick Bedrock/i);
 });
 
 test('loja mantém catálogo direto e não oferece opções Java', () => {
