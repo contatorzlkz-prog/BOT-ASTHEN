@@ -113,9 +113,9 @@ jobs:
           $manifest = @{
             schema_version = 1
             version = $env:VERSION
-            asset_url = "https://github.com/contatorzlkz-prog/Central Asthen/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
+            asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
             sha256 = $env:SHA256
-            release_url = "https://github.com/contatorzlkz-prog/Central Asthen/releases/tag/central-v$($env:VERSION)"
+            release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
             notes = "Central Asthen para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados."
           } | ConvertTo-Json -Depth 4
 
@@ -127,8 +127,8 @@ jobs:
           $readme = Get-Content README.md -Raw
           $readme = [regex]::Replace(
             $readme,
-            'https://github\.com/contatorzlkz-prog/Central Asthen/releases/download/central-v[^/]+/Central-Asthen-v[^"]+-setup\.exe',
-            "https://github.com/contatorzlkz-prog/Central Asthen/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
+            'https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v[^/]+/Central-Asthen-v[^"]+-setup\.exe',
+            "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
             1
           )
           $readme = [regex]::Replace($readme, 'Central-Asthen-v[0-9.]+-setup\.exe', $env:INSTALLER)
