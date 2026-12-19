@@ -730,7 +730,7 @@ export function makeOrderStaffControls(
 export function makeBuyerAnnouncement(ticket) {
   const buyer = ticket?.userId ? '**Comprador:** <@' + String(ticket.userId) + '>\n' : '';
   const rawPlayer = String(ticket?.minecraftNick || '').trim().replace(/^\++/, '');
-  const playerLine = rawPlayer ? '**No Minecraft:** ' + rawPlayer + '\n' : '';
+  const playerLine = rawPlayer ? '**Nick Bedrock:** ' + rawPlayer + '\n' : '';
   return new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x34302A))
     .setTitle('Compra concluída')
