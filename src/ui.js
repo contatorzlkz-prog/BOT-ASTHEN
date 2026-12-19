@@ -15,7 +15,7 @@ import {
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.29.0';
+export const PANEL_LAYOUT_VERSION = '2.30.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
@@ -89,7 +89,7 @@ function normalizeVisibleText(value) {
     .replace(/\\r\n/g, '\n')
     .replace(/\n/g, '\n')
     .replace(/\\r/g, '\n')
-    .replace(/\\n/g, '\n')
+    .replace(/\n/g, '\n')
     .replace(/\\t/g, '\t');
 }
 
@@ -169,11 +169,11 @@ export function makeSupportPanel() {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        emoji('alerta') + ' **ANTES DE ABRIR**\\n\\n' +
-        emoji('clock24') + ' **Abertura de tickets:** 24 horas.\\n\\n' +
-        'Para agilizar o atendimento, já envie ao abrir:\\n' +
-        '<:online:1583648165096194209> Seu **nick** no servidor (quando necessário).\\n' +
-        '<:online:1583648165096194209> Uma **explicação clara** do ocorrido.\\n' +
+        emoji('alerta') + ' **ANTES DE ABRIR**\n\n' +
+        emoji('clock24') + ' **Abertura de tickets:** 24 horas.\n\n' +
+        'Para agilizar o atendimento, já envie ao abrir:\n' +
+        '<:online:1583648165096194209> Seu **nick** no servidor (quando necessário).\n' +
+        '<:online:1583648165096194209> Uma **explicação clara** do ocorrido.\n' +
         '<:online:1583648165096194209> **Prints ou comprovantes** relacionados ao assunto.'
       )
     )
