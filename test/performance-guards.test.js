@@ -13,7 +13,7 @@ const functionBlock = (source, start, end) => {
 
 test('loja reconhece a interação antes de consultar estoque remoto', () => {
   const source = read('src/interactions.js');
-  const open = functionBlock(source, 'async function openCatalog(interaction)', 'async function continuePurchase');
+  const open = functionBlock(source, 'async function openCatalog(interaction)', 'async function beginPurchaseWithKit');
   assert.ok(open.indexOf('deferReply') >= 0);
   assert.ok(open.indexOf('deferReply') < open.indexOf('withCurrentStock'));
   assert.ok(open.includes('interaction.editReply'));
@@ -37,28 +37,56 @@ test('paginação do catálogo reconhece o clique antes de consultar o Supabase'
 test('bot registra interações, etapas de inicialização e gravações lentas', () => {
   const index = read('src/index.js');
   const store = read('src/store.js');
-  assert.match(index, /Asthen Performance.*Interação/);
+  assert.match(index, /Coin Bot Performance.*Interação/);
   assert.match(index, /effectiveMs >= 1200/);
   assert.match(index, /measureSlowTask/);
   assert.match(store, /Asthen Performance.*Gravação de state\.json/);
   assert.match(store, /elapsedMs >= 50/);
 });
 
-test('fechamento só tenta editar a resposta antes de excluir o canal e preserva transcrição incompleta', () => {
+test('fechamento manual confirma a ação antes de apagar o canal e não exporta transcrição', () => {
   const source = read('src/interactions.js');
-  const close = functionBlock(source, 'async function closeTicket(interaction,', 'async function decideOrder');
+  const close = functionBlock(source, 'async function closeTicket(interaction,', 'function createCentralActionInteraction');
   const deleteCall = close.indexOf('await archiveAndDeleteTicket(');
-  const preDeleteReply = close.indexOf('await interaction.editReply({ content: finalMessage })');
+  const preDeleteReply = close.indexOf("await interaction.editReply({ content: 'Finalizando ticket…' })");
+  assert.ok(deleteCall >= 0);
+  assert.ok(preDeleteReply >= 0 && preDeleteReply < deleteCall);
+  assert.match(close, /closeDelaySeconds: 0/);
+  assert.doesNotMatch(close, /transcript|exportTicketTranscript/i);
+});
 
-  assert.ok(deleteCall >= 0, 'o fechamento deve chamar archiveAndDeleteTicket');
-  assert.ok(preDeleteReply >= 0 && preDeleteReply < deleteCall,
-    'a resposta original precisa ser atualizada antes da exclusão do canal');
-  assert.match(close, /transcript\.complete !== true/,
-    'transcrições incompletas devem impedir a exclusão');
-  assert.match(close, /if \(!channelDeleted &&/,
-    'não editar a interação depois que o canal já foi excluído');
-  assert.match(close, /closeDelaySeconds/,
-    'o atraso do fechamento deve usar a configuração central');
+test('aprovação e recusa continuam protegidas e não exibem botão Pix', () => {
+  const ui = read('src/ui.js');
+  const permissions = read('src/permissions.js');
+  const orderControls = functionBlock(ui, "export function makeOrderControls(ticketId = '')", 'export function makeFreeOrderControls');
+  assert.match(orderControls, /setCustomId\\('order:approve' \\+ suffix\\)/);
+  assert.match(orderControls, /setCustomId\\('order:reject' \\+ suffix\\)/);
+  assert.doesNotMatch(ui, /makePixCopyControls|pix:copy/);
+  assert.match(permissions, /'order:approve'/);
+  assert.match(permissions, /'order:reject'/);
+  assert.match(permissions, /PermissionFlagsBits\\.Administrator/);
+});
+
+test('telemetria mantém etapas externas e não mede mais exportação de transcrição', () => {
+  const interactions = read('src/interactions.js');
+  const index = read('src/index.js');
+  const supabase = read('src/supabase.js');
+  assert.match(interactions, /consulta de canal no Discord/);
+  assert.match(interactions, /reserva atômica de estoque no Supabase/);
+  assert.match(interactions, /resposta da Bridge\\/plugin Minecraft/);
+  assert.doesNotMatch(interactions, /exportação da transcrição do ticket/i);
+  assert.match(supabase, /Supabase .* levou .* ms/);
+  assert.match(index, /intentionalWaitMs/);
+  assert.match(index, /effectiveMs/);
+  assert.match(index, /resultado recebido do plugin\\/Minecraft/);
+  assert.match(index, /evento de entrega recebido do plugin\\/Minecraft/);
+});
+
+test('encerramento não exporta HTML nem cria eventos de transcrição', () => {
+  const interactions = read('src/interactions.js');
+  const close = functionBlock(interactions, 'async function closeTicket(interaction,', 'function createCentralActionInteraction');
+  assert.doesNotMatch(close, /exportTicketTranscript|transcript-incomplete|previousExport/);
+  assert.match(close, /archiveAndDeleteTicket/);
 });
 
 test('botões Confirmar e Recusar permanecem visíveis sem remover a proteção Administrator', () => {
