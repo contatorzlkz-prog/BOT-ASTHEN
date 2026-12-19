@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a deterministic, allowlisted ASTHEN BOT ZIP from a Git commit."""
+"""Create a deterministic, allowlisted COIN BOT ZIP from a Git commit."""
 
 from __future__ import annotations
 
@@ -198,7 +198,7 @@ def create_zip(
     files: list[tuple[str, str, str]],
     timestamp: tuple[int, int, int, int, int, int],
 ) -> str:
-    directory_name = "ASTHEN-BOT-v" + version
+    directory_name = "COIN-BOT-v" + version
     names = {name for name, _mode, _oid in files}
     missing = REQUIRED_FILES - names
     if missing:
@@ -262,7 +262,7 @@ def main() -> int:
     timestamp = commit_timestamp(args.commit)
 
     destination = Path(args.output).resolve()
-    with tempfile.TemporaryDirectory(prefix="asthen-release-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="coin-release-") as temporary:
         temporary_path = Path(temporary)
         first = temporary_path / "first.zip"
         second = temporary_path / "second.zip"
