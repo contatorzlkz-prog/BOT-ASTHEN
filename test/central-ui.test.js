@@ -216,7 +216,7 @@ test('atualizador libera cópia local quando host remoto está online e baixa ex
 test('falha de sincronização dos kits é repetida e o snapshot remoto é confirmado', () => {
   const index = read('src/index.js');
   const bridge = read('src/bridge.js');
-  const server = read('bot-integration/asthen-bridge.js');
+  const server = read('bot-integration/coin-bridge.js');
   const manager = read('src/manager-status.js');
   const interactions = read('src/interactions.js');
 
