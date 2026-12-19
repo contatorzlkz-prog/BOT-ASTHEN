@@ -1,4 +1,4 @@
-name: bot-asthen-v1-windows
+name: central-asthen-windows
 
 on:
   push:
@@ -20,12 +20,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: bot-asthen-v1-windows-release
+  group: central-asthen-windows-release
   cancel-in-progress: false
 
 jobs:
   build:
-    name: BOT-ASTHEN v1 · Windows x64
+    name: Central Asthen · Windows x64
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -93,14 +93,14 @@ jobs:
         run: |
           $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $tag = "central-v$version"
-          $installer = "dist/BOT-ASTHEN-v1-v$version-setup.exe"
+          $installer = "dist/Central-Asthen-v$version-setup.exe"
           if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  BOT-ASTHEN-v1-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
-          gh release create $tag "$installer" "$installer.sha256" --title "BOT-ASTHEN v1 · build $version" --notes "BOT-ASTHEN v1 para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
+          "$hash  Central-Asthen-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
+          gh release create $tag "$installer" "$installer.sha256" --title "Central Asthen · build $version" --notes "Central Asthen para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
           if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
-          "installer=BOT-ASTHEN-v1-v$version-setup.exe" >> $env:GITHUB_OUTPUT
+          "installer=Central-Asthen-v$version-setup.exe" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
 
       - name: Atualizar manifesto e README
@@ -113,10 +113,10 @@ jobs:
           $manifest = @{
             schema_version = 1
             version = $env:VERSION
-            asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
+            asset_url = "https://github.com/contatorzlkz-prog/Central Asthen/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
             sha256 = $env:SHA256
-            release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
-            notes = "BOT-ASTHEN v1 para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados."
+            release_url = "https://github.com/contatorzlkz-prog/Central Asthen/releases/tag/central-v$($env:VERSION)"
+            notes = "Central Asthen para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados."
           } | ConvertTo-Json -Depth 4
 
           git config user.name "github-actions[bot]"
@@ -127,20 +127,20 @@ jobs:
           $readme = Get-Content README.md -Raw
           $readme = [regex]::Replace(
             $readme,
-            'https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v[^/]+/BOT-ASTHEN-v1-v[^"]+-setup\.exe',
-            "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
+            'https://github\.com/contatorzlkz-prog/Central Asthen/releases/download/central-v[^/]+/Central-Asthen-v[^"]+-setup\.exe',
+            "https://github.com/contatorzlkz-prog/Central Asthen/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
             1
           )
-          $readme = [regex]::Replace($readme, 'BOT-ASTHEN-v1-v[0-9.]+-setup\.exe', $env:INSTALLER)
+          $readme = [regex]::Replace($readme, 'Central-Asthen-v[0-9.]+-setup\.exe', $env:INSTALLER)
           Set-Content README.md $readme -Encoding utf8
           git add desktop/update-central.json README.md
           if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: publish BOT-ASTHEN v1 Windows manifest [skip ci]"
+            git commit -m "chore: publish Central Asthen Windows manifest [skip ci]"
             git push origin HEAD:main
           }
 
       - name: Resumo do instalador
         shell: pwsh
         run: |
-          Write-Host "BOT-ASTHEN v1 Windows build $(Get-Content desktop/CENTRAL_VERSION.txt)"
+          Write-Host "Central Asthen Windows build $(Get-Content desktop/CENTRAL_VERSION.txt)"
           Write-Host "SHA-256: ${{ steps.publish.outputs.sha256 }}"
