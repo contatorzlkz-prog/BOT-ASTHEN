@@ -5,6 +5,7 @@ import { discoverStandardChannels, messageHasPanel, normalizeChannelName } from 
 test('normaliza nomes de canais ignorando emoji, acentos e separadores', () => {
   assert.equal(normalizeChannelName('🛒・Kits'), 'kits');
   assert.equal(normalizeChannelName('📩-Atendimento'), 'atendimento');
+  assert.equal(normalizeChannelName('📩-Atendiméntó'), 'atendimento');
   assert.equal(normalizeChannelName('🧾・Compradores'), 'compradores');
   assert.equal(normalizeChannelName('📦・Pedidos'), 'pedidos');
 });
