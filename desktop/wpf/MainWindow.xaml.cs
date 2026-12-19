@@ -187,8 +187,8 @@ namespace AsthenCentral
 
                 Border frame = new Border
                 {
-                    Background = new LinearGradientBrush(Color.FromArgb(244, 20, 62, 98), Color.FromArgb(246, 7, 27, 48), 42),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(190, 100, 181, 232)),
+                    Background = new LinearGradientBrush(Color.FromArgb(246, 24, 24, 24), Color.FromArgb(248, 10, 10, 10), 42),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(220, 255, 196, 0)),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(13),
                     Padding = new Thickness(11),
@@ -208,11 +208,11 @@ namespace AsthenCentral
                 Border mark = new Border
                 {
                     Width = 27, Height = 27, CornerRadius = new CornerRadius(7),
-                    Background = new SolidColorBrush(Color.FromRgb(28, 88, 130)),
+                    Background = new SolidColorBrush(Color.FromRgb(255, 196, 0)),
                     Child = new TextBlock
                     {
-                        Text = "A", FontSize = 18, FontWeight = FontWeights.Bold,
-                        Foreground = new SolidColorBrush(Color.FromRgb(226, 242, 252)),
+                        Text = "C", FontSize = 18, FontWeight = FontWeights.Black,
+                        Foreground = new SolidColorBrush(Color.FromRgb(17, 17, 17)),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center
                     }
@@ -220,7 +220,7 @@ namespace AsthenCentral
                 header.Children.Add(mark);
                 StackPanel identity = new StackPanel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                 identity.Children.Add(new TextBlock { Text = "Central COIN", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
-                identity.Children.Add(new TextBlock { Text = snapshot != null && snapshot.DiscordOnline ? "Bot conectado" : "Gerenciador do bot", FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(160, 202, 231)), Margin = new Thickness(0, 2, 0, 0) });
+                identity.Children.Add(new TextBlock { Text = snapshot != null && snapshot.DiscordOnline ? "Bot conectado" : "Gerenciador do bot", FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(218, 180, 35)), Margin = new Thickness(0, 2, 0, 0) });
                 Grid.SetColumn(identity, 1);
                 header.Children.Add(identity);
                 stack.Children.Add(header);
@@ -262,7 +262,7 @@ namespace AsthenCentral
                 stack.Children.Add(new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(75, 147, 193, 226)),
+                    Background = new SolidColorBrush(Color.FromArgb(105, 255, 196, 0)),
                     Margin = new Thickness(2, 7, 2, 7)
                 });
                 stack.Children.Add(CreateTrayMenuItem("Sair", "×", async () =>
