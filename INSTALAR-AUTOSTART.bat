@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title ASTHEN BOT - Inicialização automática
+title COIN BOT - Inicialização automática
 where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js nao encontrado. Execute INSTALAR.bat primeiro.
