@@ -37,8 +37,8 @@ export const CONFIG = {
     maxKits: 25,
     panelDescription: 'Kits do servidor, com preço e disponibilidade atualizados. Abra um produto para conferir os detalhes e iniciar seu pedido.',
     catalogPrompt: 'Escolha um kit para ver o que vem nele, o preço e as opções do pedido.',
-    previewPrompt: 'Confira o kit e o nick Minecraft antes de continuar.',
-    reviewDescription: 'Confira o kit e o valor. Ao finalizar, pediremos seu nick Minecraft se ainda não estiver salvo e abriremos seu ticket privado com as instruções de pagamento.'
+    previewPrompt: 'Confira o kit e o valor. O nick Bedrock será solicitado ao finalizar a compra.',
+    reviewDescription: 'Confira o kit e o valor. Ao finalizar, informe seu nick Bedrock para abrir o ticket privado com as instruções de pagamento.'
   },
   tickets: {
     closeDelaySeconds: 3
