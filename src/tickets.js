@@ -286,7 +286,7 @@ export async function reconcileGuildTicketPermissions(guild) {
 export async function archiveAndDeleteTicket({
   channel,
   closedById,
-  closeDelaySeconds = CONFIG.tickets.closeDelaySeconds
+  closeDelaySeconds = 0
 }) {
   const delayMs = Math.max(0, Number(closeDelaySeconds) || 0) * 1000;
   if (delayMs > 0) await sleep(delayMs);
