@@ -45,7 +45,6 @@ import {
   makeManualDeliveryConfirmRow,
   makeManualDeliveryControls,
   makeOrderControls,
-  makeFreeOrderControls,
   makeOrderStaffPanelEmbed,
   makeOrderStaffControls,
   makeApprovedOrderControls,
@@ -237,7 +236,6 @@ async function makeOrderStaffPanelPayload(guild, ticket, {
   retryMode = 'new'
 } = {}) {
   const ticketChannel = await fetchTextChannel(guild, ticket.channelId);
-  const freeOfCharge = Number(ticket.kitPriceCents) === 0;
   const deliveryStatus = String(ticket.deliveryStatus || '');
   const finalDeliveryFailures = new Set([
     'PLAYER_OFFLINE', 'PLATFORM_MISMATCH', 'PLATFORM_UNVERIFIABLE',
@@ -255,7 +253,6 @@ async function makeOrderStaffPanelPayload(guild, ticket, {
   const buttons = makeOrderStaffControls(
     ticket.channelId,
     state,
-    freeOfCharge,
     retryMode,
     canReleaseStock,
     Boolean(ticket.stockReleasedAt)
@@ -761,10 +758,9 @@ async function switchPurchaseKit(interaction, requestedRevision) {
 
 
 async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, platform) {
-  const freeOfCharge = Number(kit.priceCents) === 0;
   const message = await channel.send({
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
-    files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
+    files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [],
     allowedMentions: { users: [], roles: [] }
   });
@@ -1170,7 +1166,7 @@ async function decideOrder(interaction, decision) {
         });
         await interaction.message.edit({
           embeds: [makeOrderStaffPanelEmbed(ticket, 'pending', 'Aprovação bloqueada: não há unidades disponíveis nesta semana.')],
-          components: makeOrderStaffControls(channelId, 'pending', Number(ticket.kitPriceCents) === 0)
+          components: makeOrderStaffControls(channelId, 'pending')
         }).catch(error => console.warn('[Asthen Stock] Não foi possível atualizar o painel do pedido:', error.message));
         return;
       }
@@ -2190,7 +2186,6 @@ async function restoreBuyerPaymentCard(guild, ticket) {
   const message = await findOrderTicketMessage(channel, ticket);
   if (!message) throw new Error('O cartão de pagamento original não foi encontrado; nenhuma mensagem nova foi criada.');
 
-  const freeOfCharge = Number(ticket.kitPriceCents) === 0;
   const kit = {
     name: ticket.kitName || 'Kit',
     displayName: ticket.kitDisplayName || ticket.kitName || 'Kit',
@@ -2205,7 +2200,7 @@ async function restoreBuyerPaymentCard(guild, ticket) {
       minecraftNick: ticket.minecraftNick,
       platform: ticket.platform || 'bedrock'
     })],
-    files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
+    files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     attachments: [],
     components: [],
     allowedMentions: { users: [], roles: [] }
