@@ -36,7 +36,7 @@ Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padr
 | `#comandos-adm` | Canal obrigatório para usar `/videos publicar`. |
 | `#vídeos-novos` | Destino das publicações de vídeo. |
 
-#registro, #atendimento, #kits e #logs são os canais operacionais. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
+#registro, #atendimento e #kits são os canais operacionais. #logs é recomendado para registrar aprovações e recusas; se estiver ausente, a decisão do pedido continua normalmente. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
 
 Crie também o cargo **Membro**. O bot prioriza o ID confirmado `1548836149672288260`; se ele não estiver disponível, aceita um cargo configurado cujo nome contenha “Membro” ou procura os nomes exatos “Membro”/“Membros”. IDs antigos que apontem para outro cargo não são aceitos. Configure manualmente as permissões globais:
 - Em `#registro`, permita a visualização para `@everyone` e negue **Ver canal** para `Membro`.
