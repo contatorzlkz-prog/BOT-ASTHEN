@@ -463,8 +463,7 @@ export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Comprar').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Voltar').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Voltar').setStyle(ButtonStyle.Secondary)
   );
 }
 
