@@ -70,7 +70,7 @@ test('runtime lock prevents a second process and is removable', () => {
   const dataDir = path.join(root, 'data');
   try {
     const release = acquireRuntimeLock(dataDir);
-    assert.throws(() => acquireRuntimeLock(dataDir), /Já existe um ASTHEN BOT/);
+    assert.throws(() => acquireRuntimeLock(dataDir), /Já existe uma cópia do COIN BOT/);
     assert.throws(() => assertBotStopped(dataDir), /ainda está em execução/);
     release();
     assert.doesNotThrow(() => assertBotStopped(dataDir));
