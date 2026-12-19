@@ -30,6 +30,7 @@ export const CONFIG = {
         check: { id: '1583648165096194209', name: 'online' },
         pending: { id: '', name: 'pending' },
         wrench: { id: '', name: 'wrench' },
+        pickaxe: { id: '', name: 'pickaxe' },
         arrowRight: { id: '', name: 'arrow_right' },
         arrowLeft: { id: '', name: 'arrow_left' },
         arrowDown: { id: '1583647540434436207', name: 'select' }
