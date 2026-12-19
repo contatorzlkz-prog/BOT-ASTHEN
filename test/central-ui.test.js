@@ -133,7 +133,7 @@ test('atualizações oficiais usam SHA-256 e manifestos separados', () => {
   assert.ok(service.includes('AppManifestUrl'));
   assert.ok(service.includes('SHA256.Create()'));
   assert.ok(service.includes('DownloadVerifiedAsync'));
-  assert.ok(workflow.includes('BOT-ASTHEN-v1-v$version-setup.exe'));
+  assert.ok(workflow.includes('Central-COIN-v$version-setup.exe'));
   assert.equal(botManifest.sha256.length, 64);
   assert.equal(appManifest.sha256.length, 64);
 });
@@ -167,9 +167,11 @@ test('janela usa barra nativa personalizada, arrastar, maximizar e botões de co
   assert.ok(code.includes('ToggleMaximize()'));
 });
 
-test('menu da bandeja usa material azul, translucidez e blur do Windows', () => {
+test('menu da bandeja usa identidade preta e dourada, translucidez e blur do Windows', () => {
   const code = read('desktop/wpf/MainWindow.xaml.cs');
   assert.ok(code.includes('ShowTrayMenu'));
+  assert.ok(code.includes('Color.FromRgb(255, 196, 0)'));
+  assert.ok(code.includes('Text = "C"'));
   assert.ok(code.includes('AllowsTransparency = true'));
   assert.ok(code.includes('DwmEnableBlurBehindWindow'));
   assert.ok(code.includes('CreateTrayMenuItem'));
@@ -233,7 +235,7 @@ test('falha de sincronização dos kits é repetida e o snapshot remoto é confi
 });
 
 
-test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX', () => {
+test('identidade do aplicativo é Central COIN e não mantém o codinome ONYX', () => {
   const app = read('desktop/wpf/App.xaml');
   const window = read('desktop/wpf/MainWindow.xaml');
   const code = read('desktop/wpf/MainWindow.xaml.cs');
@@ -243,11 +245,11 @@ test('identidade do aplicativo é BOT-ASTHEN v1 e não mantém o codinome ONYX',
   for (const source of [app, window, code, metadata, installer]) {
     assert.doesNotMatch(source, /onyx/i);
   }
-  assert.ok(window.includes('Title="BOT-ASTHEN v1"'));
-  assert.ok(window.includes('Text="BOT-ASTHEN"'));
+  assert.ok(window.includes('Title="Central COIN"'));
+  assert.ok(window.includes('Text="Central COIN"'));
   assert.ok(window.includes('Text="v1"'));
-  assert.ok(metadata.includes('AssemblyProduct("BOT-ASTHEN v1")'));
-  assert.ok(installer.includes('#define AppName "BOT-ASTHEN v1"'));
+  assert.ok(metadata.includes('AssemblyProduct("Central COIN")'));
+  assert.ok(installer.includes('#define AppName "Central COIN"'));
   assert.ok(installer.includes('DeleteFile(ExpandConstant'), 'atalhos com o nome antigo devem ser removidos sem usar a função Pascal de strings');
   assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'),
     'o caminho existente é mantido para atualizar sem criar uma segunda instalação');
