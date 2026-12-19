@@ -20,7 +20,7 @@
 
 ## COIN BOT
 
-Atendimento, loja de kits Bedrock e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue diretamente para a confirmação Bedrock. Tickets privados organizam pagamentos e suporte; o fechamento é manual e não gera transcrição automática. Runtime atual: **2.25.40** — loja exclusiva Bedrock, nick solicitado em cada compra e identidade dourada COIN.
+Atendimento, loja de kits Bedrock e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista em um seletor integrado ao painel da loja. O jogador consulta os detalhes, informa o nick Bedrock, recebe um ticket privado para pagamento e envia o comprovante. A equipe acompanha e decide os pedidos em `#pedidos`. Runtime atual: **2.25.40** — loja exclusiva Bedrock, nick solicitado em cada compra e identidade dourada COIN.
 
 A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto contraste, com tipografia forte e hierarquia direta.
 
@@ -34,7 +34,7 @@ A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto 
     <td width="33%" valign="top">
       <img src="assets/icon-bedrock.gif" width="32" height="32" alt="">
       <br><strong>Loja Bedrock</strong>
-      <br><sub>Kits reais do plugin, estoque semanal e entrega integrada.</sub>
+      <br><sub>Kits reais do plugin, pagamento por comprovante e entrega integrada.</sub>
     </td>
     <td width="33%" valign="top">
       <img src="assets/icon-shield.gif" width="32" height="32" alt="">
