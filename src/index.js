@@ -121,6 +121,9 @@ async function refreshShopCatalogPanel(guild) {
     }
   }
   const shopPayload = makeShopPanel(config, shopKits);
+  if (config.shopPanelMessageId || config.shopPanelVersion) {
+    updateGuildConfig(guild.id, { shopPanelMessageId: null, shopPanelVersion: null });
+  }
 
   // Painel de kits sem ID persistido: localiza pelo componente em cada inicialização.
   // Se não houver histórico verificável, não publica às cegas e evita duplicações.
@@ -154,7 +157,6 @@ async function discoverGuildChannels(guild) {
   const changes = {};
   const messageKeys = {
     supportPanelChannelId: { message: 'supportPanelMessageId', version: 'supportPanelVersion' },
-    shopPanelChannelId: { message: 'shopPanelMessageId', version: 'shopPanelVersion' },
   };
 
   const channelKeys = [
