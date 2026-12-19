@@ -27,13 +27,31 @@ test('descobre automaticamente os quatro canais padrão sem capturar categorias'
   });
 });
 
-test('reconhece uma mensagem de painel do próprio bot sem precisar editá-la', () => {
+test('reconhece painel Components V2 mesmo com o menu aninhado no container', () => {
   const message = {
     id: 'msg-1',
     author: { id: 'bot-1' },
-    components: [{ components: [{ customId: 'shop:catalog' }] }]
+    components: [{
+      type: 17,
+      components: [{
+        type: 1,
+        components: [{
+          type: 3,
+          data: { custom_id: 'shop:select:0' }
+        }]
+      }]
+    }]
   };
   assert.equal(messageHasPanel(message, 'shop:catalog', 'bot-1'), true);
   assert.equal(messageHasPanel(message, 'support:select', 'bot-1'), false);
   assert.equal(messageHasPanel(message, 'shop:catalog', 'other-bot'), false);
+});
+
+test('não reconhece controles de outra mensagem nem mensagem de outro autor', () => {
+  const message = {
+    author: { id: 'bot-1' },
+    components: [{ components: [{ customId: 'support:select' }] }]
+  };
+  assert.equal(messageHasPanel(message, 'support:select', 'bot-1'), true);
+  assert.equal(messageHasPanel({ ...message, author: { id: 'user-1' } }, 'support:select', 'bot-1'), false);
 });
