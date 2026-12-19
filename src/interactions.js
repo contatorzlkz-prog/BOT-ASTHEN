@@ -57,7 +57,7 @@ import { archiveAndDeleteTicket, createPrivateTicket } from './tickets.js';
 import { CONFIG } from './config.js';
 import { deliverKit, getBridgeJob, getBridgeStatus } from './bridge.js';
 
-import { getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
+import { getSupabaseStatus, getWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -129,7 +129,23 @@ function makeKitAdminComponents(kits, page = 0) {
   return components;
 }
 
-async function withCurrentStock(guildId, kits) { return kits; }
+async function withCurrentStock(guildId, kits) {
+  const snapshot = await getWeeklyKitStock(guildId);
+  return kits.map(kit => {
+    if (isPermanentBackpackProduct(kit)) {
+      return { ...kit, weeklyLimit: null, weeklyRemaining: null };
+    }
+    const stock = snapshot.items?.[String(kit.id)] || {
+      limit: snapshot.limit || 10,
+      remaining: snapshot.limit || 10
+    };
+    return {
+      ...kit,
+      weeklyLimit: stock.limit,
+      weeklyRemaining: stock.remaining
+    };
+  });
+}
 
 function catalogPromptText(kits) { return kits.length ? CONFIG.shop.catalogPrompt : 'Loja em manutenção no momento.'; }
 function weeklyStockErrorMessage() { return 'A loja está temporariamente indisponível. Tente novamente em instantes.'; }
@@ -580,7 +596,17 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   if (updateExistingMessage) await interaction.deferUpdate();
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  const stockedKit = kit;
+  let stockedKit;
+  try {
+    stockedKit = (await withCurrentStock(interaction.guildId, [kit]))[0];
+  } catch (error) {
+    return interaction.editReply({ content: weeklyStockErrorMessage(error) });
+  }
+  if (!stockedKit || (!isPermanentBackpackProduct(stockedKit)
+      && Number.isFinite(Number(stockedKit.weeklyRemaining))
+      && Number(stockedKit.weeklyRemaining) <= 0)) {
+    return interaction.editReply({ content: 'Este kit esgotou o limite semanal. Atualize a loja para consultar a disponibilidade.' });
+  }
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
   if (existing) {
