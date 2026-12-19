@@ -950,7 +950,8 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       interaction.user,
       orderKit,
       minecraftNick,
-      draft.platform
+      draft.platform,
+      interaction.client
     );
 
     deletePurchaseDraft(interaction.guildId, interaction.user.id);
