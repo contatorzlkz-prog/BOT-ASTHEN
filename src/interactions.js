@@ -2345,7 +2345,9 @@ export async function synchronizeOpenOrderStaffPanels(client) {
       }
     }
     try {
-      const panelUpdated = await refreshOrderStaffPanel(guild, ticket, { state, detail, retryMode });
+      const panelUpdated = ticket.orderStatus === 'pending' && ticket.receiptReceivedAt
+        ? await ensureOrderStaffPanel(guild, ticket, { state, detail, retryMode })
+        : await refreshOrderStaffPanel(guild, ticket, { state, detail, retryMode });
       if (panelUpdated) {
         updated += 1;
         if (ticket.orderStatus === 'pending' && ticket.staffPanelPending === true) {
