@@ -2117,7 +2117,7 @@ async function submitOrderReason(interaction, action, ticketId) {
       receiptRequestReason: reason,
       receiptRequestAt: new Date().toISOString()
     });
-    await channel.send('⚠️ A equipe precisa de um novo comprovante. Motivo: ' + reason + '\\nEnvie uma imagem ou PDF neste ticket. O prazo de expiração inicial não será reiniciado.');
+    await channel.send('⚠️ A equipe precisa de um novo comprovante. Motivo: ' + reason + '\nEnvie uma imagem ou PDF neste ticket. O prazo de expiração inicial não será reiniciado.');
     await refreshOrderStaffPanel(guild, getTicket(ticketId), { state: 'pending', detail: 'Novo comprovante solicitado: ' + reason });
     return interaction.editReply({ content: 'Solicitação enviada ao comprador. O ticket permanece aberto.' });
   }
@@ -2130,7 +2130,7 @@ async function submitOrderReason(interaction, action, ticketId) {
       rejectedBy: interaction.user.id,
       rejectedAt: new Date().toISOString()
     });
-    await channel.send('⚠️ **Pedido recusado.**\\nMotivo: ' + reason + '\\nSe precisar de esclarecimentos, responda neste ticket.');
+    await channel.send('⚠️ **Pedido recusado.**\nMotivo: ' + reason + '\nSe precisar de esclarecimentos, responda neste ticket.');
     await refreshOrderStaffPanel(guild, getTicket(ticketId), { state: 'rejected', detail: 'Pedido recusado: ' + reason });
     return interaction.editReply({ content: 'Pedido recusado e comprador notificado. O ticket continua aberto para atendimento.' });
   }
@@ -2229,6 +2229,8 @@ export async function handleInteraction(interaction) {
   }
 
   if (interaction.isModalSubmit()) {
+    if (interaction.customId.startsWith('order:request-print-reason:')) return submitOrderReason(interaction, 'request-print', interaction.customId.split(':').at(-1));
+    if (interaction.customId.startsWith('order:reject-reason:')) return submitOrderReason(interaction, 'reject', interaction.customId.split(':').at(-1));
     if (interaction.customId.startsWith('shop:nick-submit:')) {
       return handleShopNickSubmit(interaction, interaction.customId.split(':').at(-1));
     }
