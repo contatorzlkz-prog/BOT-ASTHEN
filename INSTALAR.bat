@@ -60,7 +60,7 @@ if errorlevel 1 goto npm_missing
 
 echo.
 echo Instalando dependencias do COIN BOT...
-call npm ci --no-audit --no-fund
+call npm ci --no-audit --no-fund --progress=true --fetch-retries=2 --fetch-timeout=60000 --loglevel=notice
 if errorlevel 1 goto deps_failed
 
 if not exist data mkdir data
