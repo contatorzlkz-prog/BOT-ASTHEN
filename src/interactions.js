@@ -1326,7 +1326,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
 
   const player = getInteractionPlayerRegistration(interaction);
   const minecraftNick = String(draft.minecraftNick || player?.minecraft_nick || '').trim();
-  if (!options.nickSubmitted) return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision, minecraftNick));
+  if (!options.nickSubmitted) return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
 
   const lockKey = interaction.guildId + ':' + interaction.user.id;
   if (purchaseCreationInFlight.has(lockKey)) {
