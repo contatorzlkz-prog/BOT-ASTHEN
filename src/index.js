@@ -6,7 +6,7 @@ import { flushSupabaseSync, getNextBrasiliaSundayAt, getSupabaseStatus, getWeekl
 import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
-import { handleInteraction, handleCentralAction, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
+import { handleInteraction, handleCentralAction, handleShopReceiptMessage, recoverShopPaymentTimers, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
 import { discoverStandardChannels, messageHasPanel } from './channel-discovery.js';
 import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from './bridge.js';
 import { startManagerStatusPublisher } from './manager-status.js';
@@ -794,11 +794,19 @@ async function main() {
         console.error('[Coin Bot Nick] Não foi possível sincronizar os nicks de ' + guild.name + ':', error.message);
       }
     }
-    stopWeeklyShopRefresh = scheduleWeeklyShopRefresh(readyClient);
+    await recoverShopPaymentTimers(readyClient);
     stopMaintenance = startMaintenance(readyClient);
     await measureSlowTask('recuperação de notificações pendentes', () => retryPendingTicketNotifications(readyClient));
     await measureSlowTask('identificação dos painéis internos de pedidos', () => synchronizeOpenOrderStaffPanels(readyClient));
     if (bridgeServer) await measureSlowTask('retomada de entregas aprovadas', () => recoverApprovedDeliveries(readyClient));
+  });
+
+  client.on(Events.MessageCreate, async message => {
+    try {
+      await handleShopReceiptMessage(message);
+    } catch (error) {
+      console.error('[COIN MC] Falha ao processar anexo de comprovante:', error.message);
+    }
   });
 
   client.on(Events.GuildMemberAdd, async member => {
