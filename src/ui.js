@@ -356,7 +356,7 @@ export function makeKitPreviewEmbed(kit) {
 export function makeKitPreviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:platform:bedrock:' + revision).setLabel('Selecionar kit').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('shop:kit-confirm:' + revision).setLabel('Selecionar kit').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
   );
@@ -396,7 +396,7 @@ export function makePurchaseReviewEmbed(draft) {
     fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
   }
   if (draft.minecraftNick) {
-    fields.push({ name: 'Nick Minecraft', value: displayMinecraftNick(draft.minecraftNick, draft.platform), inline: true });
+    fields.push({ name: 'Nick Bedrock', value: displayMinecraftNick(draft.minecraftNick), inline: true });
   }
   fields.push({ name: 'Edição', value: 'Minecraft Bedrock', inline: true });
 
@@ -708,7 +708,7 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
     .addFields(
       { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
       { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
-      { name: 'Nick Minecraft', value: String(ticket.minecraftNick || '—'), inline: true },
+      { name: 'Nick Bedrock', value: String(ticket.minecraftNick || '—'), inline: true },
       { name: 'Pagamento', value: statusLabels[ticket.orderStatus] || String(ticket.orderStatus || 'Pendente'), inline: true },
       { name: 'Entrega', value: statusLabels[state] || state, inline: true },
       ...(ticket.couponCode ? [{ name: 'Cupom', value: String(ticket.couponCode), inline: true }] : [])
