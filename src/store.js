@@ -103,6 +103,7 @@ function defaultGuildConfig() {
 function ensureGuildConfig(guildId) {
   if (!state.guilds[guildId]) state.guilds[guildId] = defaultGuildConfig();
   const config = state.guilds[guildId];
+  delete config.logsChannelId;
   const defaults = defaultGuildConfig();
   let migratedLegacyPermissions = false;
   const legacyStaffRoleId = String(config.staffRoleId || '').trim();
