@@ -469,8 +469,8 @@ export function makePurchaseReviewEmbed(draft) {
 export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Finalizar compra').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Comprar').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Voltar').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
   );
 }
@@ -580,11 +580,11 @@ export function makeOrderControls(ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('order:approve' + suffix)
-      .setLabel('Aprovar pagamento')
+      .setLabel('Aprovar')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('order:reject' + suffix)
-      .setLabel('Recusar pedido')
+      .setLabel('Recusar')
       .setStyle(ButtonStyle.Danger)
   );
 }
@@ -700,8 +700,24 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
       { name: 'Pagamento', value: statusLabels[ticket.orderStatus] || String(ticket.orderStatus || 'Pendente'), inline: true },
       { name: 'Entrega', value: statusLabels[state] || state, inline: true },
     )
+    .addFields({
+      name: 'Linha do tempo',
+      value: [
+        ticket.createdAt ? new Date(ticket.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' Aberto' : null,
+        ticket.receiptReceivedAt ? new Date(ticket.receiptReceivedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' Comprovante' : null
+      ].filter(Boolean).join(' • ') || '—',
+      inline: false
+    })
     .setFooter({ text: 'Pedido ' + String(ticket.channelId || 'sem ID') })
     .setTimestamp();
+  if (ticket.receiptUrl && /^https:\/\//i.test(ticket.receiptUrl)) {
+    if (/\.(?:png|jpe?g|gif|webp)(?:\?|$)/i.test(ticket.receiptUrl)) {
+      embed.setImage(ticket.receiptUrl);
+    } else {
+      embed.addFields({ name: 'Comprovante', value: '[Abrir comprovante](' + ticket.receiptUrl + ')', inline: false });
+    }
+  }
+  return embed;
 }
 
 export function makeOrderStaffControls(
