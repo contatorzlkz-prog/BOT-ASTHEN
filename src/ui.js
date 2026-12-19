@@ -213,7 +213,7 @@ export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], p
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('## ' + emojiText(cart) + ' LOJA DE KITS'),
       new TextDisplayBuilder().setContent(
-        'Escolha um kit para consultar seu conteúdo, valor e disponibilidade.\\n' +
+        'Escolha um kit para consultar seu conteúdo, valor e disponibilidade.\n' +
         'A seleção não gera cobrança; você poderá revisar os dados antes de iniciar o pedido.'
       )
     )
@@ -474,8 +474,8 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const key = getPixKey();
   const cents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
   const description =
-    'Realize o pagamento via Pix e envie o comprovante em imagem ou PDF neste ticket.\\n\\n' +
-    '**Chave Pix**\\n```' + key + '```\\n' +
+    'Realize o pagamento via Pix e envie o comprovante em imagem ou PDF neste ticket.\n\n' +
+    '**Chave Pix**\n```' + key + '```\n' +
     '**Prazo para envio:** 20 minutos.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
