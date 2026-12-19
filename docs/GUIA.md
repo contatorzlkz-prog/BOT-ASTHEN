@@ -22,7 +22,7 @@ bash linux/start-linux.sh
 
 Não compartilhe o arquivo `.env` nem os segredos da instalação.
 
-Na configuração do arquivo `.env`, preencha `PIX_KEY` com a chave Pix que receberá os pagamentos. O bot não possui chave Pix padrão; sem essa variável, a mensagem de pagamento não será gerada. O QR Pix é montado com o valor do kit.
+A chave Pix da loja já fica definida no código e não precisa ser preenchida no `.env`. O QR Pix é montado com essa chave fixa e o valor do kit.
 
 ## 2. Preparação manual do Discord
 
@@ -94,13 +94,7 @@ Não existe canal separado de logs e não há limite semanal de 10 unidades. O K
 
 ## 6. Configuração de pagamento e permissões
 
-Configure no arquivo `.env`:
-
-```env
-PIX_KEY=sua-chave-pix
-```
-
-A chave não possui valor padrão no código. O QR Pix é montado com a chave configurada e o valor do kit. O QR é renderizado por um serviço externo de geração de imagem; não coloque dados além da chave Pix e do valor do pedido no payload.
+A chave Pix utilizada pela loja é fixa no código (`src/pix.js`) e corresponde ao e-mail da Key Bytes. Não adicione `PIX_KEY` ao `.env`. O QR Pix é montado com essa chave e o valor do kit; a imagem é renderizada por um serviço externo de geração de QR.
 
 No Discord Developer Portal, habilite o intent privilegiado **Message Content Intent** para que o bot receba os anexos enviados nos tickets. O bot também precisa de permissões para ler histórico, visualizar canais privados, enviar mensagens, anexar arquivos, incorporar links e gerenciar canais.
 
