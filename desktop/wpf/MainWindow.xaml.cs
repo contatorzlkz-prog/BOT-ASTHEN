@@ -117,7 +117,7 @@ namespace AsthenCentral
             try
             {
                 await service.PrepareAsync();
-                AppendActivity("Central Asthen pronto.");
+                AppendActivity("Central COIN pronto.");
             }
             catch (Exception error)
             {
@@ -135,7 +135,7 @@ namespace AsthenCentral
             if (startHidden)
             {
                 Hide();
-                tray.ShowBalloonTip(1600, "Central Asthen", "Central Asthen ativo na bandeja.", Forms.ToolTipIcon.Info);
+                tray.ShowBalloonTip(1600, "Central COIN", "Central COIN ativo na bandeja.", Forms.ToolTipIcon.Info);
                 try { await service.StartBotAsync(); }
                 catch (Exception error) { ShowToast(error.Message); }
             }
@@ -149,7 +149,7 @@ namespace AsthenCentral
         {
             Forms.NotifyIcon icon = new Forms.NotifyIcon
             {
-                Text = "Central Asthen",
+                Text = "Central COIN",
                 Visible = true
             };
             try { icon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath) ?? System.Drawing.SystemIcons.Application; }
@@ -219,13 +219,13 @@ namespace AsthenCentral
                 };
                 header.Children.Add(mark);
                 StackPanel identity = new StackPanel { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                identity.Children.Add(new TextBlock { Text = "Central Asthen", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+                identity.Children.Add(new TextBlock { Text = "Central COIN", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
                 identity.Children.Add(new TextBlock { Text = snapshot != null && snapshot.DiscordOnline ? "Bot conectado" : "Gerenciador do bot", FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(160, 202, 231)), Margin = new Thickness(0, 2, 0, 0) });
                 Grid.SetColumn(identity, 1);
                 header.Children.Add(identity);
                 stack.Children.Add(header);
 
-                stack.Children.Add(CreateTrayMenuItem("Abrir Central Asthen", "▣", () =>
+                stack.Children.Add(CreateTrayMenuItem("Abrir Central COIN", "▣", () =>
                 {
                     menu.Close();
                     RestoreFromTray();
@@ -428,7 +428,7 @@ namespace AsthenCentral
         private void HideToTray()
         {
             Hide();
-            tray.ShowBalloonTip(1000, "Central Asthen", "Central Asthen continua na bandeja.", Forms.ToolTipIcon.Info);
+            tray.ShowBalloonTip(1000, "Central COIN", "Central COIN continua na bandeja.", Forms.ToolTipIcon.Info);
         }
 
         private async Task ExitApplicationAsync()
@@ -789,7 +789,7 @@ namespace AsthenCentral
                 || message.IndexOf("Error [ERR_", StringComparison.OrdinalIgnoreCase) >= 0
                 || message.StartsWith("at ", StringComparison.OrdinalIgnoreCase)))
                 level = "ERROR";
-            if (source.Equals("ASTHEN BOT", StringComparison.OrdinalIgnoreCase)) source = "BOT";
+            if (source.Equals("COIN BOT", StringComparison.OrdinalIgnoreCase)) source = "BOT";
             message = message.Replace("\t", " ").Trim();
             if (message.Length > 420) message = message.Substring(0, 417) + "...";
 
@@ -816,7 +816,7 @@ namespace AsthenCentral
 
         private void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show("Apagar os logs locais do Central Asthen e do bot?", "Limpar logs",
+            if (MessageBox.Show("Apagar os logs locais do Central COIN e do bot?", "Limpar logs",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             try
             {
@@ -940,7 +940,7 @@ namespace AsthenCentral
         private void UpdateServerState()
         {
             bool online = serverProcess != null && !serverProcess.HasExited;
-            string state = online ? "Online · processo iniciado pelo Central Asthen" : "Offline · início manual";
+            string state = online ? "Online · processo iniciado pelo Central COIN" : "Offline · início manual";
             if (ServerStateLabel != null) ServerStateLabel.Text = state;
             if (OverviewServerState != null) OverviewServerState.Text = state;
             if (ServerJavaLabel != null)
@@ -975,7 +975,7 @@ namespace AsthenCentral
         }
         private void SendServerCommand_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)throw new InvalidOperationException("Servidor offline.");string cmd=ServerCommandBox.Text.Trim();if(cmd.Length==0||cmd.Contains("\\n")||cmd.Contains("\\r"))return;serverProcess.StandardInput.WriteLine(cmd);ServerCommandBox.Clear();}catch(Exception ex){ShowToast(ex.Message);}}
         private void ServerCommand_KeyDown(object sender,KeyEventArgs e){if(e.Key==Key.Enter){SendServerCommand_Click(sender,e);e.Handled=true;}}
-        private async void StopServer_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)return;if(MessageBox.Show("Enviar stop para salvar o mundo e encerrar?","Central Asthen",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;serverProcess.StandardInput.WriteLine("stop");await Task.Run(()=>serverProcess.WaitForExit(90000));UpdateServerState();}catch(Exception ex){ShowToast(ex.Message);}}
+        private async void StopServer_Click(object sender,RoutedEventArgs e){try{if(serverProcess==null||serverProcess.HasExited)return;if(MessageBox.Show("Enviar stop para salvar o mundo e encerrar?","Central COIN",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;serverProcess.StandardInput.WriteLine("stop");await Task.Run(()=>serverProcess.WaitForExit(90000));UpdateServerState();}catch(Exception ex){ShowToast(ex.Message);}}
 
         private async void StartBot_Click(object sender, RoutedEventArgs e)
         {
@@ -984,7 +984,7 @@ namespace AsthenCentral
 
         private async void StopBot_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult confirm = MessageBox.Show("Parar o ASTHEN BOT neste computador?", "Central Asthen",
+            MessageBoxResult confirm = MessageBox.Show("Parar o COIN BOT neste computador?", "Central COIN",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
             await RunUiAction(() => service.StopBotAsync(), "Bot parado.");
@@ -1094,7 +1094,7 @@ namespace AsthenCentral
         {
             using (Forms.FolderBrowserDialog dialog = new Forms.FolderBrowserDialog())
             {
-                dialog.Description = "Selecione a pasta raiz do ASTHEN BOT";
+                dialog.Description = "Selecione a pasta raiz do COIN BOT";
                 dialog.SelectedPath = service.BotPath;
                 if (dialog.ShowDialog() != Forms.DialogResult.OK) return;
                 try
@@ -1177,7 +1177,7 @@ namespace AsthenCentral
         {
             if (botUpdate == null) return;
             MessageBoxResult confirm = MessageBox.Show(
-                "Atualizar o ASTHEN BOT? O .env, data, backups e plugins serão preservados.",
+                "Atualizar o COIN BOT? O .env, data, backups e plugins serão preservados.",
                 "Atualizar bot", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
             await RunUiAction(() => service.InstallBotUpdateAsync(botUpdate), "Bot atualizado.");
@@ -1188,8 +1188,8 @@ namespace AsthenCentral
         {
             if (appUpdate == null || !appUpdate.Available || actionBusy) return;
             MessageBoxResult confirm = MessageBox.Show(
-                "Baixar e instalar o Central Asthen (build " + appUpdate.Latest + ")? O instalador verifica o SHA-256 e preserva os dados do bot.",
-                "Atualizar Central Asthen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                "Baixar e instalar o Central COIN (build " + appUpdate.Latest + ")? O instalador verifica o SHA-256 e preserva os dados do bot.",
+                "Atualizar Central COIN", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
             actionBusy = true;
             AppUpdateButton.IsEnabled = false;
@@ -1200,8 +1200,8 @@ namespace AsthenCentral
             }
             catch (Exception error)
             {
-                ShowToast("Falha ao baixar o Central Asthen: " + error.Message);
-                AppendActivity("Download do Central Asthen não concluído: " + error.Message);
+                ShowToast("Falha ao baixar o Central COIN: " + error.Message);
+                AppendActivity("Download do Central COIN não concluído: " + error.Message);
                 actionBusy = false;
                 Cursor = Cursors.Arrow;
                 UpdateUpdateButtons();
