@@ -12,28 +12,6 @@ export const commandDefinitions = [
 
 
   administratorOnly(new SlashCommandBuilder()
-    .setName('cupom')
-    .setDescription('Abre o painel para criar, consultar e excluir cupons da loja.')),
-
-
-
-  administratorOnly(new SlashCommandBuilder()
-    .setName('videos')
-    .setDescription('Publica vídeos nas novidades do ASTHEN.')
-    .addSubcommand(subcommand => subcommand
-      .setName('publicar')
-      .setDescription('Publica um vídeo no canal de novidades.')
-      .addStringOption(option => option
-        .setName('link')
-        .setDescription('Link completo do vídeo no TikTok.')
-        .setMaxLength(2048)
-        .setRequired(true))
-      .addAttachmentOption(option => option
-        .setName('frame')
-        .setDescription('Imagem opcional para a capa da publicação.')
-        .setRequired(false)))),
-
-  administratorOnly(new SlashCommandBuilder()
     .setName('backup')
     .setDescription('Consulta e cria cópias de segurança do ASTHEN.')
     .addSubcommand(subcommand => subcommand
