@@ -104,9 +104,7 @@ function canBuyKit(kit) {
     && kit?.pluginForSale === true
     && kit?.forSale === true
     && Number.isSafeInteger(kit?.priceCents)
-    && kit.priceCents > 0
-    && (isPermanentBackpackProduct(kit)
-      || !(Number.isInteger(kit?.weeklyRemaining) && kit.weeklyRemaining <= 0));
+    && kit.priceCents > 0;
 }
 
 export function filterAvailableShopKits(kits = []) {
