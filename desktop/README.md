@@ -1,33 +1,28 @@
-# Central Asthen
+# Central COIN
 
-Aplicativo desktop Windows em **C# WPF/XAML e .NET Framework 4.8**. A interface usa janela redimensionável, barra de título nativa personalizada, ícones vetoriais, transições curtas, menu de bandeja azul translúcido com blur do compositor do Windows e logs estruturados. Sem Chromium, WebView ou WebGL.
+Aplicativo desktop nativo para Windows, escrito em **Rust + egui**. A interface não usa HTML, CSS, JavaScript, WebView, Electron, WPF ou .NET.
 
-## Operação
+## Interface
 
-- Visão geral do Discord, Minecraft Bedrock e Supabase.
-- Gráficos do processo Node.js e métricas reais de tickets e pedidos.
-- Lista de pedidos com aprovação/recusa e lista de suporte com fechamento e transcrição.
-- Atividade organizada por horário, nível, origem e mensagem.
-- Atualizações de app e bot separadas, com SHA-256 antes da instalação.
+- Identidade COIN MC em preto e amarelo-ouro.
+- Símbolo de moeda circular em pixel art, desenhado nativamente.
+- Painel dividido entre COIN BOT e servidor Minecraft.
+- Monitoramento de RAM e CPU por processo e do uso geral do sistema.
+- Detecção automática de processos locais, sem depender de internet.
+- Páginas de visão geral, serviços, atividade e configurações.
 
-Os tickets vêm do heartbeat `asthen_runtime_presence`. Quando o processo local está gerenciado pela Central e uma versão antiga não publica o resumo, a Central pode usar `data/state.json`. Para acompanhar um host remoto, o COIN BOT desse host precisa estar na versão 2.25.31 ou posterior.
+## Integração local
 
-As ações de aprovação/recusa/fechamento só ficam disponíveis quando o bot está gerenciado localmente pela Central e o Discord está conectado. Elas usam as rotinas internas do bot para manter estoque, entrega, logs e transcrição coerentes.
+A Central procura o COIN BOT nos diretórios conhecidos e permite selecionar outra pasta. O servidor Minecraft pode ser configurado selecionando uma pasta que contenha `bedrock_server.exe` ou `server.jar`.
 
-## Dados
+Quando ambos estão na mesma máquina, a Central detecta os processos automaticamente. A Central só encerra processos iniciados por ela; processos externos são monitorados sem encerramento forçado.
 
-A Central mantém `.env`, `data`, `backups`, plugins e logs na pasta do bot. O `INICIAR.bat` continua independente e pode iniciar o bot pelo CMD.
+Os dados de configuração ficam em `%LOCALAPPDATA%\COIN MC\central.json`. O pacote de bot é instalado em `%LOCALAPPDATA%\br.com.asthen.central\bot`, preservando os dados locais fora do pacote do aplicativo.
 
 ## Build
 
-O workflow `.github/workflows/central-windows.yml` prepara o runtime Node.js e as dependências, compila `desktop/wpf/ASTHEN-CENTRAL-WPF.csproj`, cria o instalador Inno Setup e publica o SHA-256.
-
-Para preparar localmente:
-
 ```powershell
-node desktop/wpf/scripts/set-version.mjs
-node desktop/wpf/scripts/prepare.mjs
-msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj -restore /p:Configuration=Release /p:Platform=x64
+cargo build --release --manifest-path desktop/coin-central/Cargo.toml
 ```
 
-O script sincroniza a versão a partir de `desktop/CENTRAL_VERSION.txt`. O app usa manifestos separados para atualizações da Central e do bot.
+O workflow `.github/workflows/central-windows.yml` prepara o runtime do bot, compila a Central em Rust e gera o instalador Windows.
