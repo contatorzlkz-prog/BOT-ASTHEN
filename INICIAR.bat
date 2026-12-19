@@ -5,16 +5,21 @@ cd /d "%~dp0"
 if not defined ASTHEN_DATA_DIR set "ASTHEN_DATA_DIR=%CD%\data"
 if not defined ASTHEN_BACKUP_DIR set "ASTHEN_BACKUP_DIR=%CD%\backups"
 title COIN BOT
+
+rem Prioriza Node instalado pelo instalador, evitando versoes antigas no PATH.
+set "PATH=%ProgramFiles%\nodejs;%LocalAppData%\Programs\nodejs;%PATH%"
 set "NODE_EXE="
 if exist "%~dp0node.exe" set "NODE_EXE=%~dp0node.exe"
 if not defined NODE_EXE (
   for /f "delims=" %%N in ('where node 2^>nul') do if not defined NODE_EXE set "NODE_EXE=%%N"
 )
 if not defined NODE_EXE goto need_install
-"%NODE_EXE%" -e "process.exit(Number(process.versions.node.split('.')[0]) >=22?0:1)" >nul 2>nul
+
+"%NODE_EXE%" -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)" >nul 2>nul
 if errorlevel 1 goto old_node
 if not exist node_modules goto need_install
 if not exist ".env" goto need_install
+
 findstr /c:"COLOQUE_SEU_TOKEN_AQUI" ".env" >nul 2>nul
 if not errorlevel 1 goto need_token
 findstr /c:"COLOQUE_O_APPLICATION_ID_AQUI" ".env" >nul 2>nul
