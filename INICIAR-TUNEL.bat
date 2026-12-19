@@ -2,11 +2,11 @@
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
-title ASTHEN BOT - Tunel HTTPS
+title COIN BOT - Tunel HTTPS
 
 echo.
 echo ==========================================
-echo   ASTHEN BOT - TUNEL HTTPS PARA TESTES
+echo   COIN BOT - TUNEL HTTPS PARA TESTES
 echo ==========================================
 echo.
 echo Este script verifica o processo do bot e a resposta HTTP real da API.
