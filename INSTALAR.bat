@@ -76,7 +76,6 @@ if not exist ".env" (
   >> ".env" echo SUPABASE_SECRET_KEY=
   >> ".env" echo PIX_KEY=
   >> ".env" echo SUPABASE_TABLE=asthen_bot_state
-  >> ".env" echo ASTHEN_VERBOSE_LOGS=0
 )
 
 set "CENTRAL_LINK_DIR=%LOCALAPPDATA%\ASTHEN Central"
