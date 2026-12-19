@@ -474,7 +474,7 @@ async function handleKitStoreDeleteConfirm(interaction) {
   if (!updated) return interaction.editReply({ content: 'Não foi possível retirar o kit da loja.', embeds: [], components: [] });
   const refreshed = await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
   return interaction.editReply({
-    content: 'Kit retirado da loja do Discord. Ele continua cadastrado no Minecraft/Plugin-ASTHEN e pode ser recolocado pelo menu de edição.' + shopPanelRefreshNotice(refreshed),
+    content: 'Kit retirado do catálogo. Ele continua cadastrado no servidor e pode ser recolocado pelo menu de edição.' + shopPanelRefreshNotice(refreshed),
     embeds: [makeKitPreviewEmbed(updated)],
     components: [makeKitEditFieldMenu(updated)]
   });
@@ -761,7 +761,7 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
   const message = await channel.send({
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
-    components: [],
+    components: [makeCloseRow(channel.id)],
     allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
@@ -2056,7 +2056,7 @@ async function openSupportTicket(interaction, kind) {
   if (!result.alreadyOpen) {
     await result.channel.send({
       embeds: [makeSupportTicketEmbed(kind, interaction.user, player?.minecraft_nick || '')],
-      components: [makeCloseRow()],
+      components: [makeCloseRow(result.channel.id)],
       allowedMentions: { users: [interaction.user.id], roles: [] }
     });
   }
