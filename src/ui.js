@@ -453,7 +453,6 @@ export function makePurchaseReviewControls(draft) {
       .setStyle(ButtonStyle.Secondary)
   );
 }
-export function makePlatformControls(draft) { return [makePurchaseReviewControls(draft)]; }
 
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = null }) {
@@ -567,14 +566,6 @@ export function makeDeliveryPlatformControls() {
   );
 }
 
-export function makePixCopyControls() {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('pix:copy')
-      .setLabel('Ver chave Pix')
-      .setStyle(ButtonStyle.Secondary)
-  );
-}
 
 export function makeOrderControls(ticketId = '') {
   const suffix = ticketId ? ':' + ticketId : '';
