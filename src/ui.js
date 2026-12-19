@@ -188,7 +188,7 @@ export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], p
       '3. Um ticket privado será aberto com os dados do pedido e as instruções de pagamento.\n' +
       '4. Envie o comprovante no ticket e aguarde a conferência da equipe.\n\n' +
       '**Estoque e entrega**\n' +
-      'Limite de 10 unidades por semana para kits comuns, com renovação aos domingos às 00h (Brasília). A reserva acontece após a aprovação do pagamento. A Mochila é permanente e pode ser adquirida uma única vez por jogador, com verificação pelo servidor.\n\n' +
+      'limite de 10 unidades por semana para kits comuns, com renovação aos domingos às 00h (Brasília). A reserva acontece após a aprovação do pagamento. A Mochila é permanente e pode ser adquirida uma única vez por jogador, com verificação pelo servidor.\n\n' +
       'Nenhum pagamento é solicitado nesta etapa. Selecione um kit abaixo para começar.'
     );
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
