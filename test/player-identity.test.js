@@ -76,8 +76,8 @@ test('nick só é salvo quando enviado no pedido e sincroniza o apelido Discord'
   assert.equal(getPlayerRegistration(member.id, member.guild.id).minecraft_nick, 'Player_MC');
   assert.equal(findPlayerRegistrationByNick('player_mc', member.guild.id).discord_id, member.id);
   assert.equal(getPlayerRegistration(member.id, member.guild.id).platform, 'bedrock');
-  assert.deepEqual(member.nicknameCalls, ['+Player_MC']);
-  assert.equal(member.nickname, '+Player_MC');
+  assert.deepEqual(member.nicknameCalls, ['Player_MC']);
+  assert.equal(member.nickname, 'Player_MC');
   assert.deepEqual(result.sync.errors, []);
 });
 
@@ -91,7 +91,7 @@ test('o mesmo jogador pode atualizar seu nick salvo sem criar outro registro', a
   assert.equal(second.record.minecraft_nick, 'Player_New');
   assert.equal(second.record.created_at, first.record.created_at);
   assert.equal(getPlayerRegistration(member.id, member.guild.id).minecraft_nick, 'Player_New');
-  assert.deepEqual(member.nicknameCalls, ['+Player_Old', '+Player_New']);
+  assert.deepEqual(member.nicknameCalls, ['Player_Old', 'Player_New']);
 });
 
 test('o nick de outra conta não pode ser usado no mesmo servidor', () => {
@@ -118,16 +118,13 @@ test('a falha ao mudar apelido não apaga o nick já salvo', async () => {
   assert.deepEqual(member.nicknameCalls, []);
 });
 
-test('Java mantém o apelido sem prefixo e reconcilia com a mesma plataforma salva', async () => {
+test('o fluxo Bedrock normaliza prefixos antigos e nunca aplica prefixo ao apelido', async () => {
   const member = makeMember('100000000000000206', '200000000000000206');
-  const result = await saveMinecraftIdentityForMember(member, 'JavaPlayer', 'loja', 'java');
-
-  assert.equal(result.record.platform, 'java');
-  assert.deepEqual(member.nicknameCalls, ['JavaPlayer']);
-  member.nickname = 'OutroNome';
-  member.displayName = 'OutroNome';
-  await reconcileMinecraftIdentity(member);
-  assert.deepEqual(member.nicknameCalls, ['JavaPlayer', 'JavaPlayer']);
+  const result = await saveMinecraftIdentityForMember(member, '+BedrockPlayer', 'loja', 'bedrock');
+  assert.equal(result.record.platform, 'bedrock');
+  assert.equal(result.record.minecraft_nick, 'BedrockPlayer');
+  assert.deepEqual(member.nicknameCalls, ['BedrockPlayer']);
+  assert.equal(formatMinecraftNickname('++BedrockPlayer', 'bedrock'), 'BedrockPlayer');
 });
 
 test('prefixo Bedrock é normalizado e Java permanece sem prefixo', () => {
