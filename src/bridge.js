@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import bridgeModule from '../bot-integration/asthen-bridge.js';
+import bridgeModule from '../bot-integration/coin-bridge.js';
 
 const { startBridge: createBridge } = bridgeModule;
 let bridgeInstance = null;
