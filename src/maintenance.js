@@ -201,7 +201,7 @@ export function assertBotStopped(dataDir = getStoreDataDir()) {
     throw new Error('O arquivo data/asthen.pid está ilegível. Confira se o bot está fechado antes de removê-lo manualmente.');
   }
   if (processIsAlive(Number(lock.pid))) {
-    throw new Error('O ASTHEN BOT ainda está em execução (PID ' + lock.pid + '). Feche o bot antes de restaurar.');
+    throw new Error('O COIN BOT ainda está em execução (PID ' + lock.pid + '). Feche o bot antes de restaurar.');
   }
   fs.rmSync(lockPath, { force: true });
   return true;
@@ -214,7 +214,7 @@ export function acquireRuntimeLock(dataDir = getStoreDataDir()) {
     let previous;
     try { previous = JSON.parse(fs.readFileSync(lockPath, 'utf8')); } catch {}
     if (processIsAlive(Number(previous?.pid))) {
-      throw new Error('Já existe um ASTHEN BOT em execução (PID ' + previous.pid + '). Não inicie uma segunda cópia.');
+      throw new Error('Já existe uma cópia do COIN BOT em execução (PID ' + previous.pid + '). Não inicie uma segunda cópia.');
     }
     fs.rmSync(lockPath, { force: true });
   }
