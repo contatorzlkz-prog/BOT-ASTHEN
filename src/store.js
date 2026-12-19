@@ -116,7 +116,7 @@ function ensureGuildConfig(guildId) {
   for (const [key, value] of Object.entries(defaults)) {
     if (!(key in config)) config[key] = value;
   }
-  if (!String(config.shopPanelChannelId || '').trim()) config.shopPanelChannelId = '1583868396041408632';
+  config.shopPanelChannelId = '1583868396041408632';
 
   if (!Array.isArray(config.kits)) config.kits = [];
   // Discard obsolete player-role settings. ASTHEN no longer grants or removes server roles.
