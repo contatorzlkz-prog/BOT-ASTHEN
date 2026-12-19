@@ -654,7 +654,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
     .setColor(hexToInt(color, 0xD5A11E))
     .setTitle(closed ? 'Pedido fechado sem resultado'
       : approved ? 'Pedido confirmado'
-        : alreadyOwned ? 'Mochila já possuída · compra cancelada'
+        : alreadyOwned ? 'Kit Keep já possuída · compra cancelada'
           : released ? 'Pedido cancelado / estornado'
             : 'Pedido recusado')
     .addFields(
@@ -747,7 +747,8 @@ export function makeOrderStaffControls(
     rows = [
       makeDeliveryRetryControls(retryMode, ticketId),
       makeManualDeliveryControls(ticketId),
-      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
+      makeOrderFinishButton(ticketId)
     ];
   } else if (state === 'approved' || state === 'processing') {
     rows = [makeOrderFinishButton(ticketId)];
