@@ -1,6 +1,6 @@
 {
   "name": "coin-discord-bot",
-  "version": "2.25.41",
+  "version": "2.25.42",
   "private": false,
   "type": "module",
   "description": "COIN BOT — atendimento, loja de kits e integração com Minecraft para o Coin MC.",
