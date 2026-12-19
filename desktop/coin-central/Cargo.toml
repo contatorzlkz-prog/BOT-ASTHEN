@@ -1,6 +1,6 @@
 [package]
 name = "central-coin"
-version = "2.25.52"
+version = "0.1.0"
 edition = "2021"
 description = "Central COIN — painel nativo do COIN MC"
 
