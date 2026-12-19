@@ -266,7 +266,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
       label: (displayKitName(kit) + ' — ' + String(kit.price || 'Consulte o valor')).slice(0, 100),
       value: String(kit.id)
     };
-    const emojiId = String(kit.emojiId || CONFIG.shop.kitEmojis?.[kit.id] || '').trim();
+    const emojiId = String(kit.emojiId || CONFIG.shop.kitEmojis?.[kit.id] || (isPermanentBackpackProduct(kit) ? CONFIG.shop.kitEmojis?.keep : '') || '').trim();
     if (/^\\d{17,20}$/.test(emojiId)) {
       option.emoji = { id: emojiId };
     }
