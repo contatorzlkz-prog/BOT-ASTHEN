@@ -10,7 +10,7 @@ test('cartão Pix compacto mantém QR, valor e nick sem campos repetidos', () =>
     platform: 'bedrock'
   }).toJSON();
 
-  assert.equal(data.title, 'Pagamento');
+  assert.equal(data.title, 'PAGAMENTO DO PEDIDO');
   assert.match(data.description, /comprovante/);
   assert.deepEqual(data.fields.map(field => field.name), ['Kit', 'Total', 'Nick Bedrock']);
   assert.equal(data.fields[0].value, 'Kit Neth OP');
