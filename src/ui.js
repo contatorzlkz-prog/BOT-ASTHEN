@@ -15,7 +15,7 @@ import {
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.28.0';
+export const PANEL_LAYOUT_VERSION = '2.29.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
@@ -159,7 +159,7 @@ export function makeSupportPanel() {
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('# ' + emoji('ticket') + ' COIN MC • CENTRAL DE TICKETS'),
+      new TextDisplayBuilder().setContent('# CENTRAL DE TICKETS'),
       new TextDisplayBuilder().setContent(
         'Compras & Kits, Ajuda no Servidor, problemas, denúncias e outros assuntos: selecione a categoria correspondente.'
       )
@@ -185,7 +185,7 @@ export function makeSupportPanel() {
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('COIN MC • Central de Tickets')
+      new TextDisplayBuilder().setContent('')
     );
 
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
