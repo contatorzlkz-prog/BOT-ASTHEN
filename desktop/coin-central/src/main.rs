@@ -8,7 +8,7 @@ use std::{
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
-use sysinfo::{Process, System};
+use sysinfo::{Process, ProcessesToUpdate, System};
 
 const BG: Color32 = Color32::from_rgb(10, 11, 12);
 const PANEL: Color32 = Color32::from_rgb(19, 20, 22);
@@ -83,7 +83,7 @@ impl CoinApp {
 
         let settings = load_settings();
         let mut app = Self {
-            system: System::new_all(),
+            system: System::new(),
             settings,
             page: Page::Overview,
             bot: ProcessInfo::default(),
@@ -142,7 +142,7 @@ impl CoinApp {
     }
 
     fn scan_processes(&mut self) {
-        self.system.refresh_all();
+        self.system.refresh_processes(ProcessesToUpdate::All, true);\n        self.system.refresh_cpu_all();\n        self.system.refresh_memory();
         self.bot = ProcessInfo::default();
         self.server = ProcessInfo::default();
         let bot_dir = self.settings.bot_dir.as_ref().map(|p| p.to_string_lossy().to_lowercase());
@@ -603,8 +603,8 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Central COIN")
-            .with_inner_size([1160.0, 760.0])
-            .with_min_inner_size([900.0, 620.0])
+            .with_inner_size([1120.0, 680.0])
+            .with_min_inner_size([900.0, 600.0])
             .with_icon(coin_icon()),
         vsync: true,
         ..Default::default()
