@@ -1,8 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.42.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.43.
 
 # Changelog
 
-## 2.25.42 — 19/12/2026 · Canal da loja
+## 2.25.43 — 19/12/2026 · Correção do canal da loja
+
+- Corrige o ID fixo usado diretamente na inicialização da Loja COIN MC; agora usa `1583868396041408632`.
+- A rotina de inicialização consulta o canal salvo/configurado, sem manter o ID antigo hardcoded.
+
+
+## 2.25.43 — 19/12/2026 · Canal da loja
 
 - Atualiza o canal fixo da Loja COIN MC para `1583868396041408632`.
 - Migra a configuração salva para o novo canal na inicialização, sem depender de reinstalação.
