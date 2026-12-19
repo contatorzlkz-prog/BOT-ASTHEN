@@ -28,7 +28,7 @@ test('anúncio público identifica comprador, nick Minecraft e kit sem expor pre
 
 test('controles internos são vinculados ao ticket de origem', () => {
   const id = '234567890123456789';
-  const rows = makeOrderStaffControls(id, 'failed', false, 'new', true);
+  const rows = makeOrderStaffControls(id, 'failed', 'new', true);
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.includes('delivery:retry:new:' + id));
   assert.ok(ids.includes('order:release-stock:' + id));
@@ -37,13 +37,13 @@ test('controles internos são vinculados ao ticket de origem', () => {
 });
 
 test('produto sem reserva não recebe ação de liberar estoque', () => {
-  const rows = makeOrderStaffControls('234567890123456789', 'failed', false, 'new', false);
+  const rows = makeOrderStaffControls('234567890123456789', 'failed', 'new', false);
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(!ids.some(id => id.startsWith('order:release-stock:')));
 });
 
 test('entrega pendente não oferece cancelamento de estoque prematuro', () => {
-  const rows = makeOrderStaffControls('234567890123456789', 'pending-delivery', false, 'new', true);
+  const rows = makeOrderStaffControls('234567890123456789', 'pending-delivery', 'new', true);
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.some(id => id.startsWith('delivery:confirm-manual:')));
   assert.ok(!ids.some(id => id.startsWith('order:release-stock:')));
@@ -53,7 +53,7 @@ test('entrega pendente não oferece cancelamento de estoque prematuro', () => {
 
 test('pedido entregue permite encerramento e estorno apenas quando existe reserva', () => {
   const id = '234567890123456789';
-  const rows = makeOrderStaffControls(id, 'delivered', false, 'new', true);
+  const rows = makeOrderStaffControls(id, 'delivered', 'new', true);
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.includes('order:release-stock:' + id));
   assert.ok(ids.includes('ticket:close:' + id));
