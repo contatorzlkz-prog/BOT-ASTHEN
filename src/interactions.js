@@ -56,7 +56,7 @@ import {
 import { archiveAndDeleteTicket, createPrivateTicket } from './tickets.js';
 import { CONFIG } from './config.js';
 import { deliverKit, getBridgeJob, getBridgeStatus } from './bridge.js';
-import { PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
+
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
@@ -757,39 +757,125 @@ async function switchPurchaseKit(interaction, requestedRevision) {
 }
 
 
-async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, platform) {
+const shopPaymentTimers = new Map();
+
+function clearShopPaymentTimer(channelId) {
+  const timer = shopPaymentTimers.get(String(channelId));
+  if (timer) clearTimeout(timer);
+  shopPaymentTimers.delete(String(channelId));
+}
+
+function scheduleShopPaymentExpiry(client, ticket) {
+  clearShopPaymentTimer(ticket.channelId);
+  if (ticket.type !== 'shop' || ticket.orderStatus !== 'awaiting_receipt' || ticket.receiptReceivedAt) return;
+  const expiresAt = Date.parse(ticket.paymentExpiresAt || '');
+  if (!Number.isFinite(expiresAt)) return;
+  const delay = Math.max(0, expiresAt - Date.now());
+  const timer = setTimeout(async () => {
+    shopPaymentTimers.delete(ticket.channelId);
+    const latest = getTicket(ticket.channelId);
+    if (!latest || latest.status !== 'open' || latest.orderStatus !== 'awaiting_receipt' || latest.receiptReceivedAt) return;
+    const guild = client.guilds.cache.get(latest.guildId) || await client.guilds.fetch(latest.guildId).catch(() => null);
+    const channel = guild?.channels?.cache?.get(latest.channelId) || await guild?.channels?.fetch(latest.channelId).catch(() => null);
+    if (!channel?.send) return;
+    updateTicket(latest.channelId, {
+      orderStatus: 'expired',
+      status: 'closed',
+      closedAt: new Date().toISOString(),
+      paymentExpiredAt: new Date().toISOString()
+    });
+    await channel.send('⌛ O prazo de 20 minutos terminou sem o envio de um comprovante. Este pedido foi encerrado. Você pode abrir outro pedido pela loja quando quiser.');
+    await archiveAndDeleteTicket({ channel, closedById: client.user.id, closeDelaySeconds: 0 }).catch(error => {
+      console.error('[COIN MC] Não foi possível encerrar pedido expirado:', error.message);
+    });
+  }, delay);
+  timer.unref?.();
+  shopPaymentTimers.set(ticket.channelId, timer);
+}
+
+export async function handleShopReceiptMessage(message) {
+  if (!message?.guild || message.author?.bot) return false;
+  const ticket = getTicket(message.channelId);
+  if (!ticket || ticket.type !== 'shop' || ticket.status !== 'open' || ticket.userId !== message.author.id
+      || ticket.orderStatus !== 'awaiting_receipt' || ticket.receiptReceivedAt) return false;
+  if (!message.attachments?.size) return false;
+  const attachment = message.attachments.first();
+  const contentType = String(attachment?.contentType || '').toLowerCase();
+  const filename = String(attachment?.name || '').toLowerCase();
+  const validImage = contentType.startsWith('image/') || /\\.(png|jpe?g|gif|webp|heic)$/i.test(filename);
+  const validPdf = contentType === 'application/pdf' || filename.endsWith('.pdf');
+  if (!validImage && !validPdf) {
+    await message.reply('Envie o comprovante como imagem ou PDF. O prazo de 20 minutos continua contando.');
+    return false;
+  }
+  clearShopPaymentTimer(ticket.channelId);
+  const receivedAt = new Date().toISOString();
+  const updated = updateTicket(ticket.channelId, {
+    orderStatus: 'pending',
+    paymentStatus: 'under_review',
+    receiptUrl: attachment.url,
+    receiptName: attachment.name || 'comprovante',
+    receiptContentType: contentType,
+    receiptReceivedAt: receivedAt,
+    paymentTimeline: [...(ticket.paymentTimeline || []), { event: 'receipt', at: receivedAt }]
+  }) || ticket;
+  try {
+    const panelCreated = await ensureOrderStaffPanel(message.guild, updated, {
+      state: 'pending',
+      detail: 'Comprovante recebido. Confira o arquivo anexado antes de aprovar ou solicitar outro.'
+    });
+    if (!panelCreated) {
+      await message.reply('Recebi o comprovante, mas não consegui registrar o pedido em #pedidos. A equipe precisa verificar a configuração do canal.');
+      return false;
+    }
+    const paymentMessage = ticket.orderMessageId
+      ? await message.channel.messages.fetch(ticket.orderMessageId).catch(() => null)
+      : null;
+    if (paymentMessage) {
+      await paymentMessage.edit({
+        content: '💬 Comprovante recebido. Seu pagamento está em análise pela equipe.',
+        embeds: [],
+        attachments: [],
+        components: [makeCloseRow(ticket.channelId)],
+        allowedMentions: { users: [], roles: [] }
+      });
+    }
+    return true;
+  } catch (error) {
+    console.error('[COIN MC] Falha ao registrar comprovante em #pedidos:', error);
+    await message.reply('O comprovante foi recebido, mas ocorreu uma falha ao registrar o pedido. Não envie outro pagamento; a equipe vai verificar.');
+    return false;
+  }
+}
+
+export async function recoverShopPaymentTimers(client) {
+  const pending = listTickets().filter(ticket =>
+    ticket.type === 'shop' && ticket.status === 'open' &&
+    ticket.orderStatus === 'awaiting_receipt' && !ticket.receiptReceivedAt
+  );
+  for (const ticket of pending) scheduleShopPaymentExpiry(client, ticket);
+  return { scheduled: pending.length };
+}
+
+async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, platform, client) {
+  const createdAt = new Date();
+  const expiresAt = new Date(createdAt.getTime() + 20 * 60 * 1000);
+  const ticket = updateTicket(channel.id, {
+    orderStatus: 'awaiting_receipt',
+    paymentStatus: 'awaiting_receipt',
+    paymentExpiresAt: expiresAt.toISOString(),
+    paymentTimeline: [{ event: 'opened', at: createdAt.toISOString() }]
+  }) || getTicket(channel.id);
   const message = await channel.send({
+    content: '⌛ Prazo para envio do comprovante: <t:' + Math.floor(expiresAt.getTime() / 1000) + ':R>',
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
-    files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
-    components: [makeCloseRow(channel.id)],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('shop:cancel-order:' + channel.id).setLabel('Cancelar pedido').setStyle(ButtonStyle.Danger)
+    )],
     allowedMentions: { users: [], roles: [] }
   });
-  updateTicket(channel.id, { orderMessageId: message.id });
-  const ticket = getTicket(channel.id);
-  let panelCreated = false;
-  try {
-    panelCreated = await ensureOrderStaffPanel(guild, ticket, {
-      state: 'pending',
-      detail: 'Novo pedido recebido. Confira o pagamento no ticket antes de aprovar.'
-    });
-  } catch (error) {
-    console.error('[Asthen Orders] Não foi possível criar o painel interno do pedido:', error);
-  }
-  if (!panelCreated) {
-    updateTicket(channel.id, { staffPanelPending: true });
-    await message.edit({
-      content: 'Seu pedido foi registrado, mas a equipe ainda não recebeu o painel de análise. **Não faça o Pix até receber uma nova orientação.**',
-      embeds: [],
-      attachments: [],
-      components: [],
-      allowedMentions: { users: [], roles: [] }
-    }).catch(async error => {
-      console.error('[Asthen Orders] Não foi possível suspender o cartão de pagamento:', error);
-      await message.delete().catch(() => null);
-    });
-  } else {
-    updateTicket(channel.id, { staffPanelPending: false });
-  }
+  updateTicket(channel.id, { orderMessageId: message.id, staffPanelPending: false });
+  scheduleShopPaymentExpiry(client, getTicket(channel.id) || ticket);
   return message;
 }
 
@@ -2064,12 +2150,14 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     );
 
     draft.minecraftNick = identity.record.minecraft_nick;
+    draft.nickConfirmed = false;
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-
-    return confirmPurchase(interaction, requestedRevision, {
-      alreadyAcknowledged: true,
-      identityErrors: identity.sync.errors,
-      nickSubmitted: true
+    return interaction.editReply({
+      content: 'Confirme se o nick está exatamente correto: **' + draft.minecraftNick.replace(/\\*/g, '') + '**',
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('shop:nick-confirm:' + requestedRevision).setLabel('Confirmar nick').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('shop:nick-edit:' + requestedRevision).setLabel('Corrigir').setStyle(ButtonStyle.Secondary)
+      )]
     });
   } catch (error) {
     return interaction.editReply({
@@ -2115,7 +2203,7 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:kit-confirm:')) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId.startsWith('shop:confirm:')) {
+    if (interaction.customId.startsWith('shop:nick-confirm:')) {\n      const revision = interaction.customId.split(':').at(-1);\n      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);\n      if (!draft || draft.revision !== revision || !draft.minecraftNick) return replyPrivate(interaction, 'A confirmação do nick expirou. Abra a loja novamente.');\n      return confirmPurchase(interaction, revision, { nickSubmitted: true });\n    }\n    if (interaction.customId.startsWith('shop:nick-edit:')) {\n      const revision = interaction.customId.split(':').at(-1);\n      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);\n      if (!draft || draft.revision !== revision) return replyPrivate(interaction, 'Esta compra expirou. Abra a loja novamente.');\n      return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + revision, draft.minecraftNick));\n    }\n    if (interaction.customId.startsWith('shop:cancel-order:')) {\n      const channelId = interaction.customId.split(':').at(-1);\n      const ticket = getTicket(channelId);\n      if (!ticket || ticket.userId !== interaction.user.id || ticket.orderStatus !== 'awaiting_receipt') return replyPrivate(interaction, 'Este pedido não pode mais ser cancelado por aqui.');\n      clearShopPaymentTimer(channelId);\n      updateTicket(channelId, { orderStatus: 'cancelled', status: 'closed', closedAt: new Date().toISOString() });\n      await interaction.reply({ content: 'Pedido cancelado. Você pode abrir outro quando quiser.', flags: MessageFlags.Ephemeral });\n      const channel = await fetchTextChannel(interaction.guild, channelId);\n      if (channel) await archiveAndDeleteTicket({ channel, closedById: interaction.user.id, closeDelaySeconds: 0 });\n      return;\n    }\n    if (interaction.customId.startsWith('shop:confirm:')) {
       return confirmPurchase(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('shop:cancel:')) {
