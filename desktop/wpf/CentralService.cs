@@ -213,7 +213,7 @@ namespace AsthenCentral
             string file = EnvPath;
             if (File.Exists(file)) return;
             string template =
-                "# Configuração local do ASTHEN BOT. Não compartilhe este arquivo.\r\n" +
+                "# Configuração local do COIN BOT. Não compartilhe este arquivo.\r\n" +
                 "DISCORD_TOKEN=\r\nCLIENT_ID=\r\nGUILD_ID=\r\n" +
                 "DKB_HOST=127.0.0.1\r\nDKB_PORT=8787\r\nDKB_SECRET=\r\n" +
                 "SUPABASE_URL=\r\nSUPABASE_SECRET_KEY=\r\n" +
@@ -370,14 +370,14 @@ namespace AsthenCentral
             BotPath = Path.GetFullPath(folder);
             SaveBotLink();
             EnsureDefaultEnv();
-            AppendLog("Central", "Pasta do ASTHEN BOT vinculada.");
+            AppendLog("Central", "Pasta do COIN BOT vinculada.");
         }
 
         public async Task StartBotAsync()
         {
             if (IsLocalRunning) return;
             await PrepareAsync();
-            if (!IsBotFolder(BotPath)) throw new InvalidOperationException("O ASTHEN BOT não foi encontrado. Selecione a pasta.");
+            if (!IsBotFolder(BotPath)) throw new InvalidOperationException("O COIN BOT não foi encontrado. Selecione a pasta.");
             string node = Path.Combine(BotPath, "node.exe");
             if (!File.Exists(node)) throw new InvalidOperationException("Node.js local não encontrado. Reinstale a Central ou prepare o bot.");
             ProcessStartInfo info = new ProcessStartInfo
@@ -398,10 +398,10 @@ namespace AsthenCentral
             process.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
             {
                 if (e.Data == null) return;
-                if (!TryCompleteManagerAction(e.Data)) AppendLog("ASTHEN BOT", e.Data);
+                if (!TryCompleteManagerAction(e.Data)) AppendLog("COIN BOT", e.Data);
             };
             process.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) AppendLog("Erro do bot", e.Data); };
-            process.Exited += delegate { AppendLog("Central", "O processo do ASTHEN BOT foi encerrado."); ProcessChanged?.Invoke(); };
+            process.Exited += delegate { AppendLog("Central", "O processo do COIN BOT foi encerrado."); ProcessChanged?.Invoke(); };
             if (!process.Start()) throw new InvalidOperationException("O Windows não conseguiu iniciar o bot.");
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
@@ -861,7 +861,7 @@ namespace AsthenCentral
         public async Task<UpdateInfo> CheckUpdateAsync(bool app)
         {
             if (!app && !IsBotFolder(BotPath))
-                throw new InvalidOperationException("Vincule a pasta do ASTHEN BOT antes de verificar atualizações.");
+                throw new InvalidOperationException("Vincule a pasta do COIN BOT antes de verificar atualizações.");
             string current = app ? AppVersion : ReadVersion(Path.Combine(BotPath, "VERSION.txt"));
             string url = app ? AppManifestUrl : BotManifestUrl;
             using (HttpClient checker = new HttpClient())
@@ -918,7 +918,7 @@ namespace AsthenCentral
         public async Task InstallBotUpdateAsync(UpdateInfo update)
         {
             if (IsLocalRunning) throw new InvalidOperationException("Pare o bot antes de atualizar.");
-            if (update == null || !update.Available) throw new InvalidOperationException("O ASTHEN BOT já está atualizado.");
+            if (update == null || !update.Available) throw new InvalidOperationException("O COIN BOT já está atualizado.");
             byte[] zip = await DownloadVerifiedAsync(update);
             string staging = Path.Combine(HomePath, "updates", "bot-" + update.Latest + "-stage");
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
@@ -983,7 +983,7 @@ namespace AsthenCentral
                 Directory.CreateDirectory(Path.Combine(BotPath, "backups"));
                 SaveBotLink();
                 Directory.Delete(staging, true);
-                AppendLog("Central", "ASTHEN BOT atualizado para " + update.Latest + ".");
+                AppendLog("Central", "COIN BOT atualizado para " + update.Latest + ".");
             }
             catch
             {
