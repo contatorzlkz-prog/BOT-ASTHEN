@@ -20,7 +20,7 @@
 
 ## COIN BOT
 
-Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue para Java ou Bedrock sem abrir uma segunda tela de catálogo. Tickets privados organizam pagamentos, suporte e histórico dos pedidos. Runtime atual: **2.25.40** — escolha explícita de plataforma, identificação Java/Bedrock e transcrições com retenção de histórico relevante.
+Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue diretamente para a confirmação Bedrock. Tickets privados organizam pagamentos e suporte; o fechamento é manual e não gera transcrição automática. Runtime atual: **2.25.40** — loja exclusiva Bedrock, nick solicitado em cada compra e identidade dourada COIN.
 
 A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto contraste, com tipografia forte e hierarquia direta.
 
@@ -29,7 +29,7 @@ A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto 
     <td width="33%" valign="top">
       <img src="assets/icon-ticket.gif" width="32" height="32" alt="">
       <br><strong>Atendimento</strong>
-      <br><sub>Tickets privados, histórico cronológico e transcrições HTML.</sub>
+      <br><sub>Tickets privados com finalização manual.</sub>
     </td>
     <td width="33%" valign="top">
       <img src="assets/icon-bedrock.gif" width="32" height="32" alt="">
@@ -60,13 +60,13 @@ Os comandos administrativos abaixo exigem a permissão nativa **Administrator**.
 | `/cupom desativar codigo:<código>` | Desativa um cupom sem apagar o histórico. |
 | `/cupom historico codigo:<código>` | Mostra quem utilizou o cupom, o desconto, a data e o ticket. |
 
-O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele será solicitado somente ao finalizar o primeiro pedido de pagamento, salvo no perfil e reutilizado nas próximas compras. O nick também identifica a entrega no ticket.
+O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele é solicitado novamente em toda compra, salvo no perfil e usado como apelido do Discord. O nick também identifica a entrega no ticket.
 
 ## COIN BOT v1 para Windows
 
 O COIN BOT v1 é um aplicativo desktop em **C# WPF/XAML com .NET Framework 4.8**. Usa controles nativos do Windows, barra de título redimensionável, ícones vetoriais, animações curtas e um menu de bandeja em grafite e dourado com o efeito de blur do compositor do Windows. Não usa Chromium, WebView ou WebGL.
 
-A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. A fila de tickets e pedidos vem do heartbeat do bot e, quando a versão local não publica o resumo, do `data/state.json`. As ações ficam ativas quando o processo é gerenciado pela Central e o Discord está conectado; aprovação e fechamento reutilizam as rotinas internas de estoque, entrega e transcrição.
+A navegação reúne **Visão geral, Pedidos, Tickets, Desempenho, Atividade, Configurações e Atualizações**. A fila de tickets e pedidos vem do heartbeat do bot e, quando a versão local não publica o resumo, do `data/state.json`. As ações ficam ativas quando o processo é gerenciado pela Central e o Discord está conectado; aprovação e fechamento reutilizam as rotinas internas de estoque e entrega, sem exportação automática de transcrições.
 
 O atualizador baixa o instalador para arquivo temporário, verifica o SHA-256 e só então o executa. Atualizar a cópia local não é bloqueado apenas porque outro computador está online. A atualização do bot exige que o processo local gerenciado esteja parado. `.env`, `data`, `backups`, plugins e logs são preservados.
 
