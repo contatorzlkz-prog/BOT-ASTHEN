@@ -99,7 +99,7 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     name: channelName,
     type: ChannelType.GuildText,
     parent,
-    topic: 'ASTHEN|type:' + type + '|owner:' + user.id,
+    topic: 'COIN|type:' + type + '|owner:' + user.id,
     permissionOverwrites: permissions,
     reason: 'Ticket aberto por ' + (user.tag ?? user.username)
   });
