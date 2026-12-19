@@ -1,8 +1,8 @@
 {
+  "notes": "Central COIN nativa em Rust + egui. Monitoramento e gerenciamento do COIN BOT e do servidor Minecraft.",
   "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.52/Central-COIN-v2.25.52-setup.exe",
-  "notes": "Central COIN para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados.",
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.52",
+  "schema_version": 1,
+  "sha256": "b71a6e8228579f0f74f1603085edfa8e50bb8e37097298cac145bad41af1c02b",
   "version": "2.25.52",
-  "sha256": "1a7b5d8eb8205f31d59eb9b39ca2010c03c469321e183c21c6450471b7de1f6c",
-  "schema_version": 1
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.52"
 }
