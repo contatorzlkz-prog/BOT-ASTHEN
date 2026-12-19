@@ -739,13 +739,12 @@ export function makeOrderStaffControls(
   if (state === 'pending') {
     rows = [makeOrderControls(ticketId), makeRequestNewReceiptButton(ticketId)];
   } else if (state === 'pending-delivery') {
-    rows = [makeManualDeliveryControls(ticketId), makeOrderFinishButton(ticketId)];
+    rows = [makeManualDeliveryControls(ticketId)];
   } else if (state === 'failed') {
     rows = [
       makeDeliveryRetryControls(retryMode, ticketId),
       makeManualDeliveryControls(ticketId),
-      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
-      makeOrderFinishButton(ticketId)
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])
     ];
   } else if (state === 'approved' || state === 'processing') {
     rows = [makeOrderFinishButton(ticketId)];
