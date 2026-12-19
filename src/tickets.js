@@ -30,7 +30,7 @@ export async function createPrivateTicket(options) {
   return runWithKeyedLock(lockKey, () => createPrivateTicketUnlocked(options));
 }
 
-async function createPrivateTicketUnlocked({ guild, user, type, kit = null, minecraftNick = null, platform = null, coupon = null }) {
+async function createPrivateTicketUnlocked({ guild, user, type, kit = null, minecraftNick = null, platform = null }) {
   const config = getGuildConfig(guild.id);
   const isShop = type === 'shop';
   const panelId = isShop ? config.shopPanelChannelId : config.supportPanelChannelId;
@@ -114,11 +114,6 @@ async function createPrivateTicketUnlocked({ guild, user, type, kit = null, mine
     kitDisplayName: kit?.displayName ?? kit?.name ?? null,
     kitPrice: kit?.price ?? null,
     kitPriceCents: Number.isSafeInteger(kit?.priceCents) ? kit.priceCents : null,
-    kitOriginalPriceCents: Number.isSafeInteger(coupon?.originalPriceCents) ? coupon.originalPriceCents : (Number.isSafeInteger(kit?.priceCents) ? kit.priceCents : null),
-    couponCode: coupon?.code || null,
-    couponType: coupon?.type || null,
-    couponDiscountCents: Number.isSafeInteger(coupon?.discountCents) ? coupon.discountCents : 0,
-    couponReservationId: coupon?.reservationId || null,
     kitDescription: kit?.description ?? null,
     kitImageUrl: kit?.imageUrl ?? null,
     kitWeeklyLimit: Number.isInteger(kit?.weeklyLimit) ? kit.weeklyLimit : 10,
