@@ -142,7 +142,9 @@ impl CoinApp {
     }
 
     fn scan_processes(&mut self) {
-        self.system.refresh_processes(ProcessesToUpdate::All, true);\n        self.system.refresh_cpu_all();\n        self.system.refresh_memory();
+        self.system.refresh_processes(ProcessesToUpdate::All, true);
+        self.system.refresh_cpu_all();
+        self.system.refresh_memory();
         self.bot = ProcessInfo::default();
         self.server = ProcessInfo::default();
         let bot_dir = self.settings.bot_dir.as_ref().map(|p| p.to_string_lossy().to_lowercase());
