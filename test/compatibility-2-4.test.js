@@ -53,18 +53,14 @@ test('support selector uses Minecraft server departments in Components V2', () =
   assert.match(serialized, /1583648118963179550/);
 });
 
-test('slash commands use direct names and retain administrator permissions', () => {
+test('slash commands expose only active commands with administrator permissions', () => {
   const names = commandDefinitions.map(item => item.toJSON().name);
-  assert.deepEqual(names, ['kit', 'cupom', 'videos', 'backup', 'minecraft']);
+  assert.deepEqual(names, ['kit', 'backup', 'minecraft']);
   assert.deepEqual(command('kit').options.map(option => option.name), ['configurar']);
 
-  for (const name of ['kit', 'cupom', 'videos', 'backup', 'minecraft']) {
+  for (const name of ['kit', 'backup', 'minecraft']) {
     assert.equal(command(name).default_member_permissions, '8');
   }
-
-  const videos = command('videos');
-  assert.deepEqual(videos.options.map(option => option.name), ['publicar']);
-  assert.deepEqual(videos.options[0].options.map(option => option.name), ['link', 'frame']);
 
   const backup = command('backup');
   assert.deepEqual(backup.options.map(option => option.name), ['status', 'criar']);
@@ -72,7 +68,6 @@ test('slash commands use direct names and retain administrator permissions', () 
   const minecraft = command('minecraft');
   assert.deepEqual(minecraft.options.map(option => option.name), ['status']);
 });
-
 test('painel público de kits contém seletor direto para compra', () => {
   for (const panel of [makeShopPanel(), makeShopPanel()]) {
     const menu = panel.components[0].components[0].toJSON();
