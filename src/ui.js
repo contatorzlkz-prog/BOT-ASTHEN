@@ -631,7 +631,7 @@ export function makeCloseRow(ticketId = '', disabled = false) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close' + (ticketId ? ':' + ticketId : ''))
-      .setLabel('Fechar ticket')
+      .setLabel('Finalizar ticket')
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(Boolean(disabled))
   );
