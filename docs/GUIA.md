@@ -33,10 +33,8 @@ Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padr
 | `#kits` | Painel de entrada da loja Bedrock. |
 | `#logs` | Registros essenciais de aprovação e recusa de pedidos. |
 | `#compradores` | Opcional: anúncios públicos de compras confirmadas. |
-| `#comandos-adm` | Canal obrigatório para usar `/videos publicar`. |
-| `#vídeos-novos` | Destino das publicações de vídeo. |
 
-#registro, #atendimento e #kits são os canais operacionais. #logs é recomendado para registrar aprovações e recusas; se estiver ausente, a decisão do pedido continua normalmente. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. Os dois canais de vídeo são necessários somente se a publicação de TikTok for usada.
+#registro, #atendimento e #kits são os canais operacionais. #logs é recomendado para registrar aprovações e recusas; se estiver ausente, a decisão do pedido continua normalmente. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. 
 
 Crie também o cargo **Membro**. O bot prioriza o ID confirmado `1548836149672288260`; se ele não estiver disponível, aceita um cargo configurado cujo nome contenha “Membro” ou procura os nomes exatos “Membro”/“Membros”. IDs antigos que apontem para outro cargo não são aceitos. Configure manualmente as permissões globais:
 - Em `#registro`, permita a visualização para `@everyone` e negue **Ver canal** para `Membro`.
@@ -60,23 +58,19 @@ Veja [REGISTRO-MINECRAFT.md](REGISTRO-MINECRAFT.md) para os detalhes do fluxo e 
 
 ## 4. Comandos do Discord
 
-O código registra seis comandos de topo. `/registrar` é público e opcional; os cinco comandos de administração usam a permissão efetiva `Administrator` do Discord.
+O código registra três comandos de topo, todos protegidos pela permissão efetiva `Administrator` do Discord.
 
 | Comando | Descrição |
 |---|---|
 | `/registrar` | Abre o cadastro permanente opcional do nick Minecraft. |
 | `/kit configurar` | Abre a interface para editar nome exibido, descrição e imagem comercial dos kits sincronizados. |
-| `/videos publicar link:<URL> frame:<anexo opcional>` | Publica um vídeo do TikTok. Use dentro de `#comandos-adm`; a publicação vai para `#vídeos-novos`. |
 | `/backup status` | Lista backups e verifica integridade. |
 | `/backup criar` | Cria e verifica um backup manual. |
 | `/minecraft status` | Mostra API/Bridge, conexão do plugin, fila, catálogo e saúde do Supabase. |
-| `/cupom` | Abre o painel privado para criar, consultar, ver o histórico e excluir cupons. O desconto aceita `10%` ou `R$ 5,00`; a validade aceita duração (`12h`, `7d`, `2 semanas`) ou `sem prazo`. |
-| `/cupom desativar codigo:<código>` | Desativa o código e preserva o histórico. |
-| `/cupom historico codigo:<código>` | Lista resgates, cliente, valor abatido, data e ticket. |
 
-Há nove subcomandos no total: um de `kit`, quatro de `cupom`, um de `videos`, dois de `backup` e um de `minecraft`. Além deles, há o comando de prefixo `+desregistrados` descrito acima. Não existem `/configurar`, `/outros`, comando de Staff ou comandos para administrar permissões globais.
+Os comandos disponíveis são `kit configurar`, `backup status`, `backup criar` e `minecraft status`.
 
-A mesma regra `Administrator` protege as interações administrativas: criar, listar e desativar cupons; consultar resgates; aprovar/rejeitar pedidos; fechar tickets; liberar estoque; recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
+A mesma regra `Administrator` protege as interações administrativas: aprovar/rejeitar pedidos; fechar tickets; liberar estoque; recuperar/repetir entregas e gerenciar a apresentação da loja. Um botão antigo continuar visível numa mensagem não concede autorização.
 
 ## 5. Loja e kits
 
@@ -86,13 +80,11 @@ O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e conf
 
 `/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Para kits comuns, o resumo pode exibir a contagem de itens quando o plugin a informa; se a contagem estiver ausente, o campo é omitido. A mochila permanente é apresentada como concessão permanente, sem contagem de itens. O plugin atualmente envia somente a quantidade, não a lista com o nome de cada item. A edição no Discord não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
 
-**Cupons de desconto:** o cliente aplica um código no resumo da compra, antes de abrir o ticket. Cada pedido aceita um cupom: percentual (1–100%) ou valor fixo em reais. O desconto nunca deixa o total negativo; um cupom pode cobrir 100% do pedido. O mesmo cliente só pode resgatar cada código uma vez. Cupons podem ter validade e limite global de usos por servidor.
-
 **Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
 
 ## 6. Atendimento, tickets e pagamentos
 
-O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor e estoque; ao finalizar, abre um formulário obrigatório para o nick Bedrock atual; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. O cliente pode clicar em **Aplicar cupom**, informar o código e conferir o preço original, o desconto e o total atualizado. Cada resumo aceita um cupom por vez; o código precisa estar ativo, dentro da validade e abaixo do limite de utilizações. Depois de conferir, o cliente clica uma vez em **Finalizar compra** e informa novamente seu nick Bedrock; o bot revalida o produto, o preço, o cupom e o estoque antes de criar o canal privado. A reserva do cupom dura até 15 minutos durante a criação do ticket: se o ticket não for criado, o uso é liberado; se for criado, o resgate entra no histórico e não pode ser repetido pelo mesmo jogador. Se o preço mudar ou o cupom deixar de ser válido, o resumo é atualizado antes da abertura do ticket. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
+O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor e estoque; ao finalizar, abre um formulário obrigatório para o nick Bedrock atual; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. Depois de conferir, o cliente clica uma vez em **Finalizar compra** e informa novamente seu nick Bedrock; o bot revalida o produto, o preço e o estoque antes de criar o canal privado. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
 
 Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
 
@@ -106,13 +98,13 @@ Em uma instalação nova ou existente, execute o arquivo completo `supabase/SETU
 
 | Objeto | Função |
 |---|---|
-| `asthen_bot_state` | Snapshot das configurações, registros de jogadores, catálogo, tickets, cupons e histórico de resgates em `payload.coupons`. |
+| `asthen_bot_state` | Snapshot das configurações, registros de jogadores, catálogo e tickets. |
 | `asthen_bot_weekly_stock` | Contador semanal por kit e servidor. |
 | `asthen_bot_stock_reservations` | Reservas idempotentes por pedido. |
 | `reserve_asthen_weekly_kit_stock(...)` | Reserva até 10 unidades por kit/semana. |
 | `release_asthen_weekly_kit_stock(...)` | Libera uma reserva sem duplicar a operação. |
 
-O registro Minecraft fica em `payload.players` e os cupons ficam em `payload.coupons` no snapshot `asthen_bot_state`; não precisam de tabelas separadas. **Não é necessário executar uma migração SQL adicional para os cupons**: basta manter o Supabase já configurado para sincronizar o snapshot.
+O registro Minecraft fica em `payload.players` no snapshot `asthen_bot_state`; não precisa de tabela separada.
 
 Configure no `.env`:
 
