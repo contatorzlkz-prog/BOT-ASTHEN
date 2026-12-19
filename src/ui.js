@@ -492,19 +492,32 @@ export function makeDeliveryMessage(result) {
   const kit = displayKitName({ displayName: result.kitDisplayName || result.kit, name: result.kit || 'Kit' });
   const player = normalizeVisibleText(result.player || 'jogador');
   const mention = result.userId ? '<@' + result.userId + '> ' : '';
+  const backpackName = /mochila/i.test([
+    result.kit,
+    result.kitName,
+    result.kitDisplayName,
+    result.productName,
+    result.name
+  ].filter(Boolean).join(' '));
+  const permanentName = backpackName ? 'mochila permanente' : 'Kit Keep';
 
   if (status === 'ALREADY_OWNED' && isPermanentBackpackProduct(result)) {
-    return mention + 'Sua compra do Kit Keep foi cancelada: **' + player +
-      '** já possui o Kit Keep. Nenhuma nova concessão foi feita. A equipe foi avisada para verificar o reembolso Pix.';
+    const cancelled = backpackName
+      ? 'Sua compra da mochila foi cancelada: **' + player + '** já possui uma mochila permanente.'
+      : 'Sua compra do Kit Keep foi cancelada: **' + player + '** já possui o Kit Keep.';
+    return mention + cancelled +
+      ' Nenhuma nova concessão foi feita. A equipe foi avisada para verificar o reembolso Pix.';
   }
   if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status) && isPermanentBackpackProduct(result)) {
-    return mention + 'O Kit Keep foi ativado para **' + player + '** no servidor.';
+    return mention + (backpackName
+      ? 'A mochila permanente foi ativada para **' + player + '** no servidor.'
+      : 'O Kit Keep foi ativado para **' + player + '** no servidor.');
   }
   if (['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(status)) {
     return mention + 'O kit **' + kit + '** foi entregue para **' + player + '** no Minecraft.';
   }
   if (status === 'PENDING' && isPermanentBackpackProduct(result)) {
-    return mention + 'A ativação do Kit Keep está em processamento. A equipe acompanha a confirmação; não é necessário fazer outra compra.';
+    return mention + 'A ativação de ' + permanentName + ' está em processamento. A equipe acompanha a confirmação; não é necessário fazer outra compra.';
   }
   if (status === 'KIT_PENDING' || status === 'PENDING') {
     return mention + (result.pendingReason === 'offline'
@@ -521,7 +534,7 @@ export function makeDeliveryMessage(result) {
     INVENTORY_FULL: 'O inventário não tem espaço suficiente para receber o kit. A equipe vai verificar o pedido.',
     DELIVERY_DISABLED: 'A entrega automática está temporariamente indisponível. A equipe vai verificar o servidor.',
     KIT_CORRUPT: 'O servidor encontrou um problema ao preparar o kit. A equipe foi avisada.',
-    BACKPACK_UNAVAILABLE: 'O Kit Keep não pôde ser ativado neste momento. A equipe vai verificar a disponibilidade e orientar você.',
+    BACKPACK_UNAVAILABLE: 'O benefício permanente não pôde ser ativado neste momento. A equipe vai verificar a disponibilidade e orientar você.',
     INVALID_REQUEST: 'O servidor não aceitou os dados desta entrega. A equipe vai revisar o pedido.'
   };
   return mention + (messages[status] ||
