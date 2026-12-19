@@ -470,40 +470,6 @@ async function refreshConfiguredPanels(client) {
   }
 }
 
-function scheduleWeeklyShopRefresh(client) {
-  let timer = null;
-  let stopped = false;
-
-  const schedule = delay => {
-    if (stopped) return;
-    timer = setTimeout(run, Math.min(2_147_000_000, Math.max(1_000, delay)));
-    timer.unref?.();
-  };
-
-  const run = async () => {
-    let failed = false;
-    for (const guild of client.guilds.cache.values()) {
-      if (!getGuildConfig(guild.id).shopPanelChannelId) continue;
-      try {
-        await refreshShopCatalogPanel(guild);
-      } catch (error) {
-        failed = true;
-        console.error('[Coin Bot] Falha ao atualizar o estoque semanal do painel #kits em ' + guild.name + ':', error.message);
-      }
-    }
-    const nextDelay = failed
-      ? 5 * 60 * 1000
-      : getNextBrasiliaSundayAt().getTime() - Date.now();
-    schedule(nextDelay);
-  };
-
-  schedule(getNextBrasiliaSundayAt().getTime() - Date.now());
-  return () => {
-    stopped = true;
-    if (timer) clearTimeout(timer);
-  };
-}
-
 async function measureSlowTask(label, task, thresholdMs = 1500) {
   const startedAt = Date.now();
   try {
@@ -550,7 +516,9 @@ async function main() {
 
   const client = new Client({ intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
   ] });
   const catalogSync = createPluginCatalogSynchronizer({
     isReady: () => client.isReady(),
@@ -566,7 +534,6 @@ async function main() {
   });
   let bridgeServer = null;
   let shutdownPromise = null;
-  let stopWeeklyShopRefresh = null;
   let stopMaintenance = null;
   let stopManagerStatus = null;
   let catalogRetryTimer = null;
@@ -820,7 +787,6 @@ async function main() {
     shutdownPromise = (async () => {
       console.log('[Coin Bot] Encerrando com segurança (' + signal + ')...');
       managerControl?.close();
-      stopWeeklyShopRefresh?.();
       stopMaintenance?.();
       if (catalogRetryTimer) clearInterval(catalogRetryTimer);
       catalogRetryTimer = null;
