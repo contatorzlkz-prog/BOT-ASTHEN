@@ -147,11 +147,15 @@ export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], p
     .setColor(brandColor())
     .setTitle('Loja de Kits')
     .setDescription(
-      'Escolha um kit para consultar seu conteúdo, valor e disponibilidade antes de realizar um pedido.\n\n' +
-      'Os kits comuns possuem limite de 10 unidades por semana, com renovação automática aos domingos, às 00h (horário de Brasília).\n\n' +
-      '**Informações importantes**\n' +
-      'O estoque é atualizado automaticamente. A reserva do kit acontece somente após a aprovação do pagamento. A Mochila é permanente e pode ser concedida uma única vez por jogador. A propriedade é verificada pelo servidor antes da aprovação.\n\n' +
-      'Selecione um kit abaixo para consultar os detalhes e iniciar seu pedido.'
+      'Escolha um kit para conferir o conteúdo, o preço e a disponibilidade antes de comprar.\\n\\n' +
+      '**Como funciona**\\n' +
+      '1. Selecione um kit e confira os itens e o valor.\\n' +
+      '2. Revise o pedido e informe seu nick Minecraft Bedrock atual.\\n' +
+      '3. Um ticket privado será aberto com os dados do pedido e as instruções de pagamento.\\n' +
+      '4. Envie o comprovante no ticket e aguarde a conferência da equipe.\\n\\n' +
+      '**Estoque e entrega**\\n' +
+      'Kits comuns: até 10 reservas por semana, com renovação aos domingos às 00h (Brasília). A reserva acontece após a aprovação do pagamento. A Mochila é permanente, limitada a uma por jogador e verificada pelo servidor.\\n\\n' +
+      'Nenhum pagamento é solicitado nesta etapa. Selecione um kit abaixo para começar.'
     );
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
