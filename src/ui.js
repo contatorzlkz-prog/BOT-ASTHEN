@@ -742,24 +742,19 @@ export function makeOrderStaffControls(
   if (state === 'pending') {
     rows = [makeOrderControls(ticketId), makeRequestNewReceiptButton(ticketId)];
   } else if (state === 'pending-delivery') {
-    rows = [makeManualDeliveryControls(ticketId), makeCloseRow(ticketId, true)];
+    rows = [makeManualDeliveryControls(ticketId), makeOrderFinishButton(ticketId)];
   } else if (state === 'failed') {
     rows = [
       makeDeliveryRetryControls(retryMode, ticketId),
-      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
-      makeCloseRow(ticketId, !canCloseTicket)
+      makeManualDeliveryControls(ticketId),
+      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])
     ];
   } else if (state === 'approved' || state === 'processing') {
-    rows = [makeCloseRow(ticketId, true)];
-  } else if (state === 'delivered') {
-    rows = [
-      ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : []),
-      makeCloseRow(ticketId)
-    ];
-  } else if (state === 'rejected' || state === 'cancelled' || state === 'closed') {
-    rows = [makeCloseRow(ticketId)];
+    rows = [makeOrderFinishButton(ticketId)];
+    rows[0].components[0].setDisabled(true);
+  } else if (state === 'delivered' || state === 'rejected' || state === 'cancelled' || state === 'closed') {
+    rows = [makeOrderFinishButton(ticketId)];
   }
-
   const buttons = rows.flatMap(row => row.components);
   return buttons.length ? [new ActionRowBuilder().addComponents(...buttons.slice(0, 5))] : [];
 }
