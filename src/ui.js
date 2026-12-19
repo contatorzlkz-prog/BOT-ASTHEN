@@ -191,17 +191,17 @@ export function makeSupportPanel() {
 export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
   const embed = new EmbedBuilder()
     .setColor(brandColor())
-    .setTitle('Loja de Kits')
+    .setTitle('COIN MC  /  LOJA DE KITS')
     .setDescription(
-      'Escolha um kit para consultar seu conteúdo, valor e disponibilidade.\n\n' +
-      '**Como funciona**\n' +
-      '1. Selecione um kit e confira os itens e o valor.\n' +
-      '2. Revise o pedido e informe seu nick Minecraft Bedrock atual.\n' +
-      '3. Um ticket privado será aberto com os dados do pedido e as instruções de pagamento.\n' +
-      '4. Envie o comprovante no ticket e aguarde a conferência da equipe.\n\n' +
-      '**Estoque e entrega**\n' +
-      'limite de 10 unidades por semana para kits comuns, com renovação aos domingos às 00h (Brasília). A reserva acontece após a aprovação do pagamento. A Mochila é permanente e pode ser adquirida uma única vez por jogador, com verificação pelo servidor.\n\n' +
-      'Nenhum pagamento é solicitado nesta etapa. Selecione um kit abaixo para começar.'
+      'Consulte os kits disponíveis, compare os itens e confira o valor antes de iniciar o pedido.\n\n' +
+      '**COMO COMPRAR**\n' +
+      '01  Escolha um kit no catálogo e confira os detalhes.\n' +
+      '02  Confirme seu nick Minecraft Bedrock.\n' +
+      '03  Um canal privado será criado com os dados do pedido e as instruções de pagamento.\n' +
+      '04  Envie o comprovante e aguarde a análise da equipe.\n\n' +
+      '**DISPONIBILIDADE**\n' +
+      'Kits comuns: até 10 unidades por semana, com renovação aos domingos às 00h (Brasília). A Mochila é permanente e limitada a uma concessão por jogador.\n\n' +
+      'A seleção não gera cobrança. Escolha um kit abaixo para visualizar a oferta.'
     );
   const image = safeImageUrl(guildConfig.shopBannerImageUrl);
   if (image) embed.setImage(image);
@@ -620,8 +620,8 @@ export function makeCloseRow(ticketId = '', disabled = false) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('ticket:close' + (ticketId ? ':' + ticketId : ''))
-      .setLabel('Finalizar ticket')
-      .setStyle(ButtonStyle.Secondary)
+      .setLabel('Fechar ticket')
+      .setStyle(ButtonStyle.Danger)
       .setDisabled(Boolean(disabled))
   );
 }
