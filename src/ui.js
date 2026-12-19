@@ -15,7 +15,7 @@ import {
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.26.0';
+export const PANEL_LAYOUT_VERSION = '2.27.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
