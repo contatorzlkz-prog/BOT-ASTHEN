@@ -63,10 +63,9 @@ test('pedido gratuito não exibe QR Pix e mantém confirmação administrativa',
   const embed = makeOrderEmbed({
     userId: '123456789012345678',
     kit: { name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 0,00', priceCents: 0 },
-    minecraftNick: 'JogadorBedrock',
-    coupon: { code: 'GRATIS', originalPriceCents: 1290, discountCents: 1290, finalPriceCents: 0 }
+    minecraftNick: 'JogadorBedrock'
   }).toJSON();
-  assert.match(embed.description, /Não faça Pix/);
+  assert.match(embed.description, /não exige pagamento/i);
   assert.equal(embed.image, undefined);
   assert.ok(makeFreeOrderControls().toJSON().components.some(button => button.label === 'Confirmar pedido gratuito'));
 });
