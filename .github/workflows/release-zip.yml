@@ -138,8 +138,8 @@ jobs:
             --title "ASTHEN BOT ${VERSION}" \
             --notes "ASTHEN BOT ${VERSION}. SHA-256 do pacote: ${SHA256}."
 
-      - name: Publish BOT update manifest and README link
-        if: github.ref == 'refs/heads/main'
+      - name: Publish BOT update manifest
+        if: steps.release_tag.outputs.publish == 'true'
         shell: bash
         env:
           VERSION: ${{ steps.package.outputs.version }}
@@ -150,7 +150,6 @@ jobs:
           import json
           import os
           import pathlib
-          import re
 
           version = os.environ["VERSION"]
           archive = os.environ["ARCHIVE"]
@@ -162,28 +161,18 @@ jobs:
               "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/" + tag + "/" + archive,
               "sha256": sha256,
               "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/" + tag,
-              "notes": "ASTHEN BOT " + version
+              "notes": "COIN BOT " + version
           }
           pathlib.Path("desktop/update-bot.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
               encoding="utf-8"
           )
-
-          readme_path = pathlib.Path("README.md")
-          readme = readme_path.read_text(encoding="utf-8")
-          target = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/" + tag + "/" + archive
-          pattern = r"https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v[0-9.]+/ASTHEN-BOT-v[0-9.]+\.zip"
-          updated, count = re.subn(pattern, target, readme, count=1)
-          if count != 1:
-              raise SystemExit("O link de download do ASTHEN BOT no README não foi encontrado.")
-          readme_path.write_text(updated, encoding="utf-8")
           PY
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add desktop/update-bot.json README.md
+          git add desktop/update-bot.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: publish ASTHEN BOT update manifest"
+            git commit -m "chore: publish COIN BOT update manifest"
             git push origin main
           fi
-
