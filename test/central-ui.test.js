@@ -117,7 +117,7 @@ test('runtime local e instalação preservam dados e credenciais existentes', ()
   assert.ok(prepare.includes('npm ci --omit=dev --no-audit --no-fund'));
   assert.ok(service.includes('PreservedRoot'));
   for (const name of ['".env"', '"data"', '"backups"', '"plugins"', '"logs"']) assert.ok(service.includes(name));
-  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'));
+  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\Central Asthen'));
   assert.ok(installer.includes('CloseApplications=yes'));
   assert.ok(workflow.includes('ASTHEN-CENTRAL-WPF.csproj'));
   assert.ok(workflow.includes('Inno Setup'));
@@ -251,6 +251,6 @@ test('identidade do aplicativo é Central COIN e não mantém o codinome ONYX', 
   assert.ok(metadata.includes('AssemblyProduct("Central COIN")'));
   assert.ok(installer.includes('#define AppName "Central COIN"'));
   assert.ok(installer.includes('DeleteFile(ExpandConstant'), 'atalhos com o nome antigo devem ser removidos sem usar a função Pascal de strings');
-  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\ASTHEN Central'),
+  assert.ok(installer.includes('DefaultDirName={localappdata}\\Programs\\Central Asthen'),
     'o caminho existente é mantido para atualizar sem criar uma segunda instalação');
 });
