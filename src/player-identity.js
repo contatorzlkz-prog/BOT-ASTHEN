@@ -22,7 +22,7 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
   if (!member?.guild?.id || !member?.id) {
     throw new Error('Não foi possível identificar sua conta neste servidor.');
   }
-  const nick = String(minecraftNick ?? '');
+  const nick = String(minecraftNick ?? '').trim().replace(/^\\++/, '');
   if (!validateMinecraftNick(nick)) {
     throw new Error('Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
   }
