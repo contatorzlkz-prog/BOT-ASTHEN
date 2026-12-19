@@ -353,15 +353,6 @@ export function makeKitPreviewEmbed(kit) {
   if (image) embed.setImage(image);
   return embed;
 }
-export function makeKitPreviewControls(draft) {
-  const revision = String(draft.revision || '0');
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:kit-confirm:' + revision).setLabel('Selecionar kit').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
-  );
-}
-
 export function makeSupportTicketEmbed(kind, user, minecraftNick = '') {
   const descriptions = CONFIG.support.descriptions;
   return new EmbedBuilder()
@@ -433,14 +424,6 @@ export function makePurchaseReviewEmbed(draft) {
   if (image) embed.setThumbnail(image);
   return embed;
 }
-export function makePurchaseConfirmControls(draft) {
-  const revision = String(draft.revision || '0');
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Confirmar pedido').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Secondary)
-  );
-}
-
 export function makePurchaseReviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
@@ -559,13 +542,6 @@ export function makeDeliveryRetryControls(mode = 'same', ticketId = '') {
       .setStyle(ButtonStyle.Primary)
   );
 }
-
-export function makeDeliveryPlatformControls() {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('delivery:set-platform:bedrock').setLabel('Confirmar Bedrock').setStyle(ButtonStyle.Primary)
-  );
-}
-
 
 export function makeOrderControls(ticketId = '') {
   const suffix = ticketId ? ':' + ticketId : '';
