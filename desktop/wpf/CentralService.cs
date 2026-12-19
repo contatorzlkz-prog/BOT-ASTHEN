@@ -957,18 +957,63 @@ namespace AsthenCentral
             ProcessStartInfo npm = new ProcessStartInfo
             {
                 FileName = Path.Combine(staging, "node.exe"),
-                Arguments = "\"" + npmCli + "\" ci --omit=dev --no-audit --no-fund --no-progress",
+                Arguments = "\"" + npmCli + "\" ci --omit=dev --no-audit --no-fund --no-progress --fetch-retries=2 --fetch-timeout=60000",
                 WorkingDirectory = staging,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            Process npmProcess = Process.Start(npm);
-            string stdout = await npmProcess.StandardOutput.ReadToEndAsync();
-            string stderr = await npmProcess.StandardError.ReadToEndAsync();
-            await Task.Run(() => npmProcess.WaitForExit());
-            if (npmProcess.ExitCode != 0) throw new InvalidOperationException("Falha ao preparar as dependências: " + (stderr.Length > 0 ? stderr : stdout));
+            Process npmProcess = new Process { StartInfo = npm, EnableRaisingEvents = true };
+            StringBuilder npmOutput = new StringBuilder();
+            StringBuilder npmErrors = new StringBuilder();
+            npmProcess.OutputDataReceived += delegate(object sender, DataReceivedEventArgs args)
+            {
+                if (args.Data == null) return;
+                lock (npmOutput) npmOutput.AppendLine(args.Data);
+                AppendLog("Dependências", args.Data);
+            };
+            npmProcess.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs args)
+            {
+                if (args.Data == null) return;
+                lock (npmErrors) npmErrors.AppendLine(args.Data);
+                AppendLog("Dependências", args.Data);
+            };
+            AppendLog("Central", "Instalando dependências do COIN BOT. O processo tem limite de 3 minutos.");
+            if (!npmProcess.Start()) throw new InvalidOperationException("Não foi possível iniciar o npm.");
+            npmProcess.BeginOutputReadLine();
+            npmProcess.BeginErrorReadLine();
+            bool npmExited = await Task.Run(() => npmProcess.WaitForExit(180000));
+            if (!npmExited)
+            {
+                try
+                {
+                    Process killer = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "taskkill.exe",
+                        Arguments = "/PID " + npmProcess.Id + " /T /F",
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    });
+                    if (killer != null) await Task.Run(() => killer.WaitForExit(5000));
+                }
+                catch { }
+                throw new TimeoutException("A instalação das dependências excedeu 3 minutos. Verifique a conexão e tente novamente.");
+            }
+            npmProcess.WaitForExit();
+            if (npmProcess.ExitCode != 0)
+            {
+                string details;
+                lock (npmErrors) details = npmErrors.ToString().Trim();
+                if (String.IsNullOrWhiteSpace(details))
+                {
+                    lock (npmOutput) details = npmOutput.ToString().Trim();
+                }
+                npmProcess.Dispose();
+                throw new InvalidOperationException("Falha ao preparar as dependências (código " + npmProcess.ExitCode + "): " + details);
+            }
+            npmProcess.Dispose();
 
             string current = ReadVersion(Path.Combine(BotPath, "VERSION.txt"));
             string backup = Path.Combine(BotPath, "backups", "updates", "bot-" + current + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
