@@ -141,7 +141,7 @@ async function discoverGuildChannels(guild) {
   };
 
   const channelKeys = [
-    'supportPanelChannelId', 'shopPanelChannelId', 'logsChannelId', 'ordersChannelId', 'buyersChannelId', 'registrationChannelId'
+    'supportPanelChannelId', 'shopPanelChannelId', 'ordersChannelId', 'buyersChannelId', 'registrationChannelId'
   ];
   for (const key of channelKeys) {
     const current = config[key] ? guild.channels.cache.get(config[key]) : null;
