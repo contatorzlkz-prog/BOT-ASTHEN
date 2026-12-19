@@ -81,7 +81,7 @@ function legacyPriceToCents(value) {
 
 function defaultGuildConfig() {
   return {
-    supportPanelChannelId: null,
+    supportPanelChannelId: '1580369729976008745',
     supportPanelMessageId: null,
     supportPanelVersion: null,
     supportCategoryId: null,
