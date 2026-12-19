@@ -1,17 +1,12 @@
 import { PermissionsBitField } from 'discord.js';
 import {
   findPlayerRegistrationByNick,
-  getGuildConfig,
   getPlayerRegistration,
-  savePlayerRegistration,
-  updateGuildConfig
+  savePlayerRegistration
 } from './store.js';
-import { makeMinecraftNickInfoPanel } from './ui.js';
 import { withPlayerIdentityLocks } from './player-identity-locks.js';
 
 const FLAGS = PermissionsBitField.Flags;
-const REGISTRATION_CHANNEL_ID = '1575653966853972029';
-const INFO_PANEL_VERSION = 'minecraft-nick-info-v1';
 
 export function validateMinecraftNick(value) {
   const nick = String(value ?? '');
@@ -90,63 +85,6 @@ export async function saveMinecraftIdentityForMember(member, minecraftNick, sour
   return { record, previous, sync: { errors } };
 }
 
-export async function refreshMinecraftNickInfoPanel(guild) {
-  if (!guild?.id || !guild.channels) return false;
-  const config = getGuildConfig(guild.id);
-  const channel = (config.registrationChannelId
-    ? guild.channels.cache.get(config.registrationChannelId)
-      || await guild.channels.fetch(config.registrationChannelId).catch(() => null)
-    : null) || guild.channels.cache.get(REGISTRATION_CHANNEL_ID)
-      || await guild.channels.fetch(REGISTRATION_CHANNEL_ID).catch(() => null);
-
-  if (!channel?.isTextBased?.() || !channel.messages?.fetch || !channel.send) return false;
-
-  const botId = guild.client?.user?.id;
-  const isInfoOrLegacyPanel = message => {
-    if (!message || message.author?.id !== botId) return false;
-    const oldPanelButton = message.components?.some(row => row.components?.some(component => {
-      const id = component.customId || component.data?.custom_id || '';
-      return id === 'registration:open' || id === 'registration:skip';
-    }));
-    const title = message.embeds?.[0]?.title || '';
-    return oldPanelButton
-      || ['Nick Minecraft', 'Sobre o nick Minecraft', 'Bem-vindo ao ASTHEN'].includes(title);
-  };
-
-  let savedMessage = null;
-  if (config.registrationPanelMessageId) {
-    savedMessage = await channel.messages.fetch(config.registrationPanelMessageId).catch(() => null);
-    if (!isInfoOrLegacyPanel(savedMessage)) savedMessage = null;
-  }
-
-  let recent;
-  try {
-    recent = await channel.messages.fetch({ limit: 100 });
-  } catch (error) {
-    console.warn('[Asthen Nick] Não foi possível localizar a mensagem de #registro:', error.message);
-    if (!savedMessage) return false;
-    recent = new Map([[savedMessage.id, savedMessage]]);
-  }
-
-  const matches = [...recent.values()].filter(isInfoOrLegacyPanel);
-  let message = savedMessage || matches[0] || null;
-  if (savedMessage && !matches.some(item => item.id === savedMessage.id)) {
-    matches.unshift(savedMessage);
-  }
-
-  if (message) {
-    // O painel existente é preservado. Não editar nem apagar mensagens antigas.
-  } else {
-    message = await channel.send(makeMinecraftNickInfoPanel());
-  }
-
-  updateGuildConfig(guild.id, {
-    registrationChannelId: channel.id,
-    registrationPanelMessageId: message.id,
-    registrationPanelVersion: INFO_PANEL_VERSION
-  });
-  return true;
-}
 export async function reconcileMinecraftIdentity(member) {
   if (!member?.guild?.id || !member?.id) return false;
   const record = getPlayerRegistration(member.id, member.guild.id);
