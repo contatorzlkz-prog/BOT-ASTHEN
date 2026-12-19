@@ -188,9 +188,13 @@ namespace AsthenCentral
         private string ResolveBotPath()
         {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string link = Path.Combine(local, "ASTHEN Central", "bot-path.txt");
-            if (File.Exists(link))
+            string[] links = {
+                Path.Combine(local, "COIN Central", "bot-path.txt"),
+                Path.Combine(local, "ASTHEN Central", "bot-path.txt")
+            };
+            foreach (string link in links)
             {
+                if (!File.Exists(link)) continue;
                 try
                 {
                     string candidate = File.ReadAllText(link).Trim();
@@ -358,7 +362,7 @@ namespace AsthenCentral
         private void SaveBotLink()
         {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string folder = Path.Combine(local, "ASTHEN Central");
+            string folder = Path.Combine(local, "COIN Central");
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "bot-path.txt"), BotPath, new UTF8Encoding(false));
         }
@@ -926,7 +930,17 @@ namespace AsthenCentral
             using (MemoryStream memory = new MemoryStream(zip))
             using (ZipArchive archive = new ZipArchive(memory, ZipArchiveMode.Read))
             {
-                string root = "ASTHEN-BOT-v" + update.Latest + "/";
+                string coinRoot = "COIN-BOT-v" + update.Latest + "/";
+                string legacyRoot = "ASTHEN-BOT-v" + update.Latest + "/";
+                string root = archive.Entries
+                    .Select(entry => entry.FullName.Replace('\\', '/'))
+                    .Where(name => name.StartsWith(coinRoot, StringComparison.Ordinal)
+                        || name.StartsWith(legacyRoot, StringComparison.Ordinal))
+                    .Select(name => name.StartsWith(coinRoot, StringComparison.Ordinal) ? coinRoot : legacyRoot)
+                    .FirstOrDefault();
+                if (root == null)
+                    throw new InvalidDataException("O ZIP não contém a pasta COIN-BOT-v" + update.Latest + " esperada.");
+
                 foreach (ZipArchiveEntry entry in archive.Entries)
                 {
                     string full = entry.FullName.Replace('\\', '/');
