@@ -95,11 +95,22 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
 }
 
 async function refreshShopCatalogPanel(guild) {
-  const config = getGuildConfig(guild.id);
-  if (!config.shopPanelChannelId) return;
-  const channel = guild.channels.cache.get(config.shopPanelChannelId)
-    ?? await guild.channels.fetch(config.shopPanelChannelId).catch(() => null);
-  if (!channel || channel.type !== ChannelType.GuildText) return;
+  let config = getGuildConfig(guild.id);
+  // Canal oficial da loja informado para o COIN MC. Não depende do nome #kits.
+  const configuredChannelId = config.shopPanelChannelId || '1574078457057509396';
+  const channel = guild.channels.cache.get(configuredChannelId)
+    ?? await guild.channels.fetch(configuredChannelId).catch(error => {
+      console.error('[Coin Bot Shop] Não foi possível acessar o canal configurado da loja:', error.message);
+      return null;
+    });
+  if (!channel || channel.type !== ChannelType.GuildText || channel.guildId !== guild.id) {
+    console.error('[Coin Bot Shop] O ID 1574078457057509396 não corresponde a um canal de texto deste servidor.');
+    return;
+  }
+  if (config.shopPanelChannelId !== channel.id) {
+    updateGuildConfig(guild.id, { shopPanelChannelId: channel.id });
+    config = getGuildConfig(guild.id);
+  }
   const shopKits = getShopKits(guild.id);
   const shopPayload = makeShopPanel(config, shopKits);
   if (config.shopPanelMessageId || config.shopPanelVersion) {
