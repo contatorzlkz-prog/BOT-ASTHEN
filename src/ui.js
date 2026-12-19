@@ -175,7 +175,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('shop:select:' + currentPage)
-    .setPlaceholder(listed.length ? 'Selecione um kit para ver detalhes e continuar...' : 'Nenhum kit disponível')
+    .setPlaceholder(listed.length ? 'Escolha um kit para consultar os detalhes...' : 'Nenhum kit disponível')
     .setMinValues(1)
     .setMaxValues(1);
 
