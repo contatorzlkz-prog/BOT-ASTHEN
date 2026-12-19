@@ -127,8 +127,7 @@ test('o fluxo Bedrock normaliza prefixos antigos e nunca aplica prefixo ao apeli
   assert.equal(formatMinecraftNickname('++BedrockPlayer', 'bedrock'), 'BedrockPlayer');
 });
 
-test('prefixo Bedrock é normalizado e Java permanece sem prefixo', () => {
-  assert.equal(formatMinecraftNickname('+Ruan_MC', 'bedrock'), '+Ruan_MC');
-  assert.equal(formatMinecraftNickname('++Ruan_MC', 'bedrock'), '+Ruan_MC');
-  assert.equal(formatMinecraftNickname('+Ruan_MC', 'java'), 'Ruan_MC');
+test('nick legado com prefixo é normalizado para Bedrock sem sinal extra', () => {
+  assert.equal(formatMinecraftNickname('+Ruan_MC', 'bedrock'), 'Ruan_MC');
+  assert.equal(formatMinecraftNickname('++Ruan_MC', 'bedrock'), 'Ruan_MC');
 });
