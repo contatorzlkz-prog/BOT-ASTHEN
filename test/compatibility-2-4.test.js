@@ -26,21 +26,31 @@ test('mensagem de #registro informa que o nick é opcional e não tem botões', 
   assert.deepEqual(panel.components, []);
 });
 
-test('support selector uses Minecraft server departments', () => {
+test('support selector uses Minecraft server departments in Components V2', () => {
   const panel = makeSupportPanel();
-  const menu = panel.components[0].components[0].toJSON();
+  assert.ok((panel.flags & (1 << 15)) !== 0);
+  const container = panel.components[0].toJSON();
+  const findMenu = components => {
+    for (const component of components || []) {
+      if (component.custom_id === 'support:select') return component;
+      const nested = findMenu(component.components);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  const menu = findMenu(container.components);
 
-  assert.equal(menu.custom_id, 'support:select');
+  assert.ok(menu, 'seletor de atendimento deve estar no container V2');
   assert.deepEqual(
     menu.options.map(option => option.value),
     ['compras', 'servidor', 'bugs', 'denuncias', 'outros']
   );
   assert.ok(!JSON.stringify(menu.options).toLowerCase().includes('licen'));
   assert.ok(!JSON.stringify(menu.options).toLowerCase().includes('ativação'));
-
-  const description = panel.embeds[0].toJSON().description;
-  assert.ok(description.includes('\n\n'));
-  assert.equal(description.includes('\\n'), false);
+  const serialized = JSON.stringify(container);
+  assert.match(serialized, /CENTRAL DE TICKETS/);
+  assert.match(serialized, /ATENDIMENTO 24 HORAS/);
+  assert.match(serialized, /1583648118963179550/);
 });
 
 test('slash commands use direct names and retain administrator permissions', () => {
