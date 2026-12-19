@@ -189,31 +189,54 @@ export function makeSupportPanel() {
 }
 
 export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
-  const embed = new EmbedBuilder()
-    .setColor(brandColor())
-    .setTitle('COIN MC  /  LOJA DE KITS')
-    .setDescription(
-      'Consulte os kits disponíveis, compare os itens e confira o valor antes de iniciar o pedido.\n\n' +
-      '**COMO COMPRAR**\n' +
-      '01  Escolha um kit no catálogo e confira os detalhes.\n' +
-      '02  Confirme seu nick Minecraft Bedrock.\n' +
-      '03  Um canal privado será criado com os dados do pedido e as instruções de pagamento.\n' +
-      '04  Envie o comprovante e aguarde a análise da equipe.\n\n' +
-      '**DISPONIBILIDADE**\n' +
-      'Kits comuns: até 10 unidades por semana, com renovação aos domingos às 00h (Brasília). A Mochila é permanente e limitada a uma concessão por jogador.\n\n' +
-      'A seleção não gera cobrança. Escolha um kit abaixo para visualizar a oferta.'
-    );
-  const image = safeImageUrl(guildConfig.shopBannerImageUrl);
-  if (image) embed.setImage(image);
-
   const available = filterAvailableShopKits(kits);
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
   const totalPages = Math.max(1, Math.ceil(available.length / pageSize));
   const currentPage = Math.min(totalPages - 1, Math.max(0, Number.isInteger(page) ? page : 0));
-  const components = [makeCatalogMenu(available, currentPage)];
+  const bannerUrl = CONFIG.support.panel.bannerUrl;
+  const emojis = CONFIG.support.panel.emojis;
+  const cart = emojis.compras;
+  const coin = emojis.coin;
+  const arrow = emojis.select;
+  const emojiText = item => item ? '<:' + item.name + ':' + item.id + '>' : '';
+  const container = new ContainerBuilder()
+    .setAccentColor(hexToInt(CONFIG.support.panel.accentColor, 0xFFC400))
+    .addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription('COIN MC — Loja de Kits')
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('## ' + emojiText(cart) + ' LOJA DE KITS'),
+      new TextDisplayBuilder().setContent(
+        'Escolha um kit para consultar seu conteúdo, valor e disponibilidade.\\n' +
+        'A seleção não gera cobrança; você poderá revisar os dados antes de iniciar o pedido.'
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
+    );
+
+  if (!available.length) {
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emojiText(coin) + ' **Loja em manutenção no momento.**')
+    );
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
+  }
+
+  container
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emojiText(arrow) + ' **SELECIONE UM KIT**')
+    )
+    .addActionRowComponents(makeCatalogMenu(available, currentPage));
+
   const pagination = makeCatalogPaginationRow(currentPage, totalPages);
-  if (pagination) components.push(pagination);
-  return { embeds: [embed], components };
+  if (pagination) container.addActionRowComponents(pagination);
+
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
 export function makeCatalogMenu(kits = [], page = 0) {
@@ -225,36 +248,29 @@ export function makeCatalogMenu(kits = [], page = 0) {
   const listed = sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('shop:select:' + currentPage)
-    .setPlaceholder(listed.length ? 'Escolha um kit para consultar os detalhes...' : 'Nenhum kit disponível')
+    .setPlaceholder(listed.length ? 'Escolha um kit...' : 'Loja em manutenção no momento')
     .setMinValues(1)
     .setMaxValues(1);
 
   if (!listed.length) {
     menu.setDisabled(true).addOptions({
-      label: 'Nenhum kit disponível',
-      description: 'A loja está sendo atualizada. Tente novamente em instantes.',
-      value: 'catalog-empty'
+      label: 'Loja em manutenção no momento',
+      value: 'catalog-maintenance'
     });
     return new ActionRowBuilder().addComponents(menu);
   }
 
   menu.addOptions(listed.map(kit => {
-      const permanentBackpack = isPermanentBackpackProduct(kit);
-      const hasWeeklyStock = !permanentBackpack && Number.isInteger(kit.weeklyRemaining);
-      const weeklyLimit = Number.isInteger(kit.weeklyLimit) && kit.weeklyLimit > 0
-        ? kit.weeklyLimit : 10;
-      const stockDescription = permanentBackpack
-        ? 'Permanente'
-        : hasWeeklyStock
-          ? Math.max(0, kit.weeklyRemaining) + '/' + weeklyLimit + ' disponíveis'
-          : '';
-      const priceDescription = String(kit.price);
-      return {
-        label: displayKitName(kit).slice(0, 100),
-        description: (priceDescription + (stockDescription ? ' · ' + stockDescription : '')).slice(0, 100),
-        value: String(kit.id)
-      };
-    }));
+    const option = {
+      label: (displayKitName(kit) + ' — ' + String(kit.price || 'Consulte o valor')).slice(0, 100),
+      value: String(kit.id)
+    };
+    const emojiId = String(kit.emojiId || CONFIG.shop.kitEmojis?.[kit.id] || '').trim();
+    if (/^\\d{17,20}$/.test(emojiId)) {
+      option.emoji = { id: emojiId };
+    }
+    return option;
+  }));
   return new ActionRowBuilder().addComponents(menu);
 }
 
@@ -367,35 +383,18 @@ export function makeKitStoreDeleteControls(kit) {
 }
 
 export function makeKitPreviewEmbed(kit) {
-  const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x34302A))
     .setTitle(displayKitName(kit))
     .addFields(
       { name: 'Preço', value: String(kit.price || 'Preço indisponível no momento'), inline: true },
-      { name: 'Venda', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
+      { name: 'Disponibilidade', value: kit.forSale === true ? 'Disponível' : 'Indisponível', inline: true }
     );
-
-  // Mochila é uma concessão permanente, não um kit físico com itens contáveis.
-  // Quantidades ausentes também são omitidas em vez de exibir um aviso técnico.
-  if (!permanentBackpack && hasItemCount) {
+  if (hasItemCount) {
     embed.addFields({
-      name: 'Itens no kit',
-      value: String(kit.itemCount) + (kit.itemCount === 1
-        ? ' item incluído no kit.'
-        : ' itens incluídos no kit.'),
-      inline: false
-    });
-  }
-
-  if (permanentBackpack) {
-    embed.addFields({ name: 'Unidades', value: 'Permanente', inline: true });
-  } else if (Number.isInteger(kit.weeklyRemaining)) {
-    embed.addFields({
-      name: 'Estoque desta semana',
-      value: kit.weeklyRemaining + '/' + (kit.weeklyLimit || 10) +
-        ' unidades disponíveis. Reinicia domingo às 00:00 (Brasília).',
+      name: 'Conteúdo',
+      value: String(kit.itemCount) + (kit.itemCount === 1 ? ' item incluído.' : ' itens incluídos.'),
       inline: false
     });
   }
