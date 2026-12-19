@@ -15,7 +15,7 @@ import {
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.30.0';
+export const PANEL_LAYOUT_VERSION = '2.31.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
@@ -159,7 +159,7 @@ export function makeSupportPanel() {
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('## CENTRAL DE TICKETS'),
+      new TextDisplayBuilder().setContent('## ' + emoji('ticket') + ' CENTRAL DE TICKETS'),
       new TextDisplayBuilder().setContent(
         'Precisa de suporte? Escolha a opção ideal para o seu caso no menu abaixo.'
       )
