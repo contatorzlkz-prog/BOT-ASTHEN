@@ -49,7 +49,7 @@ test('mensagem de #registro deixa claro que nick é opcional para entrar e jogar
   const description = panel.embeds[0].toJSON().description;
 
   assert.match(description, /opcional para entrar e jogar/i);
-  assert.match(description, /primeiro pedido de pagamento/i);
+  assert.match(description, /cada compra/i);
   assert.match(description, /apelido no Discord/i);
   assert.deepEqual(panel.components, []);
 });
