@@ -1,10 +1,10 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("BOT-ASTHEN v1")]
-[assembly: AssemblyDescription("BOT-ASTHEN v1 — aplicativo Windows para operação do ASTHEN BOT")]
+[assembly: AssemblyTitle("Central Asthen")]
+[assembly: AssemblyDescription("Central Asthen — aplicativo Windows para gerenciamento do COIN BOT")]
 [assembly: AssemblyCompany("ASTHEN")]
-[assembly: AssemblyProduct("BOT-ASTHEN v1")]
+[assembly: AssemblyProduct("Central Asthen")]
 [assembly: AssemblyCopyright("Copyright © ASTHEN")]
 [assembly: ComVisible(false)]
 [assembly: Guid("02c9de11-482b-4bfb-a4a2-40d54f000001")]
