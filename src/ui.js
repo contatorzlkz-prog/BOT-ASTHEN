@@ -2,13 +2,20 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
   EmbedBuilder,
-  StringSelectMenuBuilder
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  MessageFlags,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  StringSelectMenuBuilder,
+  TextDisplayBuilder
 } from 'discord.js';
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.25.0';
+export const PANEL_LAYOUT_VERSION = '2.26.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
@@ -33,31 +40,31 @@ const supportOptions = [
     value: 'compras',
     label: 'Compras & Kits',
     description: 'Dúvidas sobre kits, pedidos e pagamentos.',
-    emoji: '🛒'
+    emojiKey: 'compras'
   },
   {
     value: 'servidor',
     label: 'Ajuda no Servidor',
     description: 'Problemas para entrar, jogar ou usar comandos.',
-    emoji: '⛏️'
+    emojiKey: 'ajuda'
   },
   {
     value: 'bugs',
     label: 'Reportar Problema',
     description: 'Erros, falhas e comportamentos inesperados.',
-    emoji: '🐛'
+    emojiKey: 'alerta' // alternativa: 'bug'
   },
   {
     value: 'denuncias',
     label: 'Denúncias',
     description: 'Relate jogadores ou situações que precisam de análise.',
-    emoji: '🛡️'
+    emojiKey: 'denuncia'
   },
   {
     value: 'outros',
     label: 'Outros Assuntos',
     description: 'Sugestões e assuntos que não se encaixam acima.',
-    emoji: '💬'
+    emojiKey: 'chat'
   }
 ];
 
@@ -118,15 +125,11 @@ export function makeMinecraftNickInfoPanel() {
 }
 
 export function makeSupportPanel() {
-  const embed = new EmbedBuilder()
-    .setColor(brandColor())
-    .setTitle('Atendimento')
-    .setFooter({ text: 'Atendimento' })
-    .setDescription(
-      'Escolha o assunto. Um canal privado será aberto para você conversar com a equipe.\n\n' +
-      'Conte o que aconteceu e envie imagens ou mensagens de erro quando forem úteis.'
-    );
-
+  const panel = CONFIG.support.panel;
+  const emoji = name => {
+    const item = panel.emojis[name];
+    return '<:' + item.name + ':' + item.id + '>';
+  };
   const menu = new StringSelectMenuBuilder()
     .setCustomId('support:select')
     .setPlaceholder('Selecione o assunto do atendimento...')
@@ -136,10 +139,40 @@ export function makeSupportPanel() {
       label: option.label,
       description: option.description,
       value: option.value,
-      emoji: option.emoji
+      emoji: {
+        id: panel.emojis[option.emojiKey].id,
+        name: panel.emojis[option.emojiKey].name
+      }
     })));
 
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
+  const container = new ContainerBuilder()
+    .setAccentColor(hexToInt(panel.accentColor, 0xFFC400))
+    .addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder()
+          .setURL(panel.bannerUrl)
+          .setDescription('COIN MC — Central de Atendimento')
+      )
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emoji('ticket') + ' **CENTRAL DE TICKETS • COIN MC** ' + emoji('ticket')),
+      new TextDisplayBuilder().setContent('Bem-vindo ao atendimento da COIN MC. Escolha o assunto abaixo para abrir um canal privado e seguro com a equipe.'),
+    )
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emoji('clock24') + ' **ATENDIMENTO 24 HORAS** ' + emoji('clock24') + '\\n' + emoji('online') + ' Suporte disponível **24h por dia**, todos os dias.')
+    )
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emoji('select') + ' **Selecione abaixo o que você precisa** ' + emoji('select'))
+    )
+    .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(emoji('coin') + ' COIN MC • Sistema de Atendimento 24h')
+    );
+
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
 export function makeShopPanel(guildConfig = {}, kits = guildConfig.kits || [], page = 0) {
