@@ -351,7 +351,7 @@ async function retryPendingDeliveryNotification(client, channelId) {
       : staffState === 'pending-delivery'
         ? 'O kit permanece reservado no servidor. Acompanhe a atualização antes de encerrar.'
         : staffState === 'cancelled'
-          ? 'O jogador já possui a Mochila permanente. A compra foi cancelada e o reembolso precisa ser conferido.'
+          ? 'O jogador já possui a Kit Keep permanente. A compra foi cancelada e o reembolso precisa ser conferido.'
           : staffState === 'failed'
             ? 'A entrega precisa de revisão. Consulte o resultado técnico e escolha a próxima ação.'
             : 'A entrega ainda aguarda reconciliação. O pedido foi preservado.'
