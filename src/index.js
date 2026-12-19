@@ -74,10 +74,26 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
     }
 
     if (message) {
-      // O painel de atendimento é mantido no mesmo ID e atualizado in-place.
-      if (label === 'atendimento' && (payload.flags & MessageFlags.IsComponentsV2)) {
-        await message.edit(payload);
+      // O painel de atendimento só é recriado quando a versão salva é antiga.
+      // Na mesma versão, não edita, apaga nem publica nada durante a inicialização.
+      if (label === 'atendimento') {
+        const savedVersion = getGuildConfig(guild.id)[keys.version];
+        if (savedVersion === PANEL_LAYOUT_VERSION) {
+          return;
+        }
+
+        // Só publica a nova mensagem depois que a antiga for removida com sucesso.
+        await message.delete();
+        const created = await channel.send(payload);
+        updateGuildConfig(guild.id, {
+          [keys.message]: created.id,
+          [keys.version]: PANEL_LAYOUT_VERSION
+        });
+        console.info('[Coin Bot] Painel de atendimento atualizado: versão ' +
+          String(savedVersion || 'antiga/desconhecida') + ' → ' + PANEL_LAYOUT_VERSION + '.');
+        return;
       }
+
       updateGuildConfig(guild.id, {
         [keys.message]: message.id,
         [keys.version]: PANEL_LAYOUT_VERSION
@@ -85,7 +101,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
       return;
     }
 
-    // No boot, só publica se o painel não existir. Mensagens atuais não são editadas.
+    // Não existe painel anterior: publica uma única mensagem e salva sua versão.
     const created = await channel.send(payload);
     updateGuildConfig(guild.id, {
       [keys.message]: created.id,
