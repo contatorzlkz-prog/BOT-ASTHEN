@@ -50,7 +50,6 @@ import {
   makeKitAdminPaginationRow,
   makeKitEditFieldMenu,
   makeKitPreviewEmbed,
-  makeKitPreviewControls,
   makeKitStoreDeleteControls,
   makeShopPanel,
   makeDeliveryMessage,
@@ -64,7 +63,6 @@ import {
   makeApprovedOrderControls,
   makeOrderEmbed,
   makePurchaseReviewControls,
-  makePurchaseConfirmControls,
   makePurchaseReviewEmbed,
   makeSupportTicketEmbed,
 } from './ui.js';
@@ -2565,25 +2563,6 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
       console.error('[Asthen] Não foi possível notificar a equipe sobre o resultado da entrega:', staffError.message);
     }
   }
-}
-
-async function setLegacyTicketPlatform(interaction) {
-  const ticket = getTicket(interaction.channelId);
-  if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'approved') {
-    return replyPrivate(interaction, 'Este canal não contém um pedido aprovado que precise da migração.');
-  }
-  if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente administradores podem atualizar este pedido.');
-  }
-  const existingJob = getBridgeJob(ticket.deliveryRequestId || '');
-  const platform = existingJob?.payload?.platform || 'bedrock';
-  updateTicket(interaction.channelId, { platform });
-  await interaction.reply({
-    content: 'Este pedido foi migrado para Bedrock. Uma entrega já enfileirada mantém o payload original.',
-    flags: MessageFlags.Ephemeral
-  });
-  void processApprovedDelivery(interaction.channel, getTicket(interaction.channelId), { interaction })
-    .catch(error => console.error('[Asthen] Falha na entrega de pedido antigo:', error));
 }
 
 
