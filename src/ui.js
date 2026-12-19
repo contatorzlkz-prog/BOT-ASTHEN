@@ -480,22 +480,18 @@ export function makePurchaseReviewControls(draft) {
 
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
-  const totalCents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
-  const freeOfCharge = totalCents === 0;
   const price = String(kit.price || '—');
-  const description = freeOfCharge
-    ? 'Este pedido não exige pagamento. Aguarde a equipe confirmar a solicitação.'
-    : 'Realize o pagamento via Pix usando a chave **keybytes.a@gmail.com** e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
+  const description = 'Realize o pagamento via Pix usando a chave **keybytes.a@gmail.com** e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
     .setTitle('Pagamento')
     .setDescription(description)
     .addFields(
       { name: 'Kit', value: displayKitName(kit), inline: true },
-      { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
+      { name: 'Total', value: price, inline: true },
       { name: 'Nick Bedrock', value: minecraftNick ? displayMinecraftNick(minecraftNick) : 'Não informado', inline: true }
     );
-  if (!freeOfCharge) embed.setImage('attachment://pix-keybytes.png');
+  embed.setImage('attachment://pix-keybytes.png');
   return embed.setTimestamp();
 }
 
@@ -583,20 +579,6 @@ export function makeOrderControls(ticketId = '') {
     new ButtonBuilder()
       .setCustomId('order:approve' + suffix)
       .setLabel('Aprovar pagamento')
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId('order:reject' + suffix)
-      .setLabel('Recusar pedido')
-      .setStyle(ButtonStyle.Danger)
-  );
-}
-
-export function makeFreeOrderControls(ticketId = '') {
-  const suffix = ticketId ? ':' + ticketId : '';
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('order:approve' + suffix)
-      .setLabel('Confirmar pedido gratuito')
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId('order:reject' + suffix)
@@ -723,14 +705,13 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
 export function makeOrderStaffControls(
   ticketId,
   state = 'pending',
-  freeOfCharge = false,
   retryMode = 'new',
   canReleaseStock = false,
   canCloseTicket = false
 ) {
   let rows = [];
   if (state === 'pending') {
-    rows = [freeOfCharge ? makeFreeOrderControls(ticketId) : makeOrderControls(ticketId)];
+    rows = [makeOrderControls(ticketId)];
   } else if (state === 'pending-delivery') {
     rows = [makeManualDeliveryControls(ticketId), makeCloseRow(ticketId, true)];
   } else if (state === 'failed') {
