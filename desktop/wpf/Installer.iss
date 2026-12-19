@@ -18,7 +18,7 @@ AppId={{6DBA017A-3E58-42F1-8A76-10F4B65B8C22}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=COIN MC
-DefaultDirName={localappdata}\Programs\Central Asthen
+DefaultDirName={localappdata}\Programs\Central COIN
 DefaultGroupName=Central COIN
 DisableProgramGroupPage=yes
 DisableDirPage=yes
@@ -26,8 +26,7 @@ PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64
 OutputDir={#OutputDir}
 OutputBaseFilename=Central-COIN-v{#AppVersion}-setup
-SetupIconFile={#SourceDir}\assets\icon.ico
-UninstallDisplayIcon={app}\ASTHEN-CENTRAL.exe
+UninstallDisplayIcon={app}\Central-COIN.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -46,14 +45,15 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos:"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\Central-COIN.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\resources\bot\*"; DestDir: "{localappdata}\br.com.asthen.central\bot"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Central COIN"; Filename: "{app}\ASTHEN-CENTRAL.exe"
-Name: "{autodesktop}\Central COIN"; Filename: "{app}\ASTHEN-CENTRAL.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Central COIN"; Filename: "{app}\Central-COIN.exe"
+Name: "{autodesktop}\Central COIN"; Filename: "{app}\Central-COIN.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ASTHEN-CENTRAL.exe"; Description: "Abrir Central COIN"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Central-COIN.exe"; Description: "Abrir Central COIN"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -61,16 +61,7 @@ var
   ResultCode: Integer;
 begin
   Result := '';
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM asthen-central.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM asthen-central-native.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ASTHEN-CENTRAL.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(900);
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssInstall then begin
-    DeleteFile(ExpandConstant('{autoprograms}\Central COIN.lnk'));
-    DeleteFile(ExpandConstant('{autodesktop}\Central COIN.lnk'));
-  end;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM central-coin.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Central-COIN.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(700);
 end;
