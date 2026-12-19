@@ -36,7 +36,7 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
 export function formatMinecraftNickname(minecraftNick, platform = 'bedrock') {
   const nick = String(minecraftNick ?? '').trim().replace(/^\++/, '');
   if (!validateMinecraftNick(nick)) throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
-  return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
+  return nick;
 }
 
 export async function syncMinecraftNickname(member, minecraftNick, platform = 'bedrock') {
@@ -63,7 +63,7 @@ export async function syncMinecraftNickname(member, minecraftNick, platform = 'b
     throw new Error('Não foi possível acessar a alteração de apelido deste membro.');
   }
 
-  await member.setNickname(nick, 'ASTHEN: apelido sincronizado com o nick Minecraft');
+  await member.setNickname(nick, 'COIN MC: apelido sincronizado com o nick Bedrock');
   return true;
 }
 
@@ -110,7 +110,6 @@ export async function saveMinecraftIdentityForMember(member, minecraftNick, sour
     errors.push(error.message || 'Não foi possível atualizar o apelido do Discord.');
   }
 
-  await sendIdentityLog(member.guild, member, nick, source, errors);
   return { record, previous, sync: { errors } };
 }
 
