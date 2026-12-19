@@ -111,7 +111,7 @@ export function makeMinecraftNickInfoPanel() {
     .setTitle('Nick Minecraft')
     .setDescription(
       'Informar o nick é opcional para entrar e jogar. Você pode ver a loja normalmente.\n\n' +
-      'O bot só vai pedir seu nick quando você abrir o primeiro pedido de pagamento. Depois, ele fica salvo e é usado como seu apelido no Discord.'
+      'O bot pedirá seu nick novamente em cada compra para confirmar o pedido. O nick informado também será usado como seu apelido no Discord.'
     )
     .setFooter({ text: 'COIN BOT · MINECRAFT' });
   return { embeds: [embed], components: [] };
