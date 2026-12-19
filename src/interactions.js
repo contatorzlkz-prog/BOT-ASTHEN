@@ -1698,7 +1698,7 @@ function friendlyDeliveryMessage(status, originalMessage = '') {
     KIT_CORRUPT: 'O plugin encontrou dados inválidos ao preparar o kit.',
     INVENTORY_FULL: 'O inventário está cheio e o plugin não conseguiu guardar o kit.',
     DELIVERY_DISABLED: 'A entrega pelo Discord está desativada na configuração do plugin.',
-    BACKPACK_UNAVAILABLE: 'A Mochila permanente não está disponível no servidor.',
+    BACKPACK_UNAVAILABLE: 'O Kit Keep permanente não está disponível no servidor.',
     INVALID_REQUEST: 'O servidor recusou os dados enviados para a entrega.'
   };
   return messages[status] || (originalMessage
@@ -1899,7 +1899,7 @@ async function processApprovedDeliveryInternal(channel, ticket, { newRequest = f
         : staffState === 'pending-delivery'
           ? 'O kit permanece reservado no servidor. Acompanhe a atualização antes de encerrar o pedido.'
           : alreadyOwnedBackpack
-            ? 'O jogador já possui a Mochila permanente. A compra foi cancelada e o reembolso precisa ser verificado manualmente.'
+            ? 'O jogador já possui o Kit Keep permanente. A compra foi cancelada e o reembolso precisa ser verificado manualmente.'
             : 'A entrega não foi concluída. Consulte o diagnóstico privado e escolha a próxima ação.'
     });
     updateTicket(ticket.channelId, {
