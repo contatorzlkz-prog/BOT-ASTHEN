@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: asthen-release-manifests
+  group: coin-release-manifests
   cancel-in-progress: false
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
           python .github/scripts/build-release-zip.py \
             --commit "$GITHUB_SHA" \
             --version "$VERSION" \
-            --output "$RUNNER_TEMP/ASTHEN-BOT-validation.zip"
+            --output "$RUNNER_TEMP/COIN-BOT-validation.zip"
 
       - name: Run automated tests
         run: timeout 120s npm test
@@ -97,7 +97,7 @@ jobs:
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          ARCHIVE="ASTHEN-BOT-v${VERSION}.zip"
+          ARCHIVE="COIN-BOT-v${VERSION}.zip"
 
           python .github/scripts/build-release-zip.py \
             --commit "$GITHUB_SHA" \
@@ -135,8 +135,8 @@ jobs:
         run: |
           gh release create "v${VERSION}" "$ARCHIVE" \
             --target "$GITHUB_SHA" \
-            --title "ASTHEN BOT ${VERSION}" \
-            --notes "ASTHEN BOT ${VERSION}. SHA-256 do pacote: ${SHA256}."
+            --title "COIN BOT ${VERSION}" \
+            --notes "COIN BOT ${VERSION}. SHA-256 do pacote: ${SHA256}."
 
       - name: Publish BOT update manifest
         if: steps.release_tag.outputs.publish == 'true'
