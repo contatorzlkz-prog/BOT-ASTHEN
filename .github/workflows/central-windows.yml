@@ -97,8 +97,14 @@ jobs:
           if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Central-COIN-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
-          gh release create $tag "$installer" "$installer.sha256" --title "Central COIN · build $version" --notes "Central COIN para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
-          if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar a release." }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # A release da versão pode já existir; substitui somente os binários publicados.
+            gh release upload $tag "$installer" "$installer.sha256" --clobber
+          } else {
+            gh release create $tag "$installer" "$installer.sha256" --title "Central COIN · build $version" --notes "Central COIN para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar ou atualizar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
           "installer=Central-COIN-v$version-setup.exe" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
