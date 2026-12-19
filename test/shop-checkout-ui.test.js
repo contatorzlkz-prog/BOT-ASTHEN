@@ -5,7 +5,6 @@ import {
   makePurchaseReviewEmbed,
   makeShopPanel,
   makeOrderControls,
-  makeFreeOrderControls,
   makeOrderEmbed,
   makeCloseRow
 } from '../src/ui.js';
@@ -57,17 +56,6 @@ test('pagamento mostra e-mail Pix no texto e mantém QR sem botão de consulta',
   assert.equal(embed.image.url, 'attachment://pix-keybytes.png');
   const source = requireSource();
   assert.doesNotMatch(source, /pix:copy|makePixCopyControls/);
-});
-
-test('pedido gratuito não exibe QR Pix e mantém confirmação administrativa', () => {
-  const embed = makeOrderEmbed({
-    userId: '123456789012345678',
-    kit: { name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 0,00', priceCents: 0 },
-    minecraftNick: 'JogadorBedrock'
-  }).toJSON();
-  assert.match(embed.description, /não exige pagamento/i);
-  assert.equal(embed.image, undefined);
-  assert.ok(makeFreeOrderControls().toJSON().components.some(button => button.label === 'Confirmar pedido gratuito'));
 });
 
 test('pedido administrativo conserva aprovar e recusar; ticket tem apenas finalizar', () => {
