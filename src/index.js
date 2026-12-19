@@ -97,7 +97,7 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
 async function refreshShopCatalogPanel(guild, { refreshExisting = false } = {}) {
   let config = getGuildConfig(guild.id);
   // Canal oficial da loja informado para o COIN MC. Não depende do nome #kits.
-  const configuredChannelId = config.shopPanelChannelId || '1574078457057509396';
+  const configuredChannelId = '1574078457057509396';
   const channel = guild.channels.cache.get(configuredChannelId)
     ?? await guild.channels.fetch(configuredChannelId).catch(error => {
       console.error('[Coin Bot Shop] Não foi possível acessar o canal configurado da loja:', error.message);
@@ -181,7 +181,7 @@ async function discoverGuildChannels(guild) {
   };
 
   const channelKeys = [
-    'supportPanelChannelId', 'shopPanelChannelId', 'ordersChannelId', 'buyersChannelId', 'registrationChannelId'
+    'supportPanelChannelId', 'ordersChannelId', 'buyersChannelId', 'registrationChannelId'
   ];
   for (const key of channelKeys) {
     const current = config[key] ? guild.channels.cache.get(config[key]) : null;
