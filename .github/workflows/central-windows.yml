@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - desktop/coin-central/**
+      - desktop/README.md
       - desktop/wpf/Installer.iss
       - desktop/wpf/scripts/prepare.mjs
       - desktop/CENTRAL_VERSION.txt
