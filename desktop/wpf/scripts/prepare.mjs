@@ -38,4 +38,4 @@ if (install.status !== 0) throw new Error('Não foi possível preparar dependên
 const npmSource = path.join(path.dirname(process.execPath), 'node_modules', 'npm');
 if (!fs.existsSync(path.join(npmSource, 'bin', 'npm-cli.js'))) throw new Error('npm-cli.js não encontrado no Node usado pelo build.');
 copy(npmSource, path.join(output, 'npm'));
-console.log('Runtime local do ASTHEN BOT ' + fs.readFileSync(path.join(output, 'VERSION.txt'), 'utf8').trim() + ' preparado.');
+console.log('Runtime local do COIN BOT ' + fs.readFileSync(path.join(output, 'VERSION.txt'), 'utf8').trim() + ' preparado.');
