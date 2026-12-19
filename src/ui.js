@@ -266,7 +266,7 @@ export function makeCatalogMenu(kits = [], page = 0) {
       value: String(kit.id)
     };
     const emojiId = String(kit.emojiId || CONFIG.shop.kitEmojis?.[kit.id] || (isPermanentBackpackProduct(kit) ? CONFIG.shop.kitEmojis?.keep : '') || '').trim();
-    if (/^\\d{17,20}$/.test(emojiId)) {
+    if (/^\d{17,20}$/.test(emojiId)) {
       option.emoji = { id: emojiId };
     }
     return option;
@@ -472,8 +472,8 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const key = getPixKey();
   let cents = Number.isSafeInteger(kit.priceCents) && kit.priceCents > 0 ? kit.priceCents : null;
   if (cents === null) {
-    const normalizedPrice = price.replace(/^R\\$\\s*/i, '').replace(/\\./g, '').trim();
-    if (/^\\d+(?:,\\d{1,2})?$/.test(normalizedPrice)) {
+    const normalizedPrice = price.replace(/^R\$\s*/i, '').replace(/\./g, '').trim();
+    if (/^\d+(?:,\d{1,2})?$/.test(normalizedPrice)) {
       const [whole, fraction = ''] = normalizedPrice.split(',');
       const parsed = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
       if (Number.isSafeInteger(parsed) && parsed > 0) cents = parsed;
