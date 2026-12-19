@@ -283,7 +283,7 @@ impl CoinApp {
                 ui.add_space(9.0);
                 ui.vertical(|ui| {
                     ui.label(RichText::new("COIN MC").size(16.0).strong().color(TEXT));
-                    ui.label(RichText::new("CENTRAL").size(9.0).strong().color(GOLD).letter_spacing(2.0));
+                    ui.label(RichText::new("CENTRAL").size(9.0).strong().color(GOLD).extra_letter_spacing(2.0));
                 });
             });
             ui.add_space(32.0);
@@ -468,7 +468,7 @@ fn process_info(process: &Process, pid: u32, label: &str) -> ProcessInfo {
 }
 
 fn load_settings() -> Settings {
-    fs::read(Self::settings_file()).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+    fs::read(CoinApp::settings_file()).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
 }
 
 fn clock() -> String {
