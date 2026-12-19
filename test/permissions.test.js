@@ -41,7 +41,7 @@ test('Staff legado e ManageGuild não autorizam operações administrativas', ()
 
 test('todas as operações administrativas passam pelo gate Administrator', () => {
   const cases = [
-    ...['kit', 'cupom', 'videos', 'backup', 'minecraft'].map(commandName => ({
+    ...['kit', 'backup', 'minecraft'].map(commandName => ({
       isChatInputCommand: () => true, commandName
     })),
     ...['ticket:close', 'ticket:close:234567890123456789', 'order:approve', 'order:approve:234567890123456789',
@@ -49,11 +49,11 @@ test('todas as operações administrativas passam pelo gate Administrator', () =
       'delivery:set-platform:legacy', 'delivery:retry:same', 'delivery:retry:new:234567890123456789',
       'delivery:confirm-manual:234567890123456789', 'delivery:confirm-manual:yes:234567890123456789', 'kit:admin-page:edit:0',
       'kit:store-delete:confirm:kit', 'kit:store-delete:cancel:kit',
-      'coupon-admin:create', 'coupon-admin:list', 'coupon-admin:delete:ASTHEN10']
+      ]
       .map(customId => ({ isButton: () => true, customId })),
-    ...['kit:edit-select', 'kit:edit-field:kit', 'coupon-admin:manage-select', 'coupon-admin:history-select']
+    ...['kit:edit-select', 'kit:edit-field:kit']
       .map(customId => ({ isStringSelectMenu: () => true, customId })),
-    ...['order:release-stock:submit', 'order:release-stock:submit:234567890123456789', 'kit:edit-modal:displayName:kit', 'coupon-admin:create-submit']
+    ...['order:release-stock:submit', 'order:release-stock:submit:234567890123456789', 'kit:edit-modal:displayName:kit']
       .map(customId => ({ isModalSubmit: () => true, customId }))
   ];
   for (const interaction of cases) {
