@@ -57,7 +57,7 @@ import { archiveAndDeleteTicket, createPrivateTicket } from './tickets.js';
 import { CONFIG } from './config.js';
 import { deliverKit, getBridgeJob, getBridgeStatus } from './bridge.js';
 
-import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
+import { getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
 import { isPermanentBackpackProduct } from './products.js';
@@ -892,9 +892,6 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       draft.kit = {
         ...draft.kit,
         ...currentKit,
-        weeklyRemaining: draft.kit.weeklyRemaining,
-        weeklyLimit: draft.kit.weeklyLimit,
-        weeklyWeekStart: draft.kit.weeklyWeekStart
       };
       draft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
@@ -2234,7 +2231,6 @@ async function restoreBuyerPaymentCard(guild, ticket) {
       minecraftNick: ticket.minecraftNick,
       platform: ticket.platform || 'bedrock'
     })],
-    files: [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     attachments: [],
     components: [],
     allowedMentions: { users: [], roles: [] }
