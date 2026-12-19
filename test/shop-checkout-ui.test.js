@@ -55,7 +55,7 @@ test('pagamento mostra e-mail Pix no texto e mantém QR sem botão de consulta',
     kit: { name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 12,90', priceCents: 1290 },
     minecraftNick: 'JogadorBedrock'
   }).toJSON();
-  assert.match(embed.description, /keybytes\\.a@gmail\\.com/);
+    assert.match(embed.description, /keybytes[.]a@gmail[.]com/);
   assert.match(embed.image.url, /api\.qrserver\.com/);
   const source = requireSource();
   assert.doesNotMatch(source, /pix:copy|makePixCopyControls/);
