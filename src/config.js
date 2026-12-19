@@ -24,7 +24,15 @@ export const CONFIG = {
         bug: { id: '1583648966099206175', name: 'bug' },
         denuncia: { id: '1583648024851120188', name: 'denuncia' },
         chat: { id: '1583647969306214451', name: 'chat' },
-        coin: { id: '1583648071768613104', name: 'coin' }
+        coin: { id: '1583648071768613104', name: 'coin' },
+        clock: { id: '', name: 'clock' },
+        shield: { id: '', name: 'shield' },
+        check: { id: '1583648165096194209', name: 'online' },
+        pending: { id: '', name: 'pending' },
+        wrench: { id: '', name: 'wrench' },
+        arrowRight: { id: '', name: 'arrow_right' },
+        arrowLeft: { id: '', name: 'arrow_left' },
+        arrowDown: { id: '1583647540434436207', name: 'select' }
       }
     },
     colors: {
@@ -52,6 +60,7 @@ export const CONFIG = {
   },
   shop: {
     maxKits: 25,
+    kitEmojis: { keep: '' },
     panelDescription: 'Confira os kits disponíveis no Coin MC, compare conteúdo, preço e estoque e escolha o que combina com seu jogo. A compra só é aberta depois que você revisar o pedido e confirmar seu nick Bedrock.',
     catalogPrompt: 'Selecione um kit para ver os itens, o preço e a disponibilidade. Você só confirma a compra depois de revisar os detalhes.',
     previewPrompt: 'Revise o conteúdo, o valor e o estoque. Ao finalizar, informe seu nick Bedrock atual para identificar a entrega.',
