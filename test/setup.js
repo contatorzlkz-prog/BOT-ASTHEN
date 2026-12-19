@@ -5,7 +5,6 @@ import path from 'node:path';
 const root = mkdtempSync(path.join(tmpdir(), 'asthen-bot-tests-'));
 process.env.ASTHEN_TEST_MODE = '1';
 process.env.ASTHEN_DATA_DIR = path.join(root, 'data');
-process.env.PIX_KEY = 'test-pix-key@example.invalid';
 
 // Automated tests must never connect to a configured production Supabase project.
 process.env.SUPABASE_URL = '';
