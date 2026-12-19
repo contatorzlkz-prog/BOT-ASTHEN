@@ -52,7 +52,7 @@ const supportOptions = [
     value: 'bugs',
     label: 'Reportar Problema',
     description: 'Erros, falhas e comportamentos inesperados.',
-    emojiKey: 'alerta' // alternativa: 'bug'
+    emojiKey: 'bug'
   },
   {
     value: 'denuncias',
@@ -161,7 +161,7 @@ export function makeSupportPanel() {
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('clock24') + ' **ATENDIMENTO 24 HORAS** ' + emoji('clock24') + '\n' + emoji('online') + ' Suporte disponível **24h por dia**, todos os dias.')
+      new TextDisplayBuilder().setContent(emoji('alerta') + ' **INFORMAÇÕES DO ATENDIMENTO**\n' + emoji('clock24') + ' **ATENDIMENTO 24 HORAS** ' + emoji('clock24') + '\n' + emoji('online') + ' Suporte disponível **24h por dia**, todos os dias.')
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addTextDisplayComponents(
