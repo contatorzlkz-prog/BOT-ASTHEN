@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionsBitField } from 'discord.js';
+import { PermissionsBitField } from 'discord.js';
 import {
   findPlayerRegistrationByNick,
   getGuildConfig,
@@ -67,29 +67,6 @@ export async function syncMinecraftNickname(member, minecraftNick, platform = 'b
   return true;
 }
 
-async function sendIdentityLog(guild, member, nick, source, errors) {
-  const config = getGuildConfig(guild.id);
-  const channel = config.logsChannelId
-    ? guild.channels.cache.get(config.logsChannelId)
-      || await guild.channels.fetch(config.logsChannelId).catch(() => null)
-    : null;
-  const embed = new EmbedBuilder()
-    .setColor(errors.length ? 0xd99a32 : 0x2eaa72)
-    .setTitle('Nick Minecraft salvo')
-    .setDescription(
-      '**Jogador:** <@' + member.id + '>\n' +
-      '**Minecraft:** ' + nick + '\n' +
-      '**Origem:** ' + String(source || 'pedido').slice(0, 80) +
-      (errors.length ? '\n\n**Apelido pendente:** ' + errors.join('; ') : '')
-    )
-    .setTimestamp();
-
-  if (channel?.isTextBased?.() && channel.send) {
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(error => {
-      console.warn('[Asthen Nick] Não foi possível publicar no canal de logs:', error.message);
-    });
-  }
-}
 
 export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'pedido', platform = 'bedrock') {
   const persisted = await withPlayerIdentityLocks({
