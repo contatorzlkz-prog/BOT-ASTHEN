@@ -1,8 +1,8 @@
 {
-  "sha256": "bac5d1d8aceb3c9c47e221e315a053c2467711264b1f16f7ca3625d328d7fa11",
-  "version": "2.25.46",
-  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.46",
+  "notes": "BOT-ASTHEN v1 para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados.",
   "schema_version": 1,
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.46/BOT-ASTHEN-v1-v2.25.46-setup.exe",
-  "notes": "BOT-ASTHEN v1 para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados."
+  "version": "2.25.47",
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.47/BOT-ASTHEN-v1-v2.25.47-setup.exe",
+  "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v2.25.47",
+  "sha256": "98439c4c82f0df98dd514f21721b49e25bb187dabbb95d7dbe5bf388dbbbe638"
 }

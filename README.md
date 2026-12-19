@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.46/BOT-ASTHEN-v1-v2.25.46-setup.exe">Baixar COIN BOT v1 para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.47/BOT-ASTHEN-v1-v2.25.47-setup.exe">Baixar COIN BOT v1 para Windows</a>
 </p>
 
 <p align="center">
@@ -100,6 +100,7 @@ Guias mantidos neste repositório: [plugins locais](docs/PLUGINS.md), [operaçã
 
 
 <p align="center"><sub>COIN BOT · 2.25.40</sub></p>
+
 
 
 
