@@ -1,4 +1,4 @@
-#define AppName "BOT-ASTHEN v1"
+#define AppName "Central Asthen"
 #define AppVersion GetEnv("APP_VERSION")
 #define SourceDir GetEnv("CENTRAL_SOURCE")
 #define OutputDir GetEnv("CENTRAL_OUTPUT")
@@ -18,14 +18,14 @@ AppId={{6DBA017A-3E58-42F1-8A76-10F4B65B8C22}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=ASTHEN
-DefaultDirName={localappdata}\Programs\ASTHEN Central
-DefaultGroupName=BOT-ASTHEN v1
+DefaultDirName={localappdata}\Programs\Central Asthen
+DefaultGroupName=Central Asthen
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64
 OutputDir={#OutputDir}
-OutputBaseFilename=BOT-ASTHEN-v1-v{#AppVersion}-setup
+OutputBaseFilename=Central Asthen-v1-v{#AppVersion}-setup
 SetupIconFile={#SourceDir}\assets\icon.ico
 UninstallDisplayIcon={app}\ASTHEN-CENTRAL.exe
 Compression=lzma2
@@ -49,11 +49,11 @@ Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDesc
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\BOT-ASTHEN v1"; Filename: "{app}\ASTHEN-CENTRAL.exe"
-Name: "{autodesktop}\BOT-ASTHEN v1"; Filename: "{app}\ASTHEN-CENTRAL.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Central Asthen"; Filename: "{app}\ASTHEN-CENTRAL.exe"
+Name: "{autodesktop}\Central Asthen"; Filename: "{app}\ASTHEN-CENTRAL.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ASTHEN-CENTRAL.exe"; Description: "Abrir BOT-ASTHEN v1"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ASTHEN-CENTRAL.exe"; Description: "Abrir Central Asthen"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -70,7 +70,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
-    DeleteFile(ExpandConstant('{autoprograms}\ASTHEN Central.lnk'));
-    DeleteFile(ExpandConstant('{autodesktop}\ASTHEN Central.lnk'));
+    DeleteFile(ExpandConstant('{autoprograms}\Central Asthen.lnk'));
+    DeleteFile(ExpandConstant('{autodesktop}\Central Asthen.lnk'));
   end;
 end;
