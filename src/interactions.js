@@ -2759,7 +2759,6 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:buy:')) {
       return beginPurchaseWithKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId.startsWith('shop:continue:')) return continuePurchase(interaction, interaction.customId.split(':').at(-1));
     if (interaction.customId.startsWith('shop:switch-kit:')) {
       return switchPurchaseKit(interaction, interaction.customId.split(':')[2]);
     }
