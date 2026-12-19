@@ -31,7 +31,7 @@ Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padr
 | `#registro` | Painel de cadastro Minecraft. |
 | `#atendimento` | Painel de abertura de suporte. |
 | `#kits` | Painel de entrada da loja Bedrock. |
-| `#logs` | Logs, transcrições e decisões administrativas. |
+| `#logs` | Registros essenciais de aprovação e recusa de pedidos. |
 | `#compradores` | Opcional: anúncios públicos de compras confirmadas. |
 | `#comandos-adm` | Canal obrigatório para usar `/videos publicar`. |
 | `#vídeos-novos` | Destino das publicações de vídeo. |
@@ -50,7 +50,7 @@ O bot pode localizar ou publicar mensagens de painel dentro dos canais existente
 
 Informar o nick é opcional para entrar e jogar. A mensagem de `#registro` explica isso; não existe formulário de cadastro nem botão para liberar cargo.
 
-A loja funciona normalmente sem nick: o jogador abre o catálogo, olha os produtos e escolhe um kit. O bot só pede o nick quando ele clica em **Finalizar compra** para criar o ticket de pagamento. Depois de informado, o nick fica salvo no perfil do jogador e é reutilizado nos próximos pedidos. O bot também tenta usá-lo como apelido do Discord.
+A loja funciona normalmente sem nick: o jogador abre o catálogo, olha os produtos e escolhe um kit. Ao clicar em **Finalizar compra**, o bot sempre solicita o nick Bedrock novamente, mesmo que já exista um nick salvo. O nick informado é validado, salvo no perfil e usado como apelido do Discord.
 
 Tickets comuns de atendimento não pedem nick. O bot não concede nem remove cargos e não precisa de **Gerenciar cargos**. Para atualizar apelidos, precisa de **Gerenciar apelidos** e de hierarquia suficiente no Discord.
 
@@ -92,11 +92,11 @@ O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e conf
 
 ## 6. Atendimento, tickets e pagamentos
 
-O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor, nick Minecraft e estoque; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. O cliente pode clicar em **Aplicar cupom**, informar o código e conferir o preço original, o desconto e o total atualizado. Cada resumo aceita um cupom por vez; o código precisa estar ativo, dentro da validade e abaixo do limite de utilizações. Depois de conferir, o cliente clica uma vez em **Abrir ticket de pagamento**; o bot revalida o produto, o preço, o cupom e o estoque antes de criar o canal privado. A reserva do cupom dura até 15 minutos durante a criação do ticket: se o ticket não for criado, o uso é liberado; se for criado, o resgate entra no histórico e não pode ser repetido pelo mesmo jogador. Se o preço mudar ou o cupom deixar de ser válido, o resumo é atualizado antes da abertura do ticket. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
+O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor e estoque; ao finalizar, abre um formulário obrigatório para o nick Bedrock atual; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. O cliente pode clicar em **Aplicar cupom**, informar o código e conferir o preço original, o desconto e o total atualizado. Cada resumo aceita um cupom por vez; o código precisa estar ativo, dentro da validade e abaixo do limite de utilizações. Depois de conferir, o cliente clica uma vez em **Finalizar compra** e informa novamente seu nick Bedrock; o bot revalida o produto, o preço, o cupom e o estoque antes de criar o canal privado. A reserva do cupom dura até 15 minutos durante a criação do ticket: se o ticket não for criado, o uso é liberado; se for criado, o resgate entra no histórico e não pode ser repetido pelo mesmo jogador. Se o preço mudar ou o cupom deixar de ser válido, o resumo é atualizado antes da abertura do ticket. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
 
 Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
 
-Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação exige #logs, reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin. #compradores é opcional: se não existir ou falhar, o bot registra o aviso e conclui a aprovação sem publicar anúncio.
+Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin. #logs recebe um registro essencial de aprovação ou recusa; falhas no canal de logs não bloqueiam o processamento do pedido. #compradores é opcional: se não existir ou falhar, o bot registra o aviso e conclui a aprovação sem publicar anúncio.
 
 A chave Pix e a imagem QR são dados fixos nesta distribuição. Antes de usar o projeto em outra loja, confira os dois no código e substitua ambos de modo consistente.
 
@@ -144,14 +144,14 @@ Antes de atualizar, pare o bot e faça cópia de:
 
 Não substitua esses dados pelos arquivos de outra instalação.
 
-### Tickets e transcrições
+### Tickets e finalização
 
-Ao fechar um ticket, o bot exporta a transcrição para `#logs` antes de excluir o canal. A exportação inclui mensagens e metadados disponíveis; anexos respeitam os limites definidos pelo código. Se a exportação falhar, o canal é mantido para evitar perda da conversa.
+O painel de abertura de atendimento permanece igual. A equipe finaliza o ticket manualmente pelo botão **Finalizar ticket**. O canal é removido após a confirmação; o bot não gera nem publica transcrições automáticas.
 
 ### Limpeza
 
 - Rascunhos de compra sem atividade expiram após sete dias.
-- Tickets fechados só entram na limpeza depois de a transcrição ter sido exportada; a retenção padrão é de 90 dias.
+- Tickets finalizados não dependem de exportação de transcrição. O histórico operacional necessário permanece nos registros locais e no Supabase.
 - Anexos exportados e backups seguem os prazos e limites da implementação em `src/maintenance.js`.
 
 ### Backups
