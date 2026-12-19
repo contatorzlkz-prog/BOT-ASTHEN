@@ -4,10 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - desktop/wpf/**
-      - .github/workflows/central-windows.yml
+      - desktop/coin-central/**
+      - desktop/wpf/Installer.iss
+      - desktop/wpf/scripts/prepare.mjs
       - desktop/CENTRAL_VERSION.txt
       - desktop/update-central.json
+      - .github/workflows/central-windows.yml
       - src/**
       - bot-integration/**
       - windows/**
@@ -25,7 +27,7 @@ concurrency:
 
 jobs:
   build:
-    name: Central COIN · Windows x64
+    name: Central COIN · Rust egui · Windows x64
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -38,35 +40,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: MSBuild
-        uses: microsoft/setup-msbuild@v2
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Gerar ícone nativo
-        shell: pwsh
-        run: |
-          python -m pip install --disable-pip-version-check Pillow
-          python desktop/wpf/scripts/generate-icon.py
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/coin-central -> target
 
-      - name: Sincronizar versão
-        run: node desktop/wpf/scripts/set-version.mjs
-
-      - name: Preparar runtime local do bot
-        run: node desktop/wpf/scripts/prepare.mjs
-
-      - name: Compilar aplicativo WPF x64
-        shell: pwsh
-        run: |
-          msbuild desktop/wpf/ASTHEN-CENTRAL-WPF.csproj -restore /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
-          $out = Resolve-Path desktop/wpf/bin-wpf/Release
-          New-Item -ItemType Directory -Force "$out\resources\bot" | Out-Null
-          Copy-Item desktop/wpf/resources/bot/* "$out\resources\bot" -Recurse -Force
-          New-Item -ItemType Directory -Force "$out\assets" | Out-Null
-          Copy-Item desktop/wpf/assets/* "$out\assets" -Recurse -Force
-          if (-not (Test-Path "$out\ASTHEN-CENTRAL.exe")) { throw "Executável WPF não foi gerado." }
-          if (-not (Test-Path "$out\resources\bot\node.exe")) { throw "Runtime Node não foi empacotado." }
-          if (-not (Test-Path "$out\resources\bot\node_modules\discord.js\package.json")) { throw "Dependências do bot não foram empacotadas." }
-
-      - name: Instalar Inno Setup
+      - name: MSBuild tools and Inno Setup
         shell: pwsh
         run: |
           choco install innosetup --yes --no-progress
@@ -74,16 +56,40 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC.exe não encontrado." }
           "ISCC=$iscc" >> $env:GITHUB_ENV
 
+      - name: Sincronizar versão Rust
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
+          $cargo = Get-Content desktop/coin-central/Cargo.toml -Raw
+          $cargo = [regex]::Replace($cargo, '(?m)^version = "[^"]+"', "version = `"$version`"", 1)
+          Set-Content desktop/coin-central/Cargo.toml $cargo -NoNewline
+
+      - name: Preparar runtime local do COIN BOT
+        run: node desktop/wpf/scripts/prepare.mjs
+
+      - name: Compilar Central COIN em Rust
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path desktop/coin-central/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "Cargo build falhou." }
+          $exe = "desktop/coin-central/target/release/central-coin.exe"
+          if (-not (Test-Path $exe)) { throw "Executável Rust não foi gerado." }
+          New-Item -ItemType Directory -Force dist/app/resources | Out-Null
+          Copy-Item $exe "dist/app/Central-COIN.exe" -Force
+          Copy-Item desktop/wpf/resources/bot "dist/app/resources/bot" -Recurse -Force
+          if (-not (Test-Path "dist/app/resources/bot/node.exe")) { throw "Runtime Node não foi empacotado." }
+          if (-not (Test-Path "dist/app/resources/bot/node_modules/discord.js/package.json")) { throw "Dependências do bot não foram empacotadas." }
+
       - name: Criar instalador Windows
         shell: pwsh
         run: |
           $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $env:APP_VERSION = $version
-          $env:CENTRAL_SOURCE = (Resolve-Path desktop/wpf/bin-wpf/Release).Path
-          $env:CENTRAL_OUTPUT = Join-Path $PWD "dist"
-          New-Item -ItemType Directory -Force $env:CENTRAL_OUTPUT | Out-Null
+          $env:CENTRAL_SOURCE = (Resolve-Path dist/app).Path
+          $env:CENTRAL_OUTPUT = (Join-Path $PWD "dist")
           & $env:ISCC desktop/wpf/Installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "O Inno Setup falhou ao criar o instalador." }
+          if ($LASTEXITCODE -ne 0) { throw "O Inno Setup falhou." }
+          if (-not (Test-Path "dist/Central-COIN-v$version-setup.exe")) { throw "Instalador final não encontrado." }
 
       - name: Publicar instalador e SHA-256
         id: publish
@@ -94,22 +100,20 @@ jobs:
           $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
           $tag = "central-v$version"
           $installer = "dist/Central-COIN-v$version-setup.exe"
-          if (-not (Test-Path $installer)) { throw "Instalador final não encontrado." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Central-COIN-v$version-setup.exe" | Set-Content "$installer.sha256" -NoNewline -Encoding ascii
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            # A release da versão pode já existir; substitui somente os binários publicados.
-            gh release upload $tag "$installer" "$installer.sha256" --clobber
+            gh release upload $tag $installer "$installer.sha256" --clobber
           } else {
-            gh release create $tag "$installer" "$installer.sha256" --title "Central COIN · build $version" --notes "Central COIN para Windows: interface WPF/XAML em .NET Framework 4.8, controles nativos, gráficos e painel operacional. Atualização preserva dados e credenciais do bot."
+            gh release create $tag $installer "$installer.sha256" --title "Central COIN · $version" --notes "Central COIN nativa em Rust + egui. Gerenciamento local do bot e do servidor Minecraft, monitoramento de CPU/RAM e detecção automática de processos."
           }
-          if ($LASTEXITCODE -ne 0) { throw "Não foi possível publicar ou atualizar a release." }
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar a release." }
           "version=$version" >> $env:GITHUB_OUTPUT
           "installer=Central-COIN-v$version-setup.exe" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
 
-      - name: Atualizar manifesto e README
+      - name: Atualizar manifesto
         shell: pwsh
         env:
           VERSION: ${{ steps.publish.outputs.version }}
@@ -122,31 +126,21 @@ jobs:
             asset_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)"
             sha256 = $env:SHA256
             release_url = "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v$($env:VERSION)"
-            notes = "Central COIN para Windows (WPF/XAML, .NET Framework 4.8). Dados locais e credenciais preservados."
+            notes = "Central COIN nativa em Rust + egui. Monitoramento e gerenciamento do COIN BOT e do servidor Minecraft."
           } | ConvertTo-Json -Depth 4
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git reset --hard origin/main
           Set-Content desktop/update-central.json $manifest -Encoding utf8
-          $readme = Get-Content README.md -Raw
-          $readme = [regex]::Replace(
-            $readme,
-            'https://github\.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v[^/]+/Central-COIN-v[^"]+-setup\.exe',
-            "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v$($env:VERSION)/$($env:INSTALLER)",
-            1
-          )
-          $readme = [regex]::Replace($readme, 'Central-COIN-v[0-9.]+-setup\.exe', $env:INSTALLER)
-          Set-Content README.md $readme -Encoding utf8
-          git add desktop/update-central.json README.md
+          git add desktop/update-central.json
           if (-not (git diff --cached --quiet)) {
-            git commit -m "chore: publish Central COIN Windows manifest [skip ci]"
+            git commit -m "chore: publish Central COIN Rust manifest [skip ci]"
             git push origin HEAD:main
           }
 
-      - name: Resumo do instalador
+      - name: Resumo
         shell: pwsh
         run: |
-          Write-Host "Central COIN Windows build $(Get-Content desktop/CENTRAL_VERSION.txt)"
-          Write-Host "SHA-256: ${{ steps.publish.outputs.sha256 }}"
+          Write-Host "Central COIN Rust egui $(Get-Content desktop/CENTRAL_VERSION.txt)"
+          Get-FileHash "dist/Central-COIN-v$(Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()-setup.exe" -Algorithm SHA256
