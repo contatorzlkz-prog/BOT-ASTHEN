@@ -23,7 +23,7 @@ function ensureSecureDataDir() {
 }
 
 const emptyState = () => ({
-  guilds: {}, tickets: {}, purchaseDrafts: {}, players: {}, coupons: {},
+  guilds: {}, tickets: {}, purchaseDrafts: {}, players: {},
   tombstones: { tickets: {}, purchaseDrafts: {}, players: {} }
 });
 let state = emptyState();
@@ -225,7 +225,6 @@ export function loadStore() {
       || (parsed.tickets !== undefined && !isPlainRecord(parsed.tickets))
       || (parsed.purchaseDrafts !== undefined && !isPlainRecord(parsed.purchaseDrafts))
       || (parsed.players !== undefined && !isPlainRecord(parsed.players))
-      || (parsed.coupons !== undefined && !isPlainRecord(parsed.coupons))
       || (parsed.tombstones !== undefined && !isPlainRecord(parsed.tombstones))) {
     preserveCorruptStore('estrutura de dados incompatível');
   }
@@ -235,7 +234,6 @@ export function loadStore() {
     tickets: parsed.tickets || {},
     purchaseDrafts: parsed.purchaseDrafts || {},
     players: parsed.players || {},
-    coupons: isPlainRecord(parsed.coupons) ? parsed.coupons : {},
     tombstones: {
       tickets: isPlainRecord(parsed.tombstones?.tickets) ? parsed.tombstones.tickets : {},
       purchaseDrafts: isPlainRecord(parsed.tombstones?.purchaseDrafts) ? parsed.tombstones.purchaseDrafts : {},
@@ -338,7 +336,6 @@ export async function initializeStoreSync() {
         tickets: remote.tickets || {},
         purchaseDrafts: remote.purchaseDrafts || {},
         players: remote.players || {},
-        coupons: remote.coupons || {},
         tombstones: remote.tombstones || { tickets: {}, purchaseDrafts: {}, players: {} }
       };
       for (const guildId of Object.keys(state.guilds)) ensureGuildConfig(guildId);
@@ -438,280 +435,6 @@ export function getGuildConfig(guildId) {
   return ensureGuildConfig(guildId);
 }
 
-
-const COUPON_RESERVATION_TTL_MS = 15 * 60 * 1000;
-
-export function formatCouponBrlCents(cents) {
-  const value = Number(cents);
-  if (!Number.isSafeInteger(value) || value < 0 || value > 99999999) {
-    throw new Error('Valor em centavos inválido.');
-  }
-  return 'R$ ' + (value / 100).toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-export function normalizeCouponCode(value) {
-  const code = String(value || '').trim().toUpperCase();
-  if (!/^[A-Z0-9][A-Z0-9_-]{2,23}$/.test(code)) {
-    throw new Error('Use de 3 a 24 caracteres: letras, números, hífen ou sublinhado.');
-  }
-  return code;
-}
-
-
-function couponKey(guildId, code) {
-  return String(guildId) + ':' + normalizeCouponCode(code);
-}
-
-function couponUseCounts(coupon, now = Date.now()) {
-  const uses = Array.isArray(coupon?.uses) ? coupon.uses : [];
-  const redeemed = uses.filter(use => use?.status === 'redeemed');
-  const reserved = uses.filter(use =>
-    use?.status === 'reserved' && Date.parse(use.reservationExpiresAt || '') > now
-  );
-  return { redeemed: redeemed.length, reserved: reserved.length, total: redeemed.length + reserved.length };
-}
-
-function calculateCouponDiscount(coupon, subtotalCents) {
-  if (!Number.isSafeInteger(subtotalCents) || subtotalCents < 1 || subtotalCents > 99999999) {
-    return { ok: false, reason: 'Preço do kit inválido para aplicar o cupom.' };
-  }
-  const discountCents = coupon.type === 'percent'
-    ? Math.min(subtotalCents, Math.round(subtotalCents * coupon.value / 100))
-    : Math.min(subtotalCents, coupon.value);
-  return {
-    ok: true,
-    code: coupon.code,
-    type: coupon.type,
-    value: coupon.value,
-    originalPriceCents: subtotalCents,
-    discountCents,
-    finalPriceCents: subtotalCents - discountCents,
-    discountLabel: coupon.type === 'percent'
-      ? coupon.value + '%'
-      : formatCouponBrlCents(coupon.value)
-  };
-}
-
-export function resolveCouponExpiry(duration, now = Date.now()) {
-  const raw = String(duration || '').trim().toLowerCase();
-  if (!raw || /^(sem prazo|sem validade|sem vencimento|ilimitado|permanente)$/i.test(raw)) return null;
-
-  const match = raw.match(/^(\d{1,3})\s*(m|min|minuto|minutos|h|hora|horas|d|dia|dias|w|semana|semanas)$/i);
-  if (!match) throw new Error('Use uma duração como 1h, 12h, 7d, 2 semanas ou sem prazo.');
-
-  const amount = Number(match[1]);
-  const unit = match[2].toLowerCase();
-  const factor = ['m', 'min', 'minuto', 'minutos'].includes(unit) ? 60 * 1000
-    : ['h', 'hora', 'horas'].includes(unit) ? 60 * 60 * 1000
-      : ['w', 'semana', 'semanas'].includes(unit) ? 7 * 24 * 60 * 60 * 1000
-        : 24 * 60 * 60 * 1000;
-  const durationMs = amount * factor;
-  const base = Number(now);
-  if (!Number.isSafeInteger(amount) || amount < 1 || durationMs > 365 * 24 * 60 * 60 * 1000) {
-    throw new Error('A duração precisa ser positiva e não pode passar de 365 dias.');
-  }
-  if (!Number.isFinite(base)) throw new Error('Não foi possível ler o horário atual do sistema.');
-  return new Date(base + durationMs).toISOString();
-}
-
-export function createCoupon(guildId, options = {}) {
-  const guild = String(guildId || '').trim();
-  if (!guild) throw new Error('Servidor Discord não informado.');
-  const code = normalizeCouponCode(options.code);
-  const type = String(options.type || '');
-  const value = Number(options.value);
-  if (!['percent', 'fixed'].includes(type)) throw new Error('Escolha desconto percentual ou valor fixo.');
-  if (!Number.isSafeInteger(value) || value <= 0
-      || (type === 'percent' && value > 100)
-      || (type === 'fixed' && value > 99999999)) {
-    throw new Error(type === 'percent'
-      ? 'O desconto percentual precisa ser um número inteiro entre 1 e 100.'
-      : 'O desconto fixo precisa ser um valor válido em centavos.');
-  }
-  let expiresAt = null;
-  if (options.expiresAt) {
-    const rawExpiry = String(options.expiresAt).trim();
-    const hasExplicitTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(rawExpiry);
-    const timestamp = Date.parse(rawExpiry);
-    if (!hasExplicitTimezone || !Number.isFinite(timestamp) || timestamp <= Date.now()) {
-      throw new Error('Informe a validade no formato ISO 8601 com fuso, por exemplo 2026-12-31T23:59:00-03:00.');
-    }
-    expiresAt = new Date(timestamp).toISOString();
-  }
-  const maxUses = options.maxUses === null || options.maxUses === undefined
-    ? null : Number(options.maxUses);
-  if (maxUses !== null && (!Number.isSafeInteger(maxUses) || maxUses < 1 || maxUses > 1000000)) {
-    throw new Error('O limite precisa ser um número inteiro entre 1 e 1.000.000.');
-  }
-  const key = couponKey(guild, code);
-  if (state.coupons[key]) throw new Error('Já existe um cupom com esse código neste servidor.');
-  const now = new Date().toISOString();
-  const coupon = {
-    id: randomUUID(),
-    guildId: guild,
-    code,
-    type,
-    value,
-    active: true,
-    expiresAt,
-    maxUses,
-    uses: [],
-    createdBy: String(options.createdBy || ''),
-    createdAt: now,
-    updatedAt: now
-  };
-  state.coupons[key] = coupon;
-  saveStore();
-  return { ...coupon, uses: [] };
-}
-
-export function getCoupon(guildId, code) {
-  const key = couponKey(guildId, code);
-  const coupon = state.coupons[key];
-  return coupon ? { ...coupon, uses: [...(coupon.uses || [])] } : null;
-}
-
-export function listCoupons(guildId, { includeDeleted = false } = {}) {
-  const guild = String(guildId || '');
-  return Object.values(state.coupons)
-    .filter(coupon => coupon.guildId === guild && (includeDeleted || !coupon.deletedAt))
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    .map(coupon => ({ ...coupon, uses: [...(coupon.uses || [])] }));
-}
-
-export function deleteCoupon(guildId, code, actorId = '') {
-  const key = couponKey(guildId, code);
-  const coupon = state.coupons[key];
-  if (!coupon || coupon.deletedAt) return null;
-  const now = new Date().toISOString();
-  coupon.active = false;
-  coupon.deletedAt = now;
-  coupon.deletedBy = String(actorId || '');
-  coupon.updatedAt = now;
-  saveStore();
-  return { ...coupon, uses: [...(coupon.uses || [])] };
-}
-
-export function deactivateCoupon(guildId, code, actorId = '') {
-  const key = couponKey(guildId, code);
-  const coupon = state.coupons[key];
-  if (!coupon) return null;
-  coupon.active = false;
-  coupon.deactivatedAt = new Date().toISOString();
-  coupon.deactivatedBy = String(actorId || '');
-  coupon.updatedAt = coupon.deactivatedAt;
-  saveStore();
-  return { ...coupon, uses: [...(coupon.uses || [])] };
-}
-
-export function previewCoupon(guildId, code, userId, subtotalCents, now = Date.now()) {
-  let normalized;
-  try {
-    normalized = normalizeCouponCode(code);
-  } catch {
-    return { ok: false, reason: 'Código inválido. Confira e tente novamente.' };
-  }
-  const coupon = state.coupons[String(guildId) + ':' + normalized];
-  if (!coupon) return { ok: false, reason: 'Cupom não encontrado.' };
-  if (coupon.deletedAt) return { ok: false, reason: 'Este cupom foi excluído e não está mais disponível.' };
-  if (coupon.active !== true) return { ok: false, reason: 'Este cupom está desativado.' };
-  const expiresAt = Date.parse(coupon.expiresAt || '');
-  if (coupon.expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= now)) {
-    return { ok: false, reason: 'A validade deste cupom terminou.' };
-  }
-  const uses = Array.isArray(coupon.uses) ? coupon.uses : [];
-  const user = String(userId || '');
-  if (uses.some(use => use?.userId === user && (
-    use.status === 'redeemed'
-    || (use.status === 'reserved' && Date.parse(use.reservationExpiresAt || '') > now)
-  ))) {
-    return { ok: false, reason: 'Você já utilizou este cupom ou tem um pedido usando esse código.' };
-  }
-  const counts = couponUseCounts(coupon, now);
-  if (coupon.maxUses !== null && coupon.maxUses !== undefined && counts.total >= coupon.maxUses) {
-    return { ok: false, reason: 'Este cupom atingiu o limite de utilizações.' };
-  }
-  const discount = calculateCouponDiscount(coupon, subtotalCents);
-  if (!discount.ok) return discount;
-  return {
-    ...discount,
-    couponId: coupon.id,
-    expiresAt: coupon.expiresAt || null,
-    uses: counts.redeemed,
-    maxUses: coupon.maxUses ?? null
-  };
-}
-
-export function reserveCouponUse(guildId, code, userId, subtotalCents) {
-  const preview = previewCoupon(guildId, code, userId, subtotalCents);
-  if (!preview.ok) return preview;
-  const key = couponKey(guildId, preview.code);
-  const coupon = state.coupons[key];
-  const now = new Date();
-  const reservationId = randomUUID();
-  const use = {
-    id: reservationId,
-    eventId: reservationId,
-    userId: String(userId),
-    status: 'reserved',
-    originalPriceCents: preview.originalPriceCents,
-    discountCents: preview.discountCents,
-    finalPriceCents: preview.finalPriceCents,
-    createdAt: now.toISOString(),
-    reservationExpiresAt: new Date(now.getTime() + COUPON_RESERVATION_TTL_MS).toISOString()
-  };
-  coupon.uses = [...(coupon.uses || []), use];
-  coupon.updatedAt = now.toISOString();
-  saveStore();
-  return { ...preview, reservationId };
-}
-
-export function finalizeCouponUse(guildId, code, reservationId, ticketId) {
-  const coupon = state.coupons[couponKey(guildId, code)];
-  if (!coupon) return false;
-  const use = (coupon.uses || []).find(item => item.id === reservationId);
-  if (!use) return false;
-  if (use.status === 'redeemed') return use.ticketId === String(ticketId || '');
-  if (use.status !== 'reserved') return false;
-  const now = new Date().toISOString();
-  Object.assign(use, {
-    status: 'redeemed',
-    ticketId: String(ticketId || ''),
-    redeemedAt: now,
-    reservationExpiresAt: null
-  });
-  coupon.updatedAt = now;
-  saveStore();
-  return true;
-}
-
-export function releaseCouponUse(guildId, code, reservationId, reason = '') {
-  const coupon = state.coupons[couponKey(guildId, code)];
-  if (!coupon) return false;
-  const use = (coupon.uses || []).find(item => item.id === reservationId);
-  if (!use || use.status !== 'reserved') return false;
-  const now = new Date().toISOString();
-  Object.assign(use, {
-    status: 'released',
-    releasedAt: now,
-    releaseReason: String(reason || '').slice(0, 180),
-    reservationExpiresAt: null
-  });
-  coupon.updatedAt = now;
-  saveStore();
-  return true;
-}
-
-export function listCouponUses(guildId, code) {
-  const coupon = getCoupon(guildId, code);
-  if (!coupon) return null;
-  return coupon.uses
-    .filter(use => use.status === 'redeemed')
-    .sort((a, b) => String(b.redeemedAt || '').localeCompare(String(a.redeemedAt || '')));
-}
 
 /**
  * Only products synchronized from DiscordKitBridge can appear in the storefront.
