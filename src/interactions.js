@@ -797,7 +797,7 @@ export async function handleShopReceiptMessage(message) {
   if (!message?.guild || message.author?.bot) return false;
   const ticket = getTicket(message.channelId);
   if (!ticket || ticket.type !== 'shop' || ticket.status !== 'open' || ticket.userId !== message.author.id
-      || ticket.orderStatus !== 'awaiting_receipt' || ticket.receiptReceivedAt) return false;
+      || !(ticket.orderStatus === 'awaiting_receipt' || (ticket.orderStatus === 'pending' && ticket.paymentStatus === 'receipt_requested'))) return false;
   if (!message.attachments?.size) return false;
   const attachment = message.attachments.first();
   const contentType = String(attachment?.contentType || '').toLowerCase();
@@ -2171,6 +2171,78 @@ async function handleCommand(interaction) {
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
   if (interaction.commandName === 'backup') return handleBackupCommand(interaction);
   if (interaction.commandName === 'minecraft') return handleBridgeCommand(interaction);
+}
+
+function makeOrderReasonModal(action, ticketId) {
+  const input = new TextInputBuilder()
+    .setCustomId('reason')
+    .setLabel(action === 'reject' ? 'Motivo da recusa' : 'O que precisa ser corrigido?')
+    .setPlaceholder(action === 'reject' ? 'Explique por que o pagamento foi recusado' : 'Informe o que está faltando no comprovante')
+    .setStyle(TextInputStyle.Paragraph)
+    .setMaxLength(500)
+    .setRequired(true);
+  return new ModalBuilder()
+    .setCustomId('order:' + action + '-reason:' + ticketId)
+    .setTitle(action === 'reject' ? 'Recusar pedido' : 'Solicitar novo comprovante')
+    .addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+function makeApprovalConfirmationRow(ticketId) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('order:approve-confirm:' + ticketId).setLabel('Confirmar aprovação').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('order:approve-cancel:' + ticketId).setLabel('Voltar').setStyle(ButtonStyle.Secondary)
+  );
+}
+
+async function requestOrderApprovalConfirmation(interaction) {
+  const ticketId = getActionTicketChannelId(interaction);
+  const ticket = getTicket(ticketId);
+  if (!ticket || ticket.type !== 'shop' || ticket.orderStatus !== 'pending' || !ticket.receiptReceivedAt) {
+    return replyPrivate(interaction, 'Este pedido ainda não possui comprovante válido para análise.');
+  }
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem aprovar pedidos.');
+  return interaction.reply({
+    content: 'Confirme a aprovação do pagamento. A entrega será iniciada após esta confirmação.',
+    components: [makeApprovalConfirmationRow(ticketId)],
+    flags: MessageFlags.Ephemeral
+  });
+}
+
+async function submitOrderReason(interaction, action, ticketId) {
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem analisar pedidos.');
+  const ticket = getTicket(ticketId);
+  if (!ticket || ticket.type !== 'shop' || ticket.status !== 'open') return replyPrivate(interaction, 'Pedido não encontrado ou já encerrado.');
+  const reason = String(interaction.fields.getTextInputValue('reason') || '').trim();
+  if (!reason) return replyPrivate(interaction, 'Informe um motivo.');
+  const guild = interaction.guild;
+  const channel = await fetchTextChannel(guild, ticketId);
+  if (!channel) return replyPrivate(interaction, 'O ticket deste pedido não está disponível.');
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (action === 'request-print') {
+    if (ticket.orderStatus !== 'pending') return interaction.editReply({ content: 'Este pedido não está aguardando análise.' });
+    updateTicket(ticketId, {
+      paymentStatus: 'receipt_requested',
+      receiptRequestReason: reason,
+      receiptRequestAt: new Date().toISOString()
+    });
+    await channel.send('⚠️ A equipe precisa de um novo comprovante. Motivo: ' + reason + '\\nEnvie uma imagem ou PDF neste ticket. O prazo de expiração inicial não será reiniciado.');
+    await refreshOrderStaffPanel(guild, getTicket(ticketId), { state: 'pending', detail: 'Novo comprovante solicitado: ' + reason });
+    return interaction.editReply({ content: 'Solicitação enviada ao comprador. O ticket permanece aberto.' });
+  }
+  if (action === 'reject') {
+    if (!['pending', 'awaiting_receipt'].includes(ticket.orderStatus)) return interaction.editReply({ content: 'Este pedido não pode mais ser recusado.' });
+    updateTicket(ticketId, {
+      orderStatus: 'rejected',
+      paymentStatus: 'rejected',
+      rejectionReason: reason,
+      rejectedBy: interaction.user.id,
+      rejectedAt: new Date().toISOString()
+    });
+    await channel.send('⚠️ **Pedido recusado.**\\nMotivo: ' + reason + '\\nSe precisar de esclarecimentos, responda neste ticket.');
+    await refreshOrderStaffPanel(guild, getTicket(ticketId), { state: 'rejected', detail: 'Pedido recusado: ' + reason });
+    return interaction.editReply({ content: 'Pedido recusado e comprador notificado. O ticket continua aberto para atendimento.' });
+  }
+  return interaction.editReply({ content: 'Ação desconhecida.' });
 }
 
 export async function handleInteraction(interaction) {
