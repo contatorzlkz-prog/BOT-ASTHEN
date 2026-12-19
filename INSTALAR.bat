@@ -74,7 +74,6 @@ if not exist ".env" (
   >> ".env" echo DKB_PORT=8787
   >> ".env" echo SUPABASE_URL=
   >> ".env" echo SUPABASE_SECRET_KEY=
-  >> ".env" echo PIX_KEY=
 )
 
 set "CENTRAL_LINK_DIR=%LOCALAPPDATA%\ASTHEN Central"
