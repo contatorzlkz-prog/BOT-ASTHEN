@@ -5,15 +5,15 @@
    
     ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <Color x:Key="AppBackground">#07111C</Color>
-        <Color x:Key="Panel">#101F2E</Color>
-        <Color x:Key="PanelLight">#162A3D</Color>
-        <Color x:Key="Line">#273F54</Color>
-        <Color x:Key="Accent">#64B5E8</Color>
-        <Color x:Key="AccentStrong">#3A98D0</Color>
-        <Color x:Key="TextMain">#F2F6FA</Color>
-        <Color x:Key="TextSoft">#AFC1D0</Color>
-        <Color x:Key="TextDim">#8299AA</Color>
+        <Color x:Key="AppBackground">#0B0B0B</Color>
+        <Color x:Key="Panel">#151515</Color>
+        <Color x:Key="PanelLight">#202020</Color>
+        <Color x:Key="Line">#353535</Color>
+        <Color x:Key="Accent">#FFC400</Color>
+        <Color x:Key="AccentStrong">#DDAA00</Color>
+        <Color x:Key="TextMain">#F5F5F5</Color>
+        <Color x:Key="TextSoft">#C7C7C7</Color>
+        <Color x:Key="TextDim">#888888</Color>
         <Color x:Key="Success">#48D3A0</Color>
         <Color x:Key="Warning">#E8B96F</Color>
         <Color x:Key="Danger">#F07886</Color>
@@ -32,19 +32,19 @@
         <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Danger}"/>
 
         <LinearGradientBrush x:Key="HeroBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#18344A" Offset="0"/>
-            <GradientStop Color="#122A3D" Offset="0.52"/>
-            <GradientStop Color="#0D2132" Offset="1"/>
+            <GradientStop Color="#302500" Offset="0"/>
+            <GradientStop Color="#211B08" Offset="0.52"/>
+            <GradientStop Color="#15120A" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="GlassBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#EC142B40" Offset="0"/>
-            <GradientStop Color="#E8112639" Offset="0.55"/>
-            <GradientStop Color="#F00B1C2B" Offset="1"/>
+            <GradientStop Color="#EC1A1A1A" Offset="0"/>
+            <GradientStop Color="#E8111111" Offset="0.55"/>
+            <GradientStop Color="#F00D0D0D" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="TrayGlassBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#F0205A87" Offset="0"/>
-            <GradientStop Color="#EA103B63" Offset="0.55"/>
-            <GradientStop Color="#F00B2848" Offset="1"/>
+            <GradientStop Color="#F02B2410" Offset="0"/>
+            <GradientStop Color="#EA19150A" Offset="0.55"/>
+            <GradientStop Color="#F00D0D0D" Offset="1"/>
         </LinearGradientBrush>
 
         <Geometry x:Key="IconHome">M3,10 L12,3 21,10 21,21 14.5,21 14.5,14 9.5,14 9.5,21 3,21 Z</Geometry>
@@ -104,8 +104,8 @@
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
             <Setter Property="Height" Value="36"/>
             <Setter Property="Padding" Value="15,0"/>
-            <Setter Property="Background" Value="#3D9BD2"/>
-            <Setter Property="Foreground" Value="#071521"/>
+            <Setter Property="Background" Value="#FFC400"/>
+            <Setter Property="Foreground" Value="#111111"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
@@ -117,7 +117,7 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#70BCE8"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#FFD84D"/></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value="0.78"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.3"/></Trigger>
                         </ControlTemplate.Triggers>
@@ -127,17 +127,17 @@
         </Style>
 
         <Style x:Key="GlassButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Background" Value="#283D566B"/>
+            <Setter Property="Background" Value="#28202020"/>
             <Setter Property="Foreground" Value="{StaticResource TextMainBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Body" Background="{TemplateBinding Background}" BorderBrush="#465F7588" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" BorderBrush="#463F3300" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#42506B83"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#423D3100"/></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value="0.78"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.28"/></Trigger>
                         </ControlTemplate.Triggers>
@@ -147,8 +147,8 @@
         </Style>
 
         <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Background" Value="#753A4654"/>
-            <Setter Property="Foreground" Value="#FFDDE3EA"/>
+            <Setter Property="Background" Value="#753A3030"/>
+            <Setter Property="Foreground" Value="#FFF0F0F0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -156,7 +156,7 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#96505D6C"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#96555555"/></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value="0.78"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.25"/></Trigger>
                         </ControlTemplate.Triggers>
@@ -167,7 +167,7 @@
 
         <Style x:Key="SurfaceStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource GlassBrush}"/>
-            <Setter Property="BorderBrush" Value="#273E5870"/>
+            <Setter Property="BorderBrush" Value="#27353535"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="9"/>
         </Style>
@@ -175,7 +175,7 @@
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="34"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#D7E5EF"/>
+            <Setter Property="Foreground" Value="#F0F0F0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontFamily" Value="Segoe UI Symbol"/>
             <Setter Property="FontSize" Value="14"/>
@@ -188,8 +188,8 @@
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#334B6984"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Background" Value="#556184A3"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="#33333333"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Background" Value="#55555555"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
