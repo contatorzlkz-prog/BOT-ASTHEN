@@ -524,7 +524,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Style="{StaticResource SurfaceStyle}" Padding="18">
                                     <StackPanel>
-                                        <TextBlock Text="ASTHEN BOT" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="COIN BOT" FontSize="15" FontWeight="SemiBold"/>
                                         <TextBlock Text="Node.js, dependências e integração." Foreground="{StaticResource TextDimBrush}" FontSize="10" Margin="0,3,0,12"/>
                                         <TextBlock x:Name="BotUpdateCurrent" Text="Instalada  —" FontSize="12" Foreground="{StaticResource TextSoftBrush}"/>
                                         <TextBlock x:Name="BotUpdateLatest" Text="Disponível  —" FontSize="12" Foreground="{StaticResource AccentBrush}" Margin="0,6,0,0"/>
