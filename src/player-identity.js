@@ -135,13 +135,7 @@ export async function refreshMinecraftNickInfoPanel(guild) {
   }
 
   if (message) {
-    await message.edit(makeMinecraftNickInfoPanel());
-    for (const duplicate of matches) {
-      if (duplicate.id === message.id) continue;
-      await duplicate.delete().catch(error => {
-        console.warn('[Asthen Nick] Não foi possível remover um painel antigo duplicado:', error.message);
-      });
-    }
+    // O painel existente é preservado. Não editar nem apagar mensagens antigas.
   } else {
     message = await channel.send(makeMinecraftNickInfoPanel());
   }
