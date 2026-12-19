@@ -6,7 +6,6 @@ import {
   makeCatalogMenu,
   makeOrderControls,
   makeOrderStaffControls,
-  makePixCopyControls,
   makeMinecraftNickInfoPanel,
   makeOrderEmbed,
   makeShopPanel,
@@ -100,10 +99,10 @@ test('purchase message contains Pix QR details and does not expose order id or k
 
   const fields = Object.fromEntries(embed.fields.map(field => [field.name, field.value]));
   assert.equal(fields.Total, 'R$ 5,00');
-  assert.equal(fields['Nick Minecraft'], '+PlayerTeste');
+  assert.equal(fields['Nick Bedrock'], 'PlayerTeste');
   assert.ok(embed.description.includes('comprovante'));
   assert.ok(JSON.stringify(embed).includes('attachment://pix-keybytes.png'));
-  assert.ok(!JSON.stringify(embed).includes('keybytes.a@gmail.com'));
+  assert.ok(JSON.stringify(embed).includes('keybytes.a@gmail.com'));
   assert.ok(!JSON.stringify(embed).includes('request_id'));
   assert.ok(!JSON.stringify(embed.fields).includes('Espada, armadura'));
 });
@@ -120,21 +119,18 @@ test('buyer announcement shows Discord buyer and Minecraft nick without price', 
   const serialized = JSON.stringify(embed);
   assert.equal(serialized.includes('<@123456789012345678>'), true);
   assert.equal(serialized.includes('R$ 5,00'), false);
-  assert.equal(serialized.includes('+PlayerTeste'), true);
+  assert.equal(serialized.includes('PlayerTeste'), true);
+  assert.equal(serialized.includes('+PlayerTeste'), false);
   assert.ok(serialized.includes('Kit Ferro'));
 });
 
-test('buyer Pix control and staff order decisions are separated', () => {
+test('painel administrativo mantém aprovar e recusar sem botão Pix', () => {
   const id = '234567890123456789';
-  const pix = makePixCopyControls().toJSON().components;
   const staff = makeOrderControls(id).toJSON().components;
   const staffIds = staff.map(component => component.custom_id);
-
-  assert.deepEqual(pix.map(component => component.custom_id), ['pix:copy']);
   assert.ok(staffIds.includes('order:approve:' + id));
   assert.ok(staffIds.includes('order:reject:' + id));
-  assert.ok(!staffIds.includes('pix:copy'));
-  assert.ok(!staffIds.includes('ticket:close'));
+  assert.ok(!staffIds.some(value => value.startsWith('pix:')));
   const panelRows = makeOrderStaffControls(id, 'pending');
   assert.deepEqual(panelRows.flatMap(row => row.toJSON().components.map(component => component.custom_id)), staffIds);
 });
