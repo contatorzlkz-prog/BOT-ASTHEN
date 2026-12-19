@@ -575,6 +575,15 @@ export function makeDeliveryRetryControls(mode = 'same', ticketId = '') {
   );
 }
 
+export function makeRequestNewReceiptButton(ticketId = '') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('order:request-print:' + ticketId)
+      .setLabel('Pedir novo print')
+      .setStyle(ButtonStyle.Secondary)
+  );
+}
+
 export function makeOrderControls(ticketId = '') {
   const suffix = ticketId ? ':' + ticketId : '';
   return new ActionRowBuilder().addComponents(
@@ -729,7 +738,7 @@ export function makeOrderStaffControls(
 ) {
   let rows = [];
   if (state === 'pending') {
-    rows = [makeOrderControls(ticketId)];
+    rows = [makeOrderControls(ticketId), makeRequestNewReceiptButton(ticketId)];
   } else if (state === 'pending-delivery') {
     rows = [makeManualDeliveryControls(ticketId), makeCloseRow(ticketId, true)];
   } else if (state === 'failed') {
