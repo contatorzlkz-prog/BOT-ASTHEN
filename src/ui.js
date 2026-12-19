@@ -133,7 +133,7 @@ export function makeSupportPanel() {
   };
   const menu = new StringSelectMenuBuilder()
     .setCustomId('support:select')
-    .setPlaceholder('Selecione o assunto do atendimento...')
+    .setPlaceholder('Abrir novo ticket')
     .setMinValues(1)
     .setMaxValues(1)
     .addOptions(supportOptions.map(option => ({
@@ -152,25 +152,40 @@ export function makeSupportPanel() {
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(panel.bannerUrl)
-          .setDescription('COIN MC — Central de Atendimento')
+          .setDescription('COIN MC — Painel de Tickets')
       )
     )
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('ticket') + ' **CENTRAL DE TICKETS • COIN MC** ' + emoji('ticket')),
-      new TextDisplayBuilder().setContent('Bem-vindo ao atendimento da COIN MC. Escolha o assunto abaixo para abrir um canal privado e seguro com a equipe.'),
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('alerta') + ' **INFORMAÇÕES DO ATENDIMENTO**\n' + emoji('clock24') + ' **ATENDIMENTO 24 HORAS** ' + emoji('clock24') + '\n' + emoji('online') + ' Suporte disponível **24h por dia**, todos os dias.')
+      new TextDisplayBuilder().setContent('# ' + emoji('ticket') + ' COIN MC • CENTRAL DE TICKETS'),
+      new TextDisplayBuilder().setContent(
+        'Compras & Kits, Ajuda no Servidor, problemas, denúncias e outros assuntos: selecione a categoria correspondente.'
+      )
     )
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
+    )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('select') + ' **Selecione abaixo o que você precisa** ' + emoji('select'))
+      new TextDisplayBuilder().setContent(
+        '**ANTES DE ABRIR**\\n\\n' +
+        emoji('clock24') + ' Abertura de tickets: 24 horas.\\n\\n' +
+        'Informe seu nick quando necessário e explique o ocorrido. Inclua imagens ou comprovantes relacionados ao assunto.'
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('⬇️ SELECIONE UMA CATEGORIA ⬇️')
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
+    )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('coin') + ' COIN MC • Sistema de Atendimento 24h')
+      new TextDisplayBuilder().setContent('COIN MC • Central de Tickets')
     );
 
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
