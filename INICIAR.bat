@@ -4,7 +4,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 if not defined ASTHEN_DATA_DIR set "ASTHEN_DATA_DIR=%CD%\data"
 if not defined ASTHEN_BACKUP_DIR set "ASTHEN_BACKUP_DIR=%CD%\backups"
-title ASTHEN BOT
+title COIN BOT
 set "NODE_EXE="
 if exist "%~dp0node.exe" set "NODE_EXE=%~dp0node.exe"
 if not defined NODE_EXE (
@@ -20,7 +20,7 @@ if not errorlevel 1 goto need_token
 findstr /c:"COLOQUE_O_APPLICATION_ID_AQUI" ".env" >nul 2>nul
 if not errorlevel 1 goto need_token
 
-echo Iniciando o ASTHEN BOT... (feche esta janela para desligar o bot)
+echo Iniciando o COIN BOT... (feche esta janela para desligar o bot)
 echo.
 "%NODE_EXE%" src/index.js
 echo.
