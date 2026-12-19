@@ -59,7 +59,6 @@ import {
   makeManualDeliveryControls,
   makeOrderControls,
   makeFreeOrderControls,
-  makePixCopyControls,
   makeOrderStaffPanelEmbed,
   makeOrderStaffControls,
   makeApprovedOrderControls,
@@ -75,7 +74,6 @@ import { CONFIG } from './config.js';
 import { deliverKit, getBridgeJob, getBridgeStatus } from './bridge.js';
 import { PIX_KEY_DEFAULT, PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
-import { exportTicketTranscript } from './transcripts.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
 import { publishTikTokVideo } from './tiktok.js';
@@ -1013,7 +1011,7 @@ async function openCatalog(interaction) {
     if (currentKit) {
       existingDraft.kit = { ...existingDraft.kit, ...currentKit };
       existingDraft.minecraftNick = existingDraft.minecraftNick || player?.minecraft_nick || null;
-      existingDraft.platform = ['java', 'bedrock'].includes(existingDraft.platform) ? existingDraft.platform : null;
+      existingDraft.platform = 'bedrock';
       existingDraft.stage = 'review';
       existingDraft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, existingDraft);
@@ -1104,16 +1102,16 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       weeklyWeekStart: stockedKit.weeklyWeekStart
     },
     minecraftNick: player?.minecraft_nick || null,
-    platform: null,
-    stage: 'platform',
+    platform: 'bedrock',
+    stage: 'review',
     revision: randomUUID().slice(0, 8)
   };
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
 
   return interaction.editReply({
-    content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
+    content: 'Confira o kit e finalize seu pedido. O nick Bedrock será solicitado na confirmação.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: makePlatformControls(draft)
+    components: [makePurchaseReviewControls(draft)]
   });
 }
 async function handleCatalogPage(interaction, requestedPage) {
@@ -1200,7 +1198,7 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
   const message = await channel.send({
     embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform, coupon })],
     files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
-    components: freeOfCharge ? [] : [makePixCopyControls()],
+    components: [],
     allowedMentions: { users: [], roles: [] }
   });
   updateTicket(channel.id, { orderMessageId: message.id });
@@ -1364,10 +1362,8 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   }
 
   const player = getInteractionPlayerRegistration(interaction);
-  const minecraftNick = draft.minecraftNick || player?.minecraft_nick || '';
-  if (!minecraftNick) {
-    return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision));
-  }
+  const minecraftNick = String(draft.minecraftNick || player?.minecraft_nick || '').trim();
+  if (!options.nickSubmitted) return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + draft.revision, minecraftNick));
 
   const lockKey = interaction.guildId + ':' + interaction.user.id;
   if (purchaseCreationInFlight.has(lockKey)) {
@@ -1375,7 +1371,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   }
   purchaseCreationInFlight.add(lockKey);
   draft.minecraftNick = minecraftNick;
-  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : 'bedrock';
+  draft.platform = 'bedrock';
 
   let couponReservation = null;
   let createdTicket = null;
@@ -1628,199 +1624,35 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
   const ticket = getTicket(channelId);
   if (!ticket) return replyPrivate(interaction, 'Este canal não está registrado como ticket.');
   const ticketChannel = await fetchTextChannel(interaction.guild, channelId);
-  if (!ticketChannel) return replyPrivate(interaction, 'Não encontrei o canal deste ticket. Confira se ele ainda existe.');
-
-  const config = getGuildConfig(interaction.guildId);
+  if (!ticketChannel) return replyPrivate(interaction, 'Não encontrei o canal deste ticket.');
   if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem fechar este ticket.');
   if (ticket.status !== 'open' || closingTickets.has(channelId)) return replyPrivate(interaction, 'Este ticket já está sendo fechado.');
-  if (deliveryAttemptsInFlight.has(channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação antes de fechar este pedido.');
+  if (deliveryAttemptsInFlight.has(channelId)) return replyPrivate(interaction, 'A entrega ainda está sendo processada. Aguarde a confirmação.');
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && (!ticket.deliveryStatus || ['PLATFORM_REQUIRED', 'QUEUED', 'TIMEOUT', 'WAITING', 'KIT_PENDING', 'PENDING'].includes(ticket.deliveryStatus))) {
-    return replyPrivate(
-      interaction,
-      'Não é possível fechar este pedido enquanto a entrega estiver pendente ou sem confirmação. Aguarde a atualização do Minecraft ou confirme a entrega no painel interno.',
-      [makeManualDeliveryControls(channelId)]
-    );
+    return replyPrivate(interaction, 'Não é possível fechar enquanto a entrega estiver pendente.', [makeManualDeliveryControls(channelId)]);
   }
   if (ticket.type === 'shop' && ticket.orderStatus === 'approved'
       && !['KIT_DELIVERED', 'SUCCESS', 'OK'].includes(ticket.deliveryStatus)
       && !ticket.stockReleasedAt) {
-    return replyPrivate(interaction, 'A entrega não foi confirmada. Antes de fechar, conclua a entrega ou registre o cancelamento/estorno no painel interno.');
+    return replyPrivate(interaction, 'A entrega ainda não foi confirmada. Resolva o pedido antes de fechar.');
   }
-
-  const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-  if (!logsChannel) return replyPrivate(interaction, 'Não posso fechar este ticket sem arquivar a conversa. Confira se #logs está disponível para o bot.');
-
   closingTickets.add(channelId);
   let channelDeleted = false;
   try {
     if (!alreadyAcknowledged) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-    if (ticket.type === 'shop' && ticket.orderStatus === 'pending') {
-      // O painel interativo em #pedidos já é o registro do pedido; não cria um segundo embed.
-      updateTicket(channelId, {
-        orderStatus: 'closed_without_result',
-        closedWithoutResultBy: interaction.user.id,
-        closedWithoutResultAt: new Date().toISOString()
-      });
-    }
-
-    let transcript = null;
-    if (!ticket.transcriptExportedAt) {
-      const transcriptStartedAt = Date.now();
-      transcript = await exportTicketTranscript({
-        channel: ticketChannel,
-        ticket,
-        logsChannel,
-        closedBy: interaction.user,
-        previousExport: {
-          logMessageId: ticket.transcriptLastAttemptMessageId,
-          attachmentGroupMessageIds: ticket.transcriptAttachmentGroupMessageIds || []
-        },
-        onProgress: progress => updateTicket(channelId, {
-          transcriptLastAttemptAt: progress.updatedAt,
-          transcriptLastAttemptMessageId: progress.logMessageId,
-          transcriptAttachmentGroupMessageIds: progress.attachmentGroupMessageIds
-        })
-      });
-      const transcriptElapsedMs = Date.now() - transcriptStartedAt;
-      if (transcriptElapsedMs >= 1200) {
-        console.warn('[Asthen Performance] Exportação da transcrição do ticket ' +
-          channelId + ' levou ' + transcriptElapsedMs + ' ms.');
-      }
-
-      if (transcript.skipped) {
-        updateTicket(channelId, {
-          transcriptSkippedAt: transcript.exportedAt,
-          transcriptSkipReason: transcript.reason,
-          transcriptIncomplete: false,
-          transcriptIncompleteReason: null,
-          transcriptSkippedMessageCount: transcript.messageCount,
-          transcriptSkippedAttachmentCount: transcript.attachmentCount
-        });
-        appendTicketHistory(channelId, {
-          type: 'transcript_skipped',
-          eventId: 'transcript-skipped:' + channelId,
-          reason: transcript.reason,
-          messageCount: transcript.messageCount,
-          humanMessageCount: transcript.humanMessageCount,
-          attachmentCount: transcript.attachmentCount
-        });
-        await interaction.editReply({
-          content: 'Ainda há poucas mensagens para gerar uma transcrição útil. O ticket foi mantido aberto para consulta; feche novamente quando houver conteúdo suficiente.'
-        }).catch(error => {
-          console.warn('[Asthen Transcript] Não foi possível informar que o ticket foi mantido aberto:', error.message);
-        });
-        return;
-      } else if (transcript.complete !== true) {
-        const details = [
-          transcript.truncated ? 'limite de mensagens atingido' : null,
-          transcript.transcriptTruncated ? 'arquivo de texto excedeu o limite' : null,
-          transcript.unarchivedAttachmentCount
-            ? transcript.unarchivedAttachmentCount + ' anexo(s) não arquivado(s)'
-            : null,
-          transcript.failedAttachmentUploadGroups
-            ? transcript.failedAttachmentUploadGroups + ' lote(s) de anexos não enviado(s) a #logs'
-            : null
-        ].filter(Boolean).join('; ') || 'exportação incompleta';
-
-        updateTicket(channelId, {
-          transcriptIncomplete: true,
-          transcriptLastAttemptAt: transcript.exportedAt,
-          transcriptLastAttemptMessageId: transcript.logMessageId,
-          transcriptLastAttemptMessageCount: transcript.messageCount,
-          transcriptLastAttemptAttachmentCount: transcript.attachmentCount,
-          transcriptLastAttemptLocalPath: transcript.localTranscriptPath,
-          transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
-          transcriptIncompleteReason: details
-        });
-        appendTicketHistory(channelId, {
-          type: 'transcript_incomplete',
-          eventId: 'transcript-incomplete:' + channelId,
-          logMessageId: transcript.logMessageId,
-          localTranscriptPath: transcript.localTranscriptPath,
-          reason: details,
-          messageCount: transcript.messageCount,
-          attachmentCount: transcript.attachmentCount
-        });
-
-        await interaction.editReply({
-          content: 'A transcrição foi preservada parcialmente em #logs, mas está incompleta (' +
-            details + '). O canal foi mantido para não perder a conversa. Corrija a exportação e tente novamente.'
-        }).catch(error => {
-          console.warn('[Asthen Transcript] Não foi possível atualizar a resposta privada da transcrição incompleta:', error.message);
-        });
-        return;
-      } else {
-        updateTicket(channelId, {
-          transcriptExportedAt: transcript.exportedAt,
-          transcriptMessageId: transcript.logMessageId,
-          transcriptExportedBy: interaction.user.id,
-          transcriptMessageCount: transcript.messageCount,
-          transcriptAttachmentCount: transcript.attachmentCount,
-          transcriptLogMessageId: transcript.logMessageId,
-          transcriptAttachmentGroupMessageIds: transcript.attachmentGroupMessageIds,
-          transcriptIncomplete: false,
-          transcriptIncompleteReason: null
-        });
-        appendTicketHistory(channelId, {
-          type: 'transcript_exported',
-          eventId: 'transcript-exported:' + channelId,
-          logMessageId: transcript.logMessageId,
-          messageCount: transcript.messageCount,
-          attachmentCount: transcript.attachmentCount
-        });
-      }
-    }
-
-    const closeDelaySeconds = Math.max(0, Number(CONFIG.tickets.closeDelaySeconds) || 0);
-    await ticketChannel.send({
-      content: (transcript?.skipped
-        ? 'Atendimento curto encerrado sem transcrição em #logs por '
-        : 'Este atendimento foi arquivado em #logs por ') + interaction.user.toString() +
-        '. O canal será excluído em ' + closeDelaySeconds + ' segundo(s).',
-      allowedMentions: { users: [interaction.user.id], roles: [] }
-    });
-
-    const finalMessage = transcript?.skipped
-      ? 'Conversa curta: ticket fechado sem criar transcrição em #logs.'
-      : transcript
-        ? 'Ticket arquivado em #logs. Transcrição: ' + transcript.messageCount + ' mensagens · ' + transcript.attachmentCount + ' anexos.'
-        : 'Ticket já possuía uma transcrição arquivada em #logs e será fechado.';
-    await interaction.editReply({ content: finalMessage }).catch(error => {
-      console.warn('[Asthen Transcript] A transcrição foi arquivada, mas a confirmação privada não pôde ser atualizada:', error.message);
-    });
-
-    interaction.__asthenIntentionalWaitMs =
-      (Number(interaction.__asthenIntentionalWaitMs) || 0) + closeDelaySeconds * 1000;
-    await archiveAndDeleteTicket({
-      channel: ticketChannel,
-      closedById: interaction.user.id,
-      closeDelaySeconds
-    });
+    await ticketChannel.send({ content: 'Este atendimento foi finalizado por ' + interaction.user.toString() + '.', allowedMentions: { users: [interaction.user.id], roles: [] } });
+    await archiveAndDeleteTicket({ channel: ticketChannel, closedById: interaction.user.id, closeDelaySeconds: 0 });
     channelDeleted = true;
-    const closedTicket = getTicket(channelId) || ticket;
-    await interaction.message?.edit?.({
-      embeds: [makeOrderStaffPanelEmbed(closedTicket, 'closed', transcript?.skipped
-        ? 'Atendimento curto encerrado sem transcrição.'
-        : 'Atendimento encerrado e transcrição arquivada em #logs.')],
-      components: []
-    }).catch(() => null);
+    await interaction.editReply({ content: 'Ticket finalizado.' }).catch(() => null);
   } catch (error) {
     if (error?.channelDeleted) channelDeleted = true;
-    console.error('[Asthen Transcript] Não foi possível arquivar/fechar o ticket:', error);
-    if (!channelDeleted && (interaction.deferred || interaction.replied)) {
-      await interaction.editReply({
-        content: 'Não consegui concluir o fechamento. O canal foi mantido para não perder a conversa. Verifique as permissões e tente novamente.'
-      }).catch(replyError => {
-        console.warn('[Asthen Transcript] Não foi possível enviar a confirmação privada da falha:', replyError.message);
-      });
-    }
+    console.error('[COIN BOT] Falha ao finalizar ticket:', error);
+    if (!channelDeleted && (interaction.deferred || interaction.replied)) await interaction.editReply({ content: 'Não foi possível finalizar o ticket. O canal foi mantido.' }).catch(() => null);
   } finally {
     closingTickets.delete(channelId);
   }
 }
-
 
 function createCentralActionInteraction(guild, channelId) {
   const centralUser = {
@@ -2878,7 +2710,7 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
       member,
       String(interaction.fields.getTextInputValue('minecraft-nick') || '').trim().replace(/^\++/, ''),
       'loja',
-      draft.platform
+      'bedrock'
     );
 
     draft.minecraftNick = identity.record.minecraft_nick;
@@ -2886,7 +2718,8 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
 
     return confirmPurchase(interaction, requestedRevision, {
       alreadyAcknowledged: true,
-      identityErrors: identity.sync.errors
+      identityErrors: identity.sync.errors,
+      nickSubmitted: true
     });
   } catch (error) {
     return interaction.editReply({
@@ -2962,16 +2795,6 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:kit-confirm:')) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId.startsWith('shop:edit-platform:')) {
-      return setPurchasePlatform(interaction, 'bedrock', interaction.customId.split(':').at(-1));
-    }
-    if (interaction.customId.startsWith('shop:platform:')) {
-      const parts = interaction.customId.split(':');
-      return setPurchasePlatform(interaction, parts[2], parts.at(-1));
-    }
-    if (interaction.customId.startsWith('delivery:set-platform:')) {
-      return setLegacyTicketPlatform(interaction);
-    }
     if (interaction.customId.startsWith('shop:coupon-remove:')) {
       return removePurchaseCoupon(interaction, interaction.customId.split(':')[2]);
     }
@@ -2985,7 +2808,6 @@ export async function handleInteraction(interaction) {
       return cancelPurchase(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('ticket:close')) return closeTicket(interaction);
-    if (interaction.customId === 'pix:copy') return showPixKey(interaction);
     if (interaction.customId.startsWith('order:approve')) return decideOrder(interaction, 'approved');
     if (interaction.customId.startsWith('order:reject')) return decideOrder(interaction, 'rejected');
     if (interaction.customId.startsWith('order:release-stock')) return requestStockRelease(interaction);
