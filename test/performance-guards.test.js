@@ -19,14 +19,13 @@ test('loja reconhece a interação antes de consultar estoque remoto', () => {
   assert.ok(open.includes('interaction.editReply'));
 
   const select = functionBlock(source, 'async function beginPurchaseWithKit(', 'async function handleCatalogPage');
-  assert.ok(select.indexOf('deferReply') >= 0);
-  assert.ok(select.indexOf('deferUpdate') >= 0);
+  assert.ok(select.includes('deferReply') && select.includes('deferUpdate'));
   assert.ok(select.indexOf('deferReply') < select.indexOf('getWeeklyKitStock'));
   assert.ok(select.indexOf('deferUpdate') < select.indexOf('getWeeklyKitStock'));
   assert.ok(select.includes('interaction.editReply'));
 });
 
-test('paginação do catálogo reconhece o clique antes de consultar o Supabase', () => {
+test('paginação reconhece o clique antes de consultar o Supabase', () => {
   const source = read('src/interactions.js');
   const page = functionBlock(source, 'async function handleCatalogPage(', 'async function handleCatalogSelection');
   assert.ok(page.indexOf('deferUpdate') >= 0);
@@ -34,17 +33,17 @@ test('paginação do catálogo reconhece o clique antes de consultar o Supabase'
   assert.ok(page.includes('interaction.editReply'));
 });
 
-test('telemetria diferencia operações externas e gravações lentas', () => {
+test('telemetria diferencia interações, serviços externos e gravações lentas', () => {
   const index = read('src/index.js');
   const store = read('src/store.js');
   const interactions = read('src/interactions.js');
-  assert.match(index, /Coin Bot Performance.*Interação/);
-  assert.match(index, /effectiveMs >= 1200/);
-  assert.match(index, /measureSlowTask/);
-  assert.match(store, /Asthen Performance.*Gravação de state\\.json/);
-  assert.match(store, /elapsedMs >= 50/);
-  assert.match(interactions, /reserva atômica de estoque no Supabase/);
-  assert.match(interactions, /resposta da Bridge\\/plugin Minecraft/);
+  assert.ok(index.includes('Coin Bot Performance') && index.includes('Interação'));
+  assert.ok(index.includes('effectiveMs >= 1200'));
+  assert.ok(index.includes('measureSlowTask'));
+  assert.ok(store.includes('Asthen Performance') && store.includes('Gravação de state.json'));
+  assert.ok(store.includes('elapsedMs >= 50'));
+  assert.ok(interactions.includes('reserva atômica de estoque no Supabase'));
+  assert.ok(interactions.includes('resposta da Bridge/plugin Minecraft'));
 });
 
 test('finalização manual confirma a ação antes de excluir o canal e não exporta transcrição', () => {
@@ -54,26 +53,26 @@ test('finalização manual confirma a ação antes de excluir o canal e não exp
   const preDeleteReply = close.indexOf("await interaction.editReply({ content: 'Finalizando ticket…' })");
   assert.ok(deleteCall >= 0);
   assert.ok(preDeleteReply >= 0 && preDeleteReply < deleteCall);
-  assert.match(close, /closeDelaySeconds: 0/);
+  assert.ok(close.includes('closeDelaySeconds: 0'));
   assert.doesNotMatch(close, /transcript|exportTicketTranscript/i);
 });
 
 test('pedido em processamento não pode ser finalizado antes da entrega', () => {
   const source = read('src/ui.js');
   const controls = functionBlock(source, 'export function makeOrderStaffControls(', 'export function makeBuyerAnnouncement');
-  assert.match(controls, /makeCloseRow\(ticketId, true\)/);
-  assert.match(controls, /state === 'processing'/);
+  assert.ok(controls.includes("state === 'processing'"));
+  assert.ok(controls.includes('makeCloseRow(ticketId, true)'));
 });
 
-test('aprovação e recusa são registradas em #logs e protegidas por Administrator', () => {
+test('aprovação e recusa são registradas em logs e protegidas por Administrator', () => {
   const interactions = read('src/interactions.js');
   const permissions = read('src/permissions.js');
   const decision = functionBlock(interactions, 'async function decideOrder(', 'async function handleBackupCommand');
-  assert.match(decision, /logsChannel\\.send\\(/);
-  assert.match(decision, /Pedido aprovado/);
-  assert.match(decision, /Pedido recusado/);
-  assert.match(permissions, /'order:approve'/);
-  assert.match(permissions, /'order:reject'/);
-  assert.match(permissions, /PermissionFlagsBits\\.Administrator/);
+  assert.ok(decision.includes('logsChannel.send('));
+  assert.ok(decision.includes('Pedido aprovado'));
+  assert.ok(decision.includes('Pedido recusado'));
+  assert.ok(permissions.includes("'order:approve'"));
+  assert.ok(permissions.includes("'order:reject'"));
+  assert.ok(permissions.includes('PermissionFlagsBits.Administrator'));
   assert.doesNotMatch(interactions, /makePixCopyControls|pix:copy/);
 });
