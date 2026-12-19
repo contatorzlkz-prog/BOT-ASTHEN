@@ -76,23 +76,35 @@ A mesma regra `Administrator` protege as interações administrativas: aprovar/r
 
 ## 5. Loja e kits
 
-A loja atual é **Bedrock**. O fluxo de compra não pergunta ao cliente se deseja Java/Bedrock; as novas compras são registradas como Bedrock.
+A loja é exclusiva para Minecraft Bedrock. O painel de `#kits` usa o banner COIN MC e um seletor integrado ao container. Cada opção mostra emoji configurável, nome e preço; a cor do emoji identifica visualmente a categoria, sem texto de raridade.
 
-O **DiscordKitBridge** é a origem dos kits. No Minecraft, cadastre o kit e configure seu preço e disponibilidade pelo plugin. O bot recebe a lista por sincronização e a apresenta no canal `#kits`.
+O fluxo atual:
+1. O jogador seleciona um kit e recebe uma prévia privada com conteúdo, valor e disponibilidade.
+2. Clica em **Comprar**, informa o nick Bedrock e confirma o nick exibido.
+3. O bot cria um ticket privado e apresenta o resumo, QR Pix com o valor do pedido, chave Pix e prazo de 20 minutos.
+4. Somente o envio de imagem ou PDF como comprovante encaminha o pedido para análise. Mensagens de texto não interrompem o prazo.
+5. Após receber o comprovante, o bot cria uma única mensagem administrativa em `#pedidos`. Essa mensagem é editada durante as mudanças de estado.
+6. A equipe pode aprovar (com confirmação), pedir novo comprovante ou recusar com motivo.
+7. A aprovação inicia a entrega pelo DiscordKitBridge. Falhas permanecem no mesmo pedido para nova tentativa ou confirmação manual.
+8. O atendimento permanece aberto até a ação **Finalizar atendimento**.
 
-`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). Para kits comuns, o resumo pode exibir a contagem de itens quando o plugin a informa; se a contagem estiver ausente, o campo é omitido. A mochila permanente é apresentada como concessão permanente, sem contagem de itens. O plugin atualmente envia somente a quantidade, não a lista com o nome de cada item. A edição no Discord não altera os itens, preço oficial, disponibilidade ou cadastro do plugin. O ASTHEN não cria kits no Discord.
+Não existe canal separado de logs e não há limite semanal de 10 unidades. O Kit Keep é tratado pelo bot como produto permanente; a verificação de propriedade antes da abertura do ticket depende da implementação correspondente no plugin.
 
-**Não existe Kit Demonstração.** Se ainda não houve sincronização, o catálogo informa que não há kits reais disponíveis. Não use produtos fictícios para testar compras.
+`/kit configurar` altera somente a apresentação no Discord (nome comercial, descrição e imagem). O plugin continua sendo a fonte dos kits, preços, disponibilidade e comandos de entrega.
 
-## 6. Atendimento, tickets e pagamentos
+## 6. Configuração de pagamento e permissões
 
-O cliente abre o catálogo em `#kits` e seleciona um produto. O bot mostra um único resumo com kit, valor e estoque; ao finalizar, abre um formulário obrigatório para o nick Bedrock atual; a contagem de itens aparece apenas para kits comuns quando foi informada pelo plugin, nunca para a mochila permanente. Depois de conferir, o cliente clica uma vez em **Finalizar compra** e informa novamente seu nick Bedrock; o bot revalida o produto, o preço e o estoque antes de criar o canal privado. O ticket fica acessível ao comprador e ao bot; outros clientes não veem conversas alheias. Administradores têm acesso pela permissão nativa `Administrator` do Discord. Para suporte, o cliente escolhe o assunto em `#atendimento`.
+Configure no arquivo `.env`:
 
-Se a configuração herdada ainda contiver um ID de Staff antigo, o bot tenta remover somente a sobrescrita desse cargo nos canais identificados como tickets ASTHEN. A migração preserva as permissões individuais do proprietário e do bot, não apaga o cargo do servidor e não altera permissões de canais comuns ou globais.
+```env
+PIX_KEY=sua-chave-pix
+```
 
-Na compra, o bot apresenta os dados Pix e o QR Code existentes nesta distribuição e solicita o comprovante. **Somente um usuário com Administrator** pode aprovar ou rejeitar o pedido. A aprovação reserva uma unidade do estoque semanal no Supabase e inicia a solicitação de entrega ao plugin. #logs recebe um registro essencial de aprovação ou recusa; falhas no canal de logs não bloqueiam o processamento do pedido. #compradores é opcional: se não existir ou falhar, o bot registra o aviso e conclui a aprovação sem publicar anúncio.
+A chave não possui valor padrão no código. O QR Pix é montado com a chave configurada e o valor do kit. O QR é renderizado por um serviço externo de geração de imagem; não coloque dados além da chave Pix e do valor do pedido no payload.
 
-A chave Pix e a imagem QR são dados fixos nesta distribuição. Antes de usar o projeto em outra loja, confira os dois no código e substitua ambos de modo consistente.
+No Discord Developer Portal, habilite o intent privilegiado **Message Content Intent** para que o bot receba os anexos enviados nos tickets. O bot também precisa de permissões para ler histórico, visualizar canais privados, enviar mensagens, anexar arquivos, incorporar links e gerenciar canais.
+
+O canal `#pedidos` deve estar configurado em `ordersChannelId` e acessível ao bot e à equipe. A permissão nativa `Administrator` controla aprovação, recusa, solicitação de novo comprovante e finalização administrativa.
 
 ## 7. Supabase
 
@@ -116,7 +128,7 @@ SUPABASE_SECRET_KEY=sb_secret_SUA_CHAVE
 SUPABASE_TABLE=asthen_bot_state
 ```
 
-Use a URL base do projeto. Mantenha a chave secreta apenas no ambiente privado da instalação. O estoque semanal reinicia domingo à 00:00 no horário de Brasília. Abrir catálogo ou ticket não consome estoque; a reserva ocorre quando o pagamento é aprovado.
+Use a URL base do projeto. Mantenha a chave secreta apenas no ambiente privado da instalação. As tabelas de estoque semanal que possam existir em instalações antigas não participam mais do fluxo da loja.
 
 ## 8. DiscordKitBridge e conexão local
 
