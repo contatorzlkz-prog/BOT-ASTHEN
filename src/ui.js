@@ -15,7 +15,7 @@ import {
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
 
-export const PANEL_LAYOUT_VERSION = '2.27.0';
+export const PANEL_LAYOUT_VERSION = '2.28.0';
 
 const brandColor = () => hexToInt(CONFIG.brand.color);
 
@@ -169,8 +169,8 @@ export function makeSupportPanel() {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        '**ANTES DE ABRIR**\\n\\n' +
-        emoji('clock24') + ' Abertura de tickets: 24 horas.\\n\\n' +
+        '**ANTES DE ABRIR**\n\n' +
+        emoji('clock24') + ' Abertura de tickets: 24 horas.\n\n' +
         'Informe seu nick quando necessário e explique o ocorrido. Inclua imagens ou comprovantes relacionados ao assunto.'
       )
     )
@@ -178,7 +178,7 @@ export function makeSupportPanel() {
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('⬇️ SELECIONE UMA CATEGORIA ⬇️')
+      new TextDisplayBuilder().setContent(emoji('select') + ' SELECIONE UMA CATEGORIA ' + emoji('select'))
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
     .addSeparatorComponents(
