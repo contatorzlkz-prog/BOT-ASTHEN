@@ -253,7 +253,7 @@ impl CoinApp {
         let mut cmd = if bedrock.is_file() {
             let mut c = Command::new(bedrock); c.current_dir(&dir); c
         } else if java_jar.is_file() {
-            let mut c = Command::new("java"); c.args(["-Xms1G", "-Xmx2G", "-jar", "server.jar", "nogui"]).current_dir(&dir); c
+            let mut c = Command::new("java"); c.args(["-jar", "server.jar", "nogui"]).current_dir(&dir); c
         } else { self.toast("Executável do servidor não encontrado."); return; };
         cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
