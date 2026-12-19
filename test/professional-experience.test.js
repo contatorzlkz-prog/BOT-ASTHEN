@@ -32,8 +32,8 @@ test('controles internos são vinculados ao ticket de origem', () => {
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.includes('delivery:retry:new:' + id));
   assert.ok(ids.includes('order:release-stock:' + id));
-  assert.ok(ids.includes('ticket:close:' + id));
-  assert.equal(rows[0].toJSON().components.at(-1).disabled, true);
+  assert.ok(ids.includes('delivery:confirm-manual:' + id));
+  assert.ok(!ids.includes('ticket:close:' + id));
 });
 
 test('produto sem reserva não recebe ação de liberar estoque', () => {
@@ -47,8 +47,7 @@ test('entrega pendente não oferece cancelamento de estoque prematuro', () => {
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.some(id => id.startsWith('delivery:confirm-manual:')));
   assert.ok(!ids.some(id => id.startsWith('order:release-stock:')));
-  assert.ok(ids.includes('ticket:close:' + '234567890123456789'));
-  assert.equal(rows[0].toJSON().components[1].disabled, true);
+  assert.ok(!ids.includes('ticket:close:' + '234567890123456789'));
 });
 
 test('pedido entregue permite encerramento e estorno apenas quando existe reserva', () => {
@@ -56,12 +55,12 @@ test('pedido entregue permite encerramento e estorno apenas quando existe reserv
   const rows = makeOrderStaffControls(id, 'delivered', 'new', true);
   const ids = rows.flatMap(row => row.toJSON().components.map(component => component.custom_id));
   assert.ok(ids.includes('order:release-stock:' + id));
-  assert.ok(ids.includes('ticket:close:' + id));
+  assert.ok(ids.includes('order:finish:' + id));
 });
 test('pedido em processamento mostra fechamento bloqueado até a entrega', () => {
   const rows = makeOrderStaffControls('234567890123456789', 'processing');
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].toJSON().components[0].label, 'Finalizar ticket');
+  assert.equal(rows[0].toJSON().components[0].label, 'Finalizar atendimento');
   assert.equal(rows[0].toJSON().components[0].disabled, true);
 });
 
@@ -164,7 +163,7 @@ test('inicialização atualiza o painel identificado e não publica outro', () =
   assert.doesNotMatch(refresh, /logsChannel\.send\(/);
   assert.match(ensure, /context\.ordersChannel\.send\(payload\)/);
   assert.match(sync, /refreshOrderStaffPanel\(guild, ticket/);
-  assert.doesNotMatch(sync, /ensureOrderStaffPanel\(/);
+  assert.match(sync, /ensureOrderStaffPanel\(guild, ticket/);
   assert.match(sync, /ticket\.staffPanelPending === true/);
 });
 
@@ -218,7 +217,7 @@ test('decisão do pedido atualiza o painel sem publicar novos registros separado
   const end = source.indexOf('\nasync function handleBackupCommand', start);
   assert.ok(start >= 0 && end > start);
   const decision = source.slice(start, end);
-  assert.match(decision, /logsChannel\.send\(/);
+  assert.doesNotMatch(decision, /logsChannel\.send\(/);
   assert.match(decision, /await closeTicket\(interaction, \{ alreadyAcknowledged: true \}\)/);
   assert.match(decision, /replaceOrderTicketMessage\(ticketChannel, updated/);
   assert.match(decision, /O ticket continua aberto até a entrega ser concluída/);
@@ -230,7 +229,7 @@ test('cartões usam títulos curtos e não repetem ASTHEN nos rodapés', () => {
     kit: { name: 'Kit_Ferro', displayName: 'Kit Ferro', price: 'R$ 10,00', priceCents: 1000 },
     minecraftNick: 'Player'
   }).toJSON();
-  assert.equal(payment.title, 'Pagamento');
+  assert.equal(payment.title, 'PAGAMENTO DO PEDIDO');
   assert.equal(payment.footer, undefined);
   const announcement = makeBuyerAnnouncement({ kitName: 'Kit_Ferro', kitDisplayName: 'Kit Ferro' }).toJSON();
   assert.equal(announcement.title, 'Compra concluída');
