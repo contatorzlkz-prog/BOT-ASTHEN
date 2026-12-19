@@ -2167,15 +2167,42 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:kit-confirm:')) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId.startsWith('shop:nick-confirm:')) {\n      const revision = interaction.customId.split(':').at(-1);\n      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);\n      if (!draft || draft.revision !== revision || !draft.minecraftNick) return replyPrivate(interaction, 'A confirmação do nick expirou. Abra a loja novamente.');\n      return confirmPurchase(interaction, revision, { nickSubmitted: true });\n    }\n    if (interaction.customId.startsWith('shop:nick-edit:')) {\n      const revision = interaction.customId.split(':').at(-1);\n      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);\n      if (!draft || draft.revision !== revision) return replyPrivate(interaction, 'Esta compra expirou. Abra a loja novamente.');\n      return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + revision, draft.minecraftNick));\n    }\n    if (interaction.customId.startsWith('shop:cancel-order:')) {\n      const channelId = interaction.customId.split(':').at(-1);\n      const ticket = getTicket(channelId);\n      if (!ticket || ticket.userId !== interaction.user.id || ticket.orderStatus !== 'awaiting_receipt') return replyPrivate(interaction, 'Este pedido não pode mais ser cancelado por aqui.');\n      clearShopPaymentTimer(channelId);\n      updateTicket(channelId, { orderStatus: 'cancelled', status: 'closed', closedAt: new Date().toISOString() });\n      await interaction.reply({ content: 'Pedido cancelado. Você pode abrir outro quando quiser.', flags: MessageFlags.Ephemeral });\n      const channel = await fetchTextChannel(interaction.guild, channelId);\n      if (channel) await archiveAndDeleteTicket({ channel, closedById: interaction.user.id, closeDelaySeconds: 0 });\n      return;\n    }\n    if (interaction.customId.startsWith('shop:confirm:')) {
+    if (interaction.customId.startsWith('shop:nick-confirm:')) {
+      const revision = interaction.customId.split(':').at(-1);
+      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+      if (!draft || draft.revision !== revision || !draft.minecraftNick) return replyPrivate(interaction, 'A confirmação do nick expirou. Abra a loja novamente.');
+      return confirmPurchase(interaction, revision, { nickSubmitted: true });
+    }
+    if (interaction.customId.startsWith('shop:nick-edit:')) {
+      const revision = interaction.customId.split(':').at(-1);
+      const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
+      if (!draft || draft.revision !== revision) return replyPrivate(interaction, 'Esta compra expirou. Abra a loja novamente.');
+      return interaction.showModal(makeMinecraftNickModal('shop:nick-submit:' + revision, draft.minecraftNick));
+    }
+    if (interaction.customId.startsWith('shop:cancel-order:')) {
+      const channelId = interaction.customId.split(':').at(-1);
+      const ticket = getTicket(channelId);
+      if (!ticket || ticket.userId !== interaction.user.id || ticket.orderStatus !== 'awaiting_receipt') return replyPrivate(interaction, 'Este pedido não pode mais ser cancelado por aqui.');
+      clearShopPaymentTimer(channelId);
+      updateTicket(channelId, { orderStatus: 'cancelled', status: 'closed', closedAt: new Date().toISOString() });
+      await interaction.reply({ content: 'Pedido cancelado. Você pode abrir outro quando quiser.', flags: MessageFlags.Ephemeral });
+      const channel = await fetchTextChannel(interaction.guild, channelId);
+      if (channel) await archiveAndDeleteTicket({ channel, closedById: interaction.user.id, closeDelaySeconds: 0 });
+      return;
+    }
+    if (interaction.customId.startsWith('shop:confirm:')) {
       return confirmPurchase(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('shop:cancel:')) {
       return cancelPurchase(interaction, interaction.customId.split(':')[2]);
     }
     if (interaction.customId.startsWith('ticket:close')) return closeTicket(interaction);
-    if (interaction.customId.startsWith('order:approve')) return decideOrder(interaction, 'approved');
-    if (interaction.customId.startsWith('order:reject')) return decideOrder(interaction, 'rejected');
+    if (interaction.customId.startsWith('order:finish:')) return closeTicket(interaction);
+    if (interaction.customId.startsWith('order:approve-confirm:')) return decideOrder(interaction, 'approved');
+    if (interaction.customId.startsWith('order:approve-cancel:')) return replyPrivate(interaction, 'Aprovação cancelada. Nenhuma ação foi executada.');
+    if (interaction.customId.startsWith('order:approve:')) return requestOrderApprovalConfirmation(interaction);
+    if (interaction.customId.startsWith('order:request-print:')) return interaction.showModal(makeOrderReasonModal('request-print', getActionTicketChannelId(interaction)));
+    if (interaction.customId.startsWith('order:reject:')) return interaction.showModal(makeOrderReasonModal('reject', getActionTicketChannelId(interaction)));
     if (interaction.customId.startsWith('order:release-stock')) return requestStockRelease(interaction);
     if (interaction.customId.startsWith('delivery:confirm-manual:yes')) return confirmManualDelivery(interaction);
     if (interaction.customId === 'delivery:confirm-manual:no') {
