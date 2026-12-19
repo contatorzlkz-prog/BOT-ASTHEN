@@ -74,6 +74,7 @@ if not exist ".env" (
   >> ".env" echo DKB_PORT=8787
   >> ".env" echo SUPABASE_URL=
   >> ".env" echo SUPABASE_SECRET_KEY=
+  >> ".env" echo PIX_KEY=
   >> ".env" echo SUPABASE_TABLE=asthen_bot_state
   >> ".env" echo ASTHEN_VERBOSE_LOGS=0
 )
