@@ -1777,24 +1777,27 @@ async function decideOrder(interaction, decision) {
       stockWeekStart: reservation ? reservation.week_start : null,
       at: reviewedAt
     });
-    const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
-    if (logsChannel?.isTextBased?.() && logsChannel.send) {
-      const decisionLabel = decision === 'approved' ? 'Pedido aprovado' : 'Pedido recusado';
-      const decisionEmbed = new EmbedBuilder()
-        .setColor(decision === 'approved' ? 0x388467 : 0xB45660)
-        .setTitle(decisionLabel)
-        .addFields(
-          { name: 'Comprador', value: '<@' + ticket.userId + '>', inline: true },
-          { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
-          { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
-          { name: 'Nick Bedrock', value: String(ticket.minecraftNick || '—'), inline: true },
-          { name: 'Responsável', value: '<@' + interaction.user.id + '>', inline: true },
-          { name: 'Pedido', value: '<#' + channelId + '>', inline: true }
-        )
-        .setFooter({ text: 'COIN MC · COIN BOT' })
-        .setTimestamp();
-      await logsChannel.send({ embeds: [decisionEmbed], allowedMentions: { parse: [] } })
-        .catch(error => console.warn('[COIN BOT] Não foi possível registrar a decisão do pedido:', error.message));
+    try {
+      const logsChannel = await fetchTextChannel(interaction.guild, config.logsChannelId);
+      if (logsChannel?.isTextBased?.() && logsChannel.send) {
+        const decisionLabel = decision === 'approved' ? 'Pedido aprovado' : 'Pedido recusado';
+        const decisionEmbed = new EmbedBuilder()
+          .setColor(decision === 'approved' ? 0x388467 : 0xB45660)
+          .setTitle(decisionLabel)
+          .addFields(
+            { name: 'Comprador', value: '<@' + ticket.userId + '>', inline: true },
+            { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
+            { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
+            { name: 'Nick Bedrock', value: String(ticket.minecraftNick || '—'), inline: true },
+            { name: 'Responsável', value: '<@' + interaction.user.id + '>', inline: true },
+            { name: 'Pedido', value: '<#' + channelId + '>', inline: true }
+          )
+          .setFooter({ text: 'COIN MC · COIN BOT' })
+          .setTimestamp();
+        await logsChannel.send({ embeds: [decisionEmbed], allowedMentions: { parse: [] } });
+      }
+    } catch (error) {
+      console.warn('[COIN BOT] A decisão foi registrada, mas não foi possível publicar o log:', error.message);
     }
 
     if (reservation) await refreshPublishedShopPanel(interaction.guild, interaction.guildId);
