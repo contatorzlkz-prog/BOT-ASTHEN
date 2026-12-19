@@ -15,6 +15,14 @@ export function isPermanentBackpackProduct(value, alternateName = '') {
 
   return candidates.some(candidate => {
     const name = normalizeProductName(candidate);
-    return name === 'kit keep' || name === 'keep' || name === 'kitkeep';
+    return name === 'kit keep'
+      || name === 'keep'
+      || name === 'kitkeep'
+      || name === 'mochila'
+      || name === 'mochila permanente'
+      || name === 'kit mochila'
+      || name === 'kit mochila permanente'
+      || name === 'backpack'
+      || name === 'permanent backpack';
   });
 }
