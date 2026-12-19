@@ -22,6 +22,8 @@ bash linux/start-linux.sh
 
 Não compartilhe o arquivo `.env` nem os segredos da instalação.
 
+Na configuração do arquivo `.env`, preencha `PIX_KEY` com a chave Pix que receberá os pagamentos. O bot não possui chave Pix padrão; sem essa variável, a mensagem de pagamento não será gerada. O QR Pix é montado com o valor do kit.
+
 ## 2. Preparação manual do Discord
 
 Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padrão existentes, mas **não cria os canais-base, cargos ou permissões globais**.
@@ -31,14 +33,14 @@ Crie os canais e o cargo antes de iniciar a operação. O bot detecta nomes padr
 | `#registro` | Painel de cadastro Minecraft. |
 | `#atendimento` | Painel de abertura de suporte. |
 | `#kits` | Painel de entrada da loja Bedrock. |
-| `#logs` | Registros essenciais de aprovação e recusa de pedidos. |
+| `#pedidos` | Central única de análise e acompanhamento dos pedidos da loja. |
 | `#compradores` | Opcional: anúncios públicos de compras confirmadas. |
 
-#registro, #atendimento e #kits são os canais operacionais. #logs é recomendado para registrar aprovações e recusas; se estiver ausente, a decisão do pedido continua normalmente. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. 
+#registro, #atendimento, #kits e #pedidos são os canais operacionais. A loja não utiliza canal separado de logs. #compradores é opcional e serve somente para anúncios; sua ausência não impede uma aprovação. 
 
 Crie também o cargo **Membro**. O bot prioriza o ID confirmado `1548836149672288260`; se ele não estiver disponível, aceita um cargo configurado cujo nome contenha “Membro” ou procura os nomes exatos “Membro”/“Membros”. IDs antigos que apontem para outro cargo não são aceitos. Configure manualmente as permissões globais:
 - Em `#registro`, permita a visualização para `@everyone` e negue **Ver canal** para `Membro`.
-- Em `#logs`, permita visualização e envio somente para os administradores e para o bot.
+- Em `#pedidos`, permita visualização e envio somente para a equipe administrativa e para o bot.
 - Nos canais de painéis, permita que os membros consultem os painéis e que o bot veja o canal, envie mensagens, leia o histórico e use os recursos necessários.
 - Configure as demais categorias e canais conforme a política do seu servidor. O bot não reaplica uma política global nem modifica permissões gerais.
 
