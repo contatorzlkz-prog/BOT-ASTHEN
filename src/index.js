@@ -12,7 +12,7 @@ import { ensureBridgeSecret, getBridgeJob, getBridgeStatus, startBridge } from '
 import { startManagerStatusPublisher } from './manager-status.js';
 import { loadLocalPlugins } from './plugins.js';
 import { startManagerControl } from './manager-control.js';
-import { refreshMinecraftNickInfoPanel, reconcileGuildMinecraftIdentities, reconcileStoredMinecraftNicknames, reconcileMinecraftIdentity, handleMinecraftNicknameUpdate } from './player-identity.js';
+import { reconcileGuildMinecraftIdentities, reconcileStoredMinecraftNicknames, reconcileMinecraftIdentity, handleMinecraftNicknameUpdate } from './player-identity.js';
 import { acquireRuntimeLock, startMaintenance } from './maintenance.js';
 import { migrateLegacyTicketPermissions, reconcileGuildTicketPermissions } from './tickets.js';
 import { createPluginCatalogSynchronizer } from './plugin-catalog-sync.js';
@@ -122,26 +122,22 @@ async function refreshShopCatalogPanel(guild) {
   }
   const shopPayload = makeShopPanel(config, shopKits);
 
-  // O catálogo é uma mensagem fixa: estoque e catálogo não provocam edições.
-  // Se o ID salvo sumiu, refreshPanelMessage procura um painel existente antes de criar.
-  let message = null;
-  if (config.shopPanelMessageId) {
-    message = await channel.messages.fetch(config.shopPanelMessageId).catch(error => {
-      if (isMissingDiscordMessage(error)) return null;
-      throw error;
-    });
+  // Painel de kits sem ID persistido: localiza pelo componente em cada inicialização.
+  // Se não houver histórico verificável, não publica às cegas e evita duplicações.
+  let recent;
+  try {
+    recent = await channel.messages.fetch({ limit: 100 });
+  } catch (error) {
+    console.warn('[Coin Bot Shop] Sem acesso ao histórico de #' + channel.name + '; painel não será publicado para evitar duplicação.');
+    return;
   }
-  if (message) return;
 
-  await refreshPanelMessage(
-    guild,
-    config.shopPanelChannelId,
-    null,
-    shopPayload,
-    'kits',
-    { channel: 'shopPanelChannelId', message: 'shopPanelMessageId', version: 'shopPanelVersion' },
-    'shop:select:0'
+  const existing = recent.find(message =>
+    messageHasPanel(message, 'shop:select:0', guild.client.user?.id)
   );
+  if (existing) return;
+
+  await channel.send(shopPayload);
 }
 
 async function discoverGuildChannels(guild) {
@@ -159,7 +155,6 @@ async function discoverGuildChannels(guild) {
   const messageKeys = {
     supportPanelChannelId: { message: 'supportPanelMessageId', version: 'supportPanelVersion' },
     shopPanelChannelId: { message: 'shopPanelMessageId', version: 'shopPanelVersion' },
-    registrationChannelId: { message: 'registrationPanelMessageId', version: 'registrationPanelVersion' }
   };
 
   const channelKeys = [
@@ -536,11 +531,6 @@ async function refreshConfiguredPanels(client) {
       await refreshShopCatalogPanel(guild);
     } catch (error) {
       console.error('[Coin Bot] Não foi possível atualizar o estoque do painel #kits em ' + guild.name + ':', error.message);
-    }
-    try {
-      await refreshMinecraftNickInfoPanel(guild);
-    } catch (error) {
-      console.error('[Coin Bot Nick] Não foi possível atualizar a mensagem de #registro em ' + guild.name + ':', error.message);
     }
   }
 }
