@@ -226,7 +226,7 @@ test('embeds usam cores semânticas sem perder a identidade ASTHEN', () => {
     minecraftNick: 'Player_MC', channelId: '234567890123456789'
   };
   const colors = {
-    brand: 0x753389,
+    brand: Number.parseInt(CONFIG.brand.color.slice(1), 16),
     neutral: Number.parseInt(CONFIG.colors.neutral.slice(1), 16),
     info: Number.parseInt(CONFIG.colors.info.slice(1), 16),
     success: Number.parseInt(CONFIG.colors.success.slice(1), 16),
@@ -254,7 +254,7 @@ test('embeds usam cores semânticas sem perder a identidade ASTHEN', () => {
   assert.equal(failed.color, colors.danger);
   assert.ok(new Set([registration.color, support.color, checkout.color, payment.color, delivered.color, failed.color]).size >= 5);
   for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), CONFIG.colors.neutral);
-  assert.equal(CONFIG.brand.color, '#753389');
+  assert.equal(CONFIG.brand.color, '#E3AD24');
 });
 
 test('prévia da loja não exibe a descrição comercial e mantém foto e quantidade de itens', () => {
