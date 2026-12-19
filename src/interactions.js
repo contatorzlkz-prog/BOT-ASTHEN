@@ -183,11 +183,10 @@ async function findExistingOrderStaffPanel(ordersChannel, ticket) {
   const recent = await ordersChannel.messages.fetch({ limit: 100 });
   const matches = Array.from(recent.values()).filter(message => isOrderStaffPanelMessage(message, ticket));
   if (matches.length > 1) {
-    console.warn('[Asthen Orders] Foram encontrados ' + matches.length +
-      ' painéis do mesmo pedido em #pedidos; somente o painel identificado será atualizado (' +
-      ticket.channelId + ').');
+    console.warn('[COIN MC] Foram encontrados painéis duplicados do pedido ' + ticket.channelId + '; removendo cópias excedentes.');
+    await Promise.all(matches.slice(1).map(message => message.delete().catch(() => null)));
   }
-  return { message: matches[0] || null, duplicateCount: matches.length };
+  return { message: matches[0] || null, duplicateCount: Math.min(matches.length, 1) };
 }
 
 async function makeOrderStaffPanelPayload(guild, ticket, {
@@ -740,12 +739,13 @@ export async function handleShopReceiptMessage(message) {
   if (!ticket || ticket.type !== 'shop' || ticket.status !== 'open' || ticket.userId !== message.author.id
       || !(ticket.orderStatus === 'awaiting_receipt' || (ticket.orderStatus === 'pending' && ticket.paymentStatus === 'receipt_requested'))) return false;
   if (!message.attachments?.size) return false;
-  const attachment = message.attachments.first();
-  const contentType = String(attachment?.contentType || '').toLowerCase();
-  const filename = String(attachment?.name || '').toLowerCase();
-  const validImage = contentType.startsWith('image/') || /\\.(png|jpe?g|gif|webp|heic)$/i.test(filename);
-  const validPdf = contentType === 'application/pdf' || filename.endsWith('.pdf');
-  if (!validImage && !validPdf) {
+  const attachment = message.attachments.find(item => {
+    const type = String(item?.contentType || '').toLowerCase();
+    const name = String(item?.name || '').toLowerCase();
+    return type.startsWith('image/') || type === 'application/pdf'
+      || /\.(png|jpe?g|gif|webp|heic|pdf)$/i.test(name);
+  });
+  if (!attachment) {
     await message.reply('Envie o comprovante como imagem ou PDF. O prazo de 20 minutos continua contando.');
     return false;
   }
@@ -766,7 +766,8 @@ export async function handleShopReceiptMessage(message) {
       detail: 'Comprovante recebido. Confira o arquivo anexado antes de aprovar ou solicitar outro.'
     });
     if (!panelCreated) {
-      await message.reply('Recebi o comprovante, mas não consegui registrar o pedido em #pedidos. A equipe precisa verificar a configuração do canal.');
+      updateTicket(ticket.channelId, { paymentStatus: 'receipt_requested' });
+      await message.reply('Recebi o arquivo, mas não consegui registrar o pedido em #pedidos. A equipe precisa verificar o canal; envie novamente depois da orientação.');
       return false;
     }
     const paymentMessage = ticket.orderMessageId
@@ -783,8 +784,9 @@ export async function handleShopReceiptMessage(message) {
     }
     return true;
   } catch (error) {
+    updateTicket(ticket.channelId, { paymentStatus: 'receipt_requested' });
     console.error('[COIN MC] Falha ao registrar comprovante em #pedidos:', error);
-    await message.reply('O comprovante foi recebido, mas ocorreu uma falha ao registrar o pedido. Não envie outro pagamento; a equipe vai verificar.');
+    await message.reply('O arquivo foi recebido, mas houve uma falha ao registrar o pedido. A equipe vai verificar; não faça outro pagamento.');
     return false;
   }
 }
