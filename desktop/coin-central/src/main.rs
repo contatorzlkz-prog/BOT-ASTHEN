@@ -278,7 +278,7 @@ impl CoinApp {
 
     fn render_sidebar(&mut self, ctx: &egui::Context) {
         egui::SidePanel::left("navigation").exact_width(205.0).resizable(false).frame(
-            egui::Frame::none().fill(Color32::from_rgb(14, 15, 16)).inner_margin(egui::Margin::same(16))
+            egui::Frame::none().fill(Color32::from_rgb(14, 15, 16)).inner_margin(egui::Margin::same(16.0))
         ).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 coin_mark(ui, 42.0);
@@ -565,7 +565,7 @@ fn service_card(ui: &mut egui::Ui, title: &str, description: &str, info: &Proces
             });
         });
         ui.add_space(6.0);
-        ui.label(RichText::new(if info.running { format!("PID {} · {}", info.pid.unwrap_or_default(), if info.external { "Processo detectado" } else { "Gerenciado" }) } else { "Aguardando processo local" }).size(9.0).color(MUTED));
+        ui.label(RichText::new(if info.running { format!("PID {} · {}", info.pid.unwrap_or_default(), if info.external { "Processo detectado" } else { "Gerenciado" }) } else { "Aguardando processo local".to_string() }).size(9.0).color(MUTED));
     });
 }
 
