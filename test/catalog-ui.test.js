@@ -253,7 +253,7 @@ test('embeds usam cores semânticas sem perder a identidade ASTHEN', () => {
   assert.equal(pending.color, colors.pending);
   assert.equal(failed.color, colors.danger);
   assert.ok(new Set([registration.color, support.color, checkout.color, payment.color, delivered.color, failed.color]).size >= 5);
-  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), CONFIG.colors.neutral);
+  for (const color of Object.values(CONFIG.support.colors)) assert.equal(color.toLowerCase(), '#626979');
   assert.equal(CONFIG.brand.color, '#E3AD24');
 });
 
