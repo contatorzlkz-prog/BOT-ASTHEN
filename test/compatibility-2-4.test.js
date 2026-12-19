@@ -50,7 +50,7 @@ test('support selector uses Minecraft server departments in Components V2', () =
   const serialized = JSON.stringify(container);
   assert.match(serialized, /CENTRAL DE TICKETS/);
   assert.match(serialized, /Abertura de tickets: 24 horas/);
-  assert.doesNotMatch(serialized, /1583648118963179550/);
+  assert.match(serialized, /<:ticket:1583648118963179550> CENTRAL DE TICKETS/);
 });
 
 test('slash commands expose only active commands with administrator permissions', () => {
