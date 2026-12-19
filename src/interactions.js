@@ -104,19 +104,7 @@ function isKitPurchasable(kit) {
     && kit.priceCents > 0;
 }
 
-function withWeeklyStock(kits, snapshot) {
-  return kits.map(kit => {
-    if (isPermanentBackpackProduct(kit)) return kit;
-    const current = snapshot.items?.[kit.id];
-    const weeklyLimit = Number.isInteger(current?.limit) ? current.limit : snapshot.limit || 10;
-    return {
-      ...kit,
-      weeklyRemaining: Number.isInteger(current?.remaining) ? current.remaining : weeklyLimit,
-      weeklyLimit,
-      weeklyWeekStart: snapshot.weekStart
-    };
-  });
-}
+function withWeeklyStock(kits) { return kits; }
 
 function makeCatalogComponents(kits, page = 0) {
   const pageSize = Math.min(25, Math.max(1, Number(CONFIG.shop.maxKits) || 25));
@@ -141,38 +129,10 @@ function makeKitAdminComponents(kits, page = 0) {
   return components;
 }
 
-async function withCurrentStock(guildId, kits) {
-  const hasWeeklyKit = kits.some(kit =>
-    !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
-  );
-  if (!hasWeeklyKit) return kits;
-  const snapshot = await measureInteractionStage('consulta de estoque semanal', () => getWeeklyKitStock(guildId));
-  return kits.map(kit => isPermanentBackpackProduct(kit)
-    ? kit
-    : withWeeklyStock([kit], snapshot)[0]);
-}
+async function withCurrentStock(guildId, kits) { return kits; }
 
-
-function catalogPromptText(kits) {
-  if (!kits.length) {
-    return 'Nenhum kit está disponível no momento. A loja está sendo atualizada; tente novamente em instantes.';
-  }
-  const hasWeeklyKits = kits.some(kit =>
-    !isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
-  );
-  const hasBackpack = kits.some(kit =>
-    isPermanentBackpackProduct(kit) && isKitPurchasable(kit)
-  );
-  const notes = [];
-  if (hasWeeklyKits) notes.push('Kits comuns têm até 10 unidades por semana; o estoque reinicia domingo às 00:00 (horário de Brasília).');
-  if (hasBackpack) notes.push('A mochila é permanente e pode ser concedida uma única vez por jogador; o servidor verifica a propriedade antes de aprovar a concessão.');
-  return notes.length ? CONFIG.shop.catalogPrompt + '\n\n' + notes.join('\n') : CONFIG.shop.catalogPrompt;
-}
-
-function weeklyStockErrorMessage(error) {
-  console.error('[Asthen Stock] Não foi possível consultar o estoque semanal:', error);
-  return 'Não consegui confirmar o estoque deste kit agora. Tente novamente em instantes; seu pedido não foi concluído.';
-}
+function catalogPromptText(kits) { return kits.length ? CONFIG.shop.catalogPrompt : 'Loja em manutenção no momento.'; }
+function weeklyStockErrorMessage() { return 'A loja está temporariamente indisponível. Tente novamente em instantes.'; }
 
 function replyPrivate(interaction, content, components = [], embeds = []) {
   const payload = { content, components, embeds, flags: MessageFlags.Ephemeral };
@@ -562,7 +522,7 @@ async function openCatalog(interaction) {
 
   const catalogKits = getShopKits(interaction.guildId);
   if (!catalogKits.length) {
-    return interaction.editReply({ content: 'A loja ainda não recebeu kits do servidor.' });
+    return interaction.editReply({ content: 'Loja em manutenção no momento.' });
   }
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
   if (existing) {
@@ -621,23 +581,7 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
   if (updateExistingMessage) await interaction.deferUpdate();
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  let stockedKit = kit;
-  if (!isPermanentBackpackProduct(kit)) {
-    let stockSnapshot;
-    try {
-      stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-    } catch (error) {
-      return interaction.editReply({ content: weeklyStockErrorMessage(error), embeds: [], components: [] });
-    }
-    stockedKit = withWeeklyStock([kit], stockSnapshot)[0];
-    if (stockedKit.weeklyRemaining <= 0) {
-      return interaction.editReply({
-        content: 'As 10 unidades deste kit já foram reservadas nesta semana. O estoque volta no domingo às 00:00 (horário de Brasília).',
-        embeds: [],
-        components: []
-      });
-    }
-  }
+  const stockedKit = kit;
 
   const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
   if (existing) {
@@ -661,9 +605,6 @@ async function beginPurchaseWithKit(interaction, kitId, updateExistingMessage = 
       description: stockedKit.description,
       itemCount: stockedKit.itemCount,
       imageUrl: stockedKit.imageUrl || '',
-      weeklyRemaining: stockedKit.weeklyRemaining,
-      weeklyLimit: stockedKit.weeklyLimit,
-      weeklyWeekStart: stockedKit.weeklyWeekStart
     },
     minecraftNick: player?.minecraft_nick || null,
     platform: 'bedrock',
@@ -964,28 +905,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       });
     }
 
-    let currentKitWithStock = currentKit;
-    if (!isPermanentBackpackProduct(currentKit)) {
-      let stockSnapshot;
-      try {
-        stockSnapshot = await getWeeklyKitStock(interaction.guildId);
-      } catch (error) {
-        return interaction.editReply({
-          content: weeklyStockErrorMessage(error) + '\n\nSeu pedido continua salvo. Tente novamente.',
-          embeds: [makePurchaseReviewEmbed(draft)],
-          components: [makePurchaseReviewControls(draft)]
-        });
-      }
-      currentKitWithStock = withWeeklyStock([currentKit], stockSnapshot)[0];
-      if (currentKitWithStock.weeklyRemaining <= 0) {
-        deletePurchaseDraft(interaction.guildId, interaction.user.id);
-        return interaction.editReply({
-          content: 'Este kit esgotou nesta semana. O estoque volta no domingo, à meia-noite (horário de Brasília).',
-          embeds: [],
-          components: []
-        });
-      }
-    }
+    const currentKitWithStock = currentKit;
 
     const existing = findOpenTicket(interaction.guildId, interaction.user.id, 'shop');
     if (existing) {
@@ -1229,34 +1149,8 @@ async function decideOrder(interaction, decision) {
       : null;
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    let reservation = null;
-    const reservationId = createStockReservationId(channelId);
+    const reservation = null;
     const permanentBackpackOrder = isPermanentBackpackProduct(ticket);
-    if (decision === 'approved' && !permanentBackpackOrder) {
-      try {
-        reservation = await measureInteractionStage('reserva atômica de estoque no Supabase', () => reserveWeeklyKitStock({
-          guildId: ticket.guildId || interaction.guildId,
-          kitId: ticket.kitId,
-          requestId: reservationId
-        }), 500);
-      } catch (error) {
-        console.error('[Asthen Stock] Não foi possível reservar o estoque:', error);
-        await interaction.editReply({
-          content: 'Pagamento não aprovado: não foi possível reservar uma unidade. Tente novamente após verificar o banco de dados.'
-        });
-        return;
-      }
-      if (!reservation.ok) {
-        await interaction.editReply({
-          content: 'O limite semanal deste kit foi atingido. O pedido continua pendente.'
-        });
-        await interaction.message.edit({
-          embeds: [makeOrderStaffPanelEmbed(ticket, 'pending', 'Aprovação bloqueada: não há unidades disponíveis nesta semana.')],
-          components: makeOrderStaffControls(channelId, 'pending')
-        }).catch(error => console.warn('[Asthen Stock] Não foi possível atualizar o painel do pedido:', error.message));
-        return;
-      }
-    }
 
     const reviewedAt = new Date().toISOString();
     updateTicket(channelId, {
