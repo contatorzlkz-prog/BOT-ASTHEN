@@ -220,8 +220,7 @@ namespace AsthenCentral
                 "# Configuração local do COIN BOT. Não compartilhe este arquivo.\r\n" +
                 "DISCORD_TOKEN=\r\nCLIENT_ID=\r\nGUILD_ID=\r\n" +
                 "DKB_HOST=127.0.0.1\r\nDKB_PORT=8787\r\nDKB_SECRET=\r\n" +
-                "SUPABASE_URL=\r\nSUPABASE_SECRET_KEY=\r\n" +
-                "";
+                "SUPABASE_URL=\r\nSUPABASE_SECRET_KEY=\r\n";
             File.WriteAllText(file, template, new UTF8Encoding(false));
         }
 
