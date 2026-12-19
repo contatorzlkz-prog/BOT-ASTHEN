@@ -31,7 +31,7 @@ try {
     const result = restoreBackup(backupId);
     console.log('Backup restaurado: ' + result.restored);
     console.log('Cópia de segurança anterior: ' + result.safetyBackup);
-    console.log('Inicie novamente o ASTHEN BOT.');
+    console.log('Inicie novamente o COIN BOT.');
   } else {
     throw new Error('Uso: node src/maintenance-cli.js backup|list|verify <id>|restore <id>');
   }
