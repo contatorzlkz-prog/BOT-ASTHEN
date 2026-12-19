@@ -85,11 +85,7 @@ function normalizeVisibleText(value) {
     .replace(/\\t/g, '\t');
 }
 
-function displayMinecraftNick(value, platform = 'bedrock') {
-  const nick = String(value || '').trim().replace(/^\++/, '');
-  if (!nick) return '—';
-  return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
-}
+function displayMinecraftNick(value) { const nick = String(value || '').trim().replace(/^\++/, ''); return nick || '—'; }
 
 function canBuyKit(kit) {
   return kit?.enabled === true
@@ -472,25 +468,7 @@ export function makePurchaseReviewControls(draft) {
       .setStyle(ButtonStyle.Secondary)
   );
 }
-export function makePlatformControls(draft) {
-  const revision = String(draft.revision || '0');
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('shop:platform-select:' + revision)
-    .setPlaceholder('Escolha Java ou Bedrock')
-    .setMinValues(1)
-    .setMaxValues(1)
-    .addOptions(
-      { label: 'Minecraft Bedrock', value: 'bedrock' },
-      { label: 'Minecraft Java', value: 'java' }
-    );
-  return [
-    new ActionRowBuilder().addComponents(menu),
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('shop:continue:' + revision).setLabel('Continuar').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Secondary)
-    )
-  ];
-}
+export function makePlatformControls(draft) { return [makePurchaseReviewControls(draft)]; }
 
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = null }) {
@@ -499,7 +477,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
   const price = String(kit.price || '—');
   const description = freeOfCharge
     ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não faça Pix; aguarde a equipe confirmar o pedido.'
-    : 'Realize o pagamento via Pix e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
+    : 'Realize o pagamento via Pix usando a chave **keybytes.a@gmail.com** e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
     .setTitle('Pagamento')
@@ -507,7 +485,7 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
     .addFields(
       { name: 'Kit', value: displayKitName(kit), inline: true },
       { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
-      { name: 'Nick Minecraft', value: minecraftNick ? displayMinecraftNick(minecraftNick, platform) : 'Não cadastrado', inline: true }
+      { name: 'Nick Bedrock', value: minecraftNick ? displayMinecraftNick(minecraftNick) : 'Não informado', inline: true }
     );
   if (coupon) {
     embed.addFields(
@@ -584,7 +562,6 @@ export function makeDeliveryEmbed(result) {
     .addFields(
       { name: 'Jogador', value: String(result.player || '—'), inline: true },
       { name: 'Kit', value: String(result.kit || '—'), inline: true },
-      { name: 'Plataforma', value: result.platform === 'bedrock' ? 'Bedrock' : result.platform === 'java' ? 'Java' : '—', inline: true },
       { name: 'Situação', value: delivered ? 'Concluída' : pending ? 'Aguardando' : 'Em análise', inline: true }
     )
     .setTimestamp();
@@ -719,8 +696,7 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Cliente', value: '<@' + ticket.userId + '>', inline: true },
       { name: 'Kit', value: String(ticket.kitDisplayName || ticket.kitName || '—'), inline: true },
       { name: 'Valor', value: String(ticket.kitPrice || '—'), inline: true },
-      { name: 'Nick Minecraft', value: displayMinecraftNick(ticket.minecraftNick, ticket.platform), inline: true },
-      { name: 'Edição', value: ticket.platform === 'java' ? 'Java' : 'Bedrock', inline: true },
+      { name: 'Nick Bedrock', value: displayMinecraftNick(ticket.minecraftNick), inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
       ...(ticket.couponCode ? [
@@ -809,10 +785,7 @@ export function makeOrderStaffControls(
 export function makeBuyerAnnouncement(ticket) {
   const buyer = ticket?.userId ? '**Comprador:** <@' + String(ticket.userId) + '>\n' : '';
   const rawPlayer = String(ticket?.minecraftNick || '').trim().replace(/^\++/, '');
-  const isBedrock = String(ticket?.platform || 'bedrock').toLowerCase() !== 'java';
-  const player = rawPlayer ? (isBedrock ? '+' : '') + rawPlayer : '';
-  const playerLine = player ? '**No Minecraft:** ' + player + '\n' : '';
-  const platform = isBedrock ? 'Bedrock' : 'Java';
+  const playerLine = rawPlayer ? '**No Minecraft:** ' + rawPlayer + '\n' : '';
   return new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.neutral, 0x34302A))
     .setTitle('Compra concluída')
@@ -820,6 +793,6 @@ export function makeBuyerAnnouncement(ticket) {
       displayName: ticket.kitDisplayName,
       name: ticket.kitName || 'Kit'
     }) + '** para o servidor.')
-    .setFooter({ text: 'COIN BOT · MINECRAFT ' + platform })
+    .setFooter({ text: 'COIN MC · COIN BOT' })
     .setTimestamp();
 }
