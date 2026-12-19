@@ -14,7 +14,6 @@ const path = require('node:path');
 const ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const KIT_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const PLAYER_RE = /^[A-Za-z0-9_. ]{1,32}$/;
-const JAVA_PLAYER_RE = /^[A-Za-z0-9_]{3,16}$/;
 const DEFAULT_MAX_LONG_POLL_MS = 25_000;
 const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const FINAL_STATUSES = new Set([
@@ -44,8 +43,7 @@ function validPayload(payload) {
     && ID_RE.test(payload.request_id)
     && typeof payload.player === 'string'
     && PLAYER_RE.test(payload.player)
-    && (payload.platform === 'java' || payload.platform === 'bedrock')
-    && (payload.platform !== 'java' || JAVA_PLAYER_RE.test(payload.player))
+    && payload.platform === 'bedrock'
     && typeof payload.kit === 'string'
     && KIT_RE.test(payload.kit);
 }
@@ -725,11 +723,8 @@ function startBridge(opts) {
     const payload = { request_id: requestId, player, platform, kit };
     if (!validPayload(payload)) {
       if (typeof requestId !== 'string' || !ID_RE.test(requestId)) return Promise.reject(new Error('requestId inválido'));
-      if (platform === 'java' && !JAVA_PLAYER_RE.test(player || '')) {
-        return Promise.reject(new Error('Nick Java inválido. Use de 3 a 16 letras, números ou _.'));
-      }
-      if (platform !== 'bedrock' && platform !== 'java') {
-        return Promise.reject(new Error('platform deve ser "bedrock" ou "java"'));
+      if (platform !== 'bedrock') {
+        return Promise.reject(new Error('Esta loja aceita somente jogadores Minecraft Bedrock.'));
       }
       if (!PLAYER_RE.test(player || '') || player.trim() !== player) return Promise.reject(new Error('Nick Minecraft inválido.'));
       return Promise.reject(new Error('Nome do kit inválido.'));
