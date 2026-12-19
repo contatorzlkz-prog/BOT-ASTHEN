@@ -55,7 +55,7 @@ export const CONFIG = {
     panelDescription: 'Confira os kits disponíveis no Coin MC, compare conteúdo, preço e estoque e escolha o que combina com seu jogo. A compra só é aberta depois que você revisar o pedido e confirmar seu nick Bedrock.',
     catalogPrompt: 'Selecione um kit para ver os itens, o preço e a disponibilidade. Você só confirma a compra depois de revisar os detalhes.',
     previewPrompt: 'Revise o conteúdo, o valor e o estoque. Ao finalizar, informe seu nick Bedrock atual para identificar a entrega.',
-    reviewDescription: 'Confira os dados antes de continuar. Ao finalizar, você informará seu nick Bedrock novamente. Depois, um ticket privado será aberto com os dados do pedido e as instruções de pagamento.'
+    reviewDescription: 'Confira os dados antes de continuar. Ao finalizar, informe seu nick Bedrock novamente. Depois, um ticket privado será aberto com os dados do pedido e as instruções de pagamento.'
   },
   tickets: {
     closeDelaySeconds: 3
