@@ -159,9 +159,9 @@ export function makeSupportPanel() {
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('# CENTRAL DE TICKETS'),
+      new TextDisplayBuilder().setContent('## CENTRAL DE TICKETS'),
       new TextDisplayBuilder().setContent(
-        'Compras & Kits, Ajuda no Servidor, problemas, denúncias e outros assuntos: selecione a categoria correspondente.'
+        'Precisa de suporte? Escolha a opção ideal para o seu caso no menu abaixo.'
       )
     )
     .addSeparatorComponents(
@@ -169,16 +169,19 @@ export function makeSupportPanel() {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        '**ANTES DE ABRIR**\n\n' +
-        emoji('clock24') + ' Abertura de tickets: 24 horas.\n\n' +
-        'Informe seu nick quando necessário e explique o ocorrido. Inclua imagens ou comprovantes relacionados ao assunto.'
+        emoji('alerta') + ' **ANTES DE ABRIR**\\n\\n' +
+        emoji('clock24') + ' **Abertura de tickets:** 24 horas.\\n\\n' +
+        'Para agilizar o atendimento, já envie ao abrir:\\n' +
+        '<:online:1583648165096194209> Seu **nick** no servidor (quando necessário).\\n' +
+        '<:online:1583648165096194209> Uma **explicação clara** do ocorrido.\\n' +
+        '<:online:1583648165096194209> **Prints ou comprovantes** relacionados ao assunto.'
       )
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(emoji('select') + ' SELECIONE UMA CATEGORIA ' + emoji('select'))
+      new TextDisplayBuilder().setContent(emoji('select') + ' **SELECIONE UMA CATEGORIA** ' + emoji('select'))
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
     ;
