@@ -181,12 +181,7 @@ export function makeSupportPanel() {
       new TextDisplayBuilder().setContent(emoji('select') + ' SELECIONE UMA CATEGORIA ' + emoji('select'))
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
-    .addSeparatorComponents(
-      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Large)
-    )
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent('')
-    );
+    ;
 
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
