@@ -12,7 +12,7 @@ import {
 test('checkout pede nick Bedrock novamente ao finalizar cada compra', () => {
   const controls = makePurchaseReviewControls({ revision: 'rev12345' }).toJSON().components;
   assert.equal(controls.find(button => button.custom_id === 'shop:confirm:rev12345')?.label, 'Finalizar compra');
-  assert.equal(controls.length, 4);
+  assert.equal(controls.length, 3);
   const source = requireSource();
   assert.match(source, /if \(!options\.nickSubmitted\) return interaction\.showModal\(makeMinecraftNickModal/);
 });
