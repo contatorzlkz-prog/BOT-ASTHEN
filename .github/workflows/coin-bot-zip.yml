@@ -71,19 +71,19 @@ jobs:
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
-      - name: Publish COIN BOT ZIP
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: COIN-BOT-v${{ steps.package.outputs.version }}
+          path: ${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build summary
+        shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.package.outputs.version }}
           ARCHIVE: ${{ steps.package.outputs.archive }}
           SHA256: ${{ steps.package.outputs.sha256 }}
-        shell: bash
         run: |
-          TAG="coin-bot-v${VERSION}-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "$ARCHIVE" \
-            --target "$GITHUB_SHA" \
-            --title "COIN BOT ${VERSION} · ZIP" \
-            --notes "Pacote ZIP do COIN BOT. SHA-256: ${SHA256}. O pacote é determinístico e passa pela verificação de arquivos sensíveis."
-          echo "Release: https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "Arquivo: $ARCHIVE" >> "$GITHUB_STEP_SUMMARY"
           echo "SHA-256: $SHA256" >> "$GITHUB_STEP_SUMMARY"
