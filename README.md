@@ -20,7 +20,7 @@
 
 ## COIN BOT
 
-Atendimento, loja de kits Bedrock, cupons de desconto e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue diretamente para a confirmação Bedrock. Tickets privados organizam pagamentos e suporte; o fechamento é manual e não gera transcrição automática. Runtime atual: **2.25.40** — loja exclusiva Bedrock, nick solicitado em cada compra e identidade dourada COIN.
+Atendimento, loja de kits Bedrock e integração com Minecraft em um único bot Discord. O catálogo recebe os kits do **DiscordKitBridge** e mostra a lista diretamente num seletor na mensagem da loja: o cliente escolhe o kit e segue diretamente para a confirmação Bedrock. Tickets privados organizam pagamentos e suporte; o fechamento é manual e não gera transcrição automática. Runtime atual: **2.25.40** — loja exclusiva Bedrock, nick solicitado em cada compra e identidade dourada COIN.
 
 A identidade visual COIN: grafite profundo, dourado metálico e amarelo de alto contraste, com tipografia forte e hierarquia direta.
 
@@ -51,14 +51,9 @@ Os comandos administrativos abaixo exigem a permissão nativa **Administrator**.
 | Comando | O que faz |
 |---|---|
 | `/kit configurar` | Abre o painel para alterar o nome exibido, a descrição e a imagem dos kits que já chegaram do plugin. Não modifica itens, preço oficial ou disponibilidade no Minecraft. |
-| `/videos publicar link:<URL> frame:<imagem>` | Publica um vídeo do TikTok em `#vídeos-novos`. Use em `#comandos-adm`; a imagem de capa é opcional. |
 | `/backup status` | Lista os backups disponíveis e verifica a integridade dos arquivos. |
 | `/backup criar` | Cria um backup manual do estado do bot. |
 | `/minecraft status` | Exibe o estado da API/Bridge, último contato do plugin, fila de entregas, kits sincronizados e Supabase. |
-| `/cupom criar codigo:<código> tipo:<percent/fixed> valor:<valor> [validade] [limite]` | Cria desconto percentual ou fixo em reais, com validade e limite opcionais. |
-| `/cupom listar` | Lista os cupons do servidor, estado e utilizações. |
-| `/cupom desativar codigo:<código>` | Desativa um cupom sem apagar o histórico. |
-| `/cupom historico codigo:<código>` | Mostra quem utilizou o cupom, o desconto, a data e o ticket. |
 
 O bot não gerencia cargos de jogadores. Informar o nick Minecraft é opcional para entrar e jogar. Ele é solicitado novamente em toda compra, salvo no perfil e usado como apelido do Discord. O nick também identifica a entrega no ticket.
 
