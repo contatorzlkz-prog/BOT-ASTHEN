@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * ASTHEN bridge transport.
+ * COIN BOT bridge transport.
  * The durable job journal is authoritative; HTTP long-poll sockets and Promise
  * waiters are process-local and are reconstructed from the journal after restart.
  */
@@ -98,7 +98,7 @@ function startBridge(opts) {
     fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     if (process.platform !== 'win32') {
       try { fs.chmodSync(dataDir, 0o700); } catch (error) {
-        log.warn && log.warn('[asthen-bridge] não foi possível restringir data/:', error.message);
+        log.warn && log.warn('[coin-bridge] não foi possível restringir data/:', error.message);
       }
     }
   }
@@ -121,7 +121,7 @@ function startBridge(opts) {
     fs.renameSync(temporary, queueFile);
     if (process.platform !== 'win32') {
       try { fs.chmodSync(queueFile, 0o600); } catch (error) {
-        log.warn && log.warn('[asthen-bridge] não foi possível restringir bridge-queue.json:', error.message);
+        log.warn && log.warn('[coin-bridge] não foi possível restringir bridge-queue.json:', error.message);
       }
     }
   }
@@ -143,7 +143,7 @@ function startBridge(opts) {
       try {
         fs.copyFileSync(queueFile, backup, fs.constants.COPYFILE_EXCL);
       } catch (backupError) {
-        log.error && log.error('[asthen-bridge] não foi possível copiar a fila corrompida:', backupError.message);
+        log.error && log.error('[coin-bridge] não foi possível copiar a fila corrompida:', backupError.message);
       }
       throw new Error('A fila persistente da Bridge está corrompida. O arquivo original foi preservado. ' + error.message);
     }
@@ -153,7 +153,7 @@ function startBridge(opts) {
       try {
         fs.copyFileSync(queueFile, backup, fs.constants.COPYFILE_EXCL);
       } catch (backupError) {
-        log.error && log.error('[asthen-bridge] não foi possível copiar a fila incompatível:', backupError.message);
+        log.error && log.error('[coin-bridge] não foi possível copiar a fila incompatível:', backupError.message);
       }
       throw new Error('A estrutura de data/bridge-queue.json é incompatível. O arquivo original foi preservado; não será iniciada uma fila vazia.');
     }
@@ -440,10 +440,10 @@ function startBridge(opts) {
   function notifyCallback(callback, label, value) {
     try {
       Promise.resolve(callback(clone(value))).catch(error => {
-        log.error && log.error('[asthen-bridge] ' + label + ' falhou depois da persistência:', error);
+        log.error && log.error('[coin-bridge] ' + label + ' falhou depois da persistência:', error);
       });
     } catch (error) {
-      log.error && log.error('[asthen-bridge] ' + label + ' falhou depois da persistência:', error);
+      log.error && log.error('[coin-bridge] ' + label + ' falhou depois da persistência:', error);
     }
   }
 
@@ -577,7 +577,7 @@ function startBridge(opts) {
         // A public tunnel may receive scanners or a plugin still using an old
         // secret. Keep the first warning but avoid flooding the Windows console.
         if (now - lastUnauthorizedWarningAt >= 60_000) {
-          log.warn && log.warn('[asthen-bridge] solicitação recusada: DKB_SECRET ausente ou diferente do segredo configurado no bot.');
+          log.warn && log.warn('[coin-bridge] solicitação recusada: DKB_SECRET ausente ou diferente do segredo configurado no bot.');
           lastUnauthorizedWarningAt = now;
         }
         return sendJson(res, 401, { success: false, status: 'UNAUTHORIZED' });
@@ -661,7 +661,7 @@ function startBridge(opts) {
 
       return sendJson(res, 404, { success: false, status: 'NOT_FOUND' });
     } catch (error) {
-      log.error && log.error('[asthen-bridge] erro HTTP:', error.message);
+      log.error && log.error('[coin-bridge] erro HTTP:', error.message);
       if (!res.headersSent) {
         return sendJson(res, error.code === 413 || error.code === 400 ? error.code : 500, {
           success: false,
@@ -704,7 +704,7 @@ function startBridge(opts) {
       }
     }
   }).catch(error => {
-    log.error && log.error('[asthen-bridge] falha ao reconciliar resultados persistidos:', error);
+    log.error && log.error('[coin-bridge] falha ao reconciliar resultados persistidos:', error);
   });
 
   function deliverKit(request) {
@@ -750,7 +750,7 @@ function startBridge(opts) {
       try {
         wakePendingPulls();
       } catch (error) {
-        log.error && log.error('[asthen-bridge] não foi possível acordar um pull com pedido persistido:', error.message);
+        log.error && log.error('[coin-bridge] não foi possível acordar um pull com pedido persistido:', error.message);
       }
       return promise;
     }
@@ -833,9 +833,9 @@ if (require.main === module) {
   const bridge = startBridge({
     token,
     port: Number(process.env.DKB_PORT || 8787),
-    onKits: kits => console.log('[asthen-bridge] kits sincronizados: ' + kits.length)
+    onKits: kits => console.log('[coin-bridge] kits sincronizados: ' + kits.length)
   });
   bridge.listening.then(actualPort => {
-    console.log('[asthen-bridge] aguardando o plugin na porta ' + actualPort);
+    console.log('[coin-bridge] aguardando o plugin na porta ' + actualPort);
   });
 }
