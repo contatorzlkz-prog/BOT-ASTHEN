@@ -66,13 +66,12 @@ import {
   makePurchaseReviewControls,
   makePurchaseConfirmControls,
   makePurchaseReviewEmbed,
-  makePlatformControls,
   makeSupportTicketEmbed,
 } from './ui.js';
 import { archiveAndDeleteTicket, createPrivateTicket } from './tickets.js';
 import { CONFIG } from './config.js';
 import { deliverKit, getBridgeJob, getBridgeStatus } from './bridge.js';
-import { PIX_KEY_DEFAULT, PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
+import { PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
@@ -1163,14 +1162,14 @@ async function confirmSelectedKit(interaction, requestedRevision) {
 
   const player = getInteractionPlayerRegistration(interaction);
   draft.minecraftNick = draft.minecraftNick || player?.minecraft_nick || null;
-  draft.platform = ['java', 'bedrock'].includes(draft.platform) ? draft.platform : null;
-  draft.stage = 'platform';
+  draft.platform = 'bedrock';
+  draft.stage = 'review';
   draft.revision = randomUUID().slice(0, 8);
   savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
   return interaction.update({
-    content: 'Escolha Minecraft Java ou Bedrock. No Bedrock, o prefixo + será aplicado automaticamente.',
+    content: 'Confira o kit e finalize seu pedido. O nick Bedrock será solicitado na confirmação.',
     embeds: [makePurchaseReviewEmbed(draft)],
-    components: makePlatformControls(draft)
+    components: [makePurchaseReviewControls(draft)]
   });
 }
 async function switchPurchaseKit(interaction, requestedRevision) {
@@ -1228,28 +1227,6 @@ async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, 
     updateTicket(channel.id, { staffPanelPending: false });
   }
   return message;
-}
-
-async function setPurchasePlatform(interaction, platform, requestedRevision) {
-  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft || (requestedRevision && draft.revision !== requestedRevision)) {
-    return replyPrivate(interaction, 'Esta etapa da compra ficou desatualizada. Abra a loja novamente.');
-  }
-  if (!['bedrock', 'java'].includes(String(platform).toLowerCase())) {
-    return replyPrivate(interaction, 'Escolha Bedrock ou Java para continuar.');
-  }
-  draft.platform = String(platform).toLowerCase();
-  draft.stage = 'platform';
-  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return interaction.update({
-    content: 'Plataforma selecionada: ' + (draft.platform === 'java' ? 'Java' : 'Bedrock') + '. Clique em Continuar para abrir seu pedido.',
-    embeds: [makePurchaseReviewEmbed(draft)],
-    components: makePlatformControls(draft)
-  });
-}
-
-async function forcePurchaseBedrock(interaction, requestedRevision) {
-  return setPurchasePlatform(interaction, 'bedrock', requestedRevision);
 }
 
 async function cancelPurchase(interaction, requestedRevision) {
@@ -1608,17 +1585,6 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
     purchaseCreationInFlight.delete(lockKey);
   }
 }
-async function showPixKey(interaction) {
-  const ticket = getTicket(interaction.channelId);
-  if (!ticket || ticket.type !== 'shop') {
-    return replyPrivate(interaction, 'Este botão só funciona em tickets de compra.');
-  }
-  return replyPrivate(
-    interaction,
-    'Chave Pix da loja:\n```' + PIX_KEY_DEFAULT + '```\nToque e segure para copiar.'
-  );
-}
-
 async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
   const channelId = getActionTicketChannelId(interaction);
   const ticket = getTicket(channelId);
@@ -2719,6 +2685,7 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
     return confirmPurchase(interaction, requestedRevision, {
       alreadyAcknowledged: true,
       identityErrors: identity.sync.errors,
+      nickSubmitted: true,
       nickSubmitted: true
     });
   } catch (error) {
@@ -2884,7 +2851,7 @@ async function restoreBuyerPaymentCard(guild, ticket) {
     })],
     files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     attachments: [],
-    components: freeOfCharge ? [] : [makePixCopyControls()],
+    components: [],
     allowedMentions: { users: [], roles: [] }
   });
   updateTicket(ticket.channelId, { orderMessageId: message.id, staffPanelPending: false });
