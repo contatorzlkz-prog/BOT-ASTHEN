@@ -74,7 +74,10 @@ async function refreshPanelMessage(guild, channelId, messageId, payload, label, 
     }
 
     if (message) {
-      // Nunca edita uma mensagem já publicada. Só reconcilia o ID salvo no estado.
+      // O painel de atendimento é mantido no mesmo ID e atualizado in-place.
+      if (label === 'atendimento' && (payload.flags & MessageFlags.IsComponentsV2)) {
+        await message.edit(payload);
+      }
       updateGuildConfig(guild.id, {
         [keys.message]: message.id,
         [keys.version]: PANEL_LAYOUT_VERSION
