@@ -143,5 +143,7 @@ jobs:
       - name: Resumo
         shell: pwsh
         run: |
-          Write-Host "Central COIN Rust egui $(Get-Content desktop/CENTRAL_VERSION.txt)"
-          Get-FileHash "dist/Central-COIN-v$(Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()-setup.exe" -Algorithm SHA256
+          $version = (Get-Content desktop/CENTRAL_VERSION.txt -Raw).Trim()
+          $installer = "dist/Central-COIN-v$version-setup.exe"
+          Write-Host "Central COIN Rust egui $version"
+          Get-FileHash $installer -Algorithm SHA256
