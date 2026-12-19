@@ -1591,6 +1591,7 @@ async function closeTicket(interaction, { alreadyAcknowledged = false } = {}) {
   let channelDeleted = false;
   try {
     if (!alreadyAcknowledged) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.editReply({ content: 'Finalizando ticket…' }).catch(() => null);
     await ticketChannel.send({ content: 'Este atendimento foi finalizado por ' + interaction.user.toString() + '.', allowedMentions: { users: [interaction.user.id], roles: [] } });
     await archiveAndDeleteTicket({ channel: ticketChannel, closedById: interaction.user.id, closeDelaySeconds: 0 });
     channelDeleted = true;
@@ -1659,7 +1660,7 @@ export async function handleCentralAction(client, command) {
     if (latest?.status !== 'closed') {
       throw new Error(String(interaction.__centralResult?.content || 'O fechamento não foi concluído. Confira o histórico.'));
     }
-    return { action, channelId, status: 'closed', message: 'Ticket arquivado com transcrição.' };
+    return { action, channelId, status: 'closed', message: 'Ticket finalizado. Nenhuma transcrição é gerada.' };
   }
 
   if (action === 'order.approve' || action === 'order.reject') {
@@ -1687,7 +1688,7 @@ export async function handleCentralAction(client, command) {
       deliveryStatus: latest.deliveryStatus || null,
       message: action === 'order.approve'
         ? 'Pagamento aprovado. A entrega segue pelo plugin Minecraft.'
-        : 'Pedido recusado e ticket arquivado.'
+        : 'Pedido recusado e ticket finalizado.'
     };
   }
 
