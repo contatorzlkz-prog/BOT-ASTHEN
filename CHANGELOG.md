@@ -1,6 +1,14 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.40.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.41.
 
 # Changelog
+
+## 2.25.41 — 19/12/2026 · Estoque e validação de compra
+
+- A seleção de kits considera o saldo semanal retornado pelo Supabase.
+- A compra consulta novamente o estoque antes de iniciar o pedido e bloqueia kits esgotados.
+- Corrige a leitura de emojis personalizados e valores em reais na interface da loja.
+- Atualiza os metadados e artefatos da distribuição para COIN BOT.
+
 
 ## 2.25.40 — 12/12/2026 · Checkout e histórico confiável
 
