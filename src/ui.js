@@ -469,7 +469,15 @@ export function makePurchaseReviewControls(draft) {
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const price = String(kit.price || '—');
   const key = getPixKey();
-  const cents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
+  let cents = Number.isSafeInteger(kit.priceCents) && kit.priceCents > 0 ? kit.priceCents : null;
+  if (cents === null) {
+    const normalizedPrice = price.replace(/^R\\$\\s*/i, '').replace(/\\./g, '').trim();
+    if (/^\\d+(?:,\\d{1,2})?$/.test(normalizedPrice)) {
+      const [whole, fraction = ''] = normalizedPrice.split(',');
+      const parsed = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+      if (Number.isSafeInteger(parsed) && parsed > 0) cents = parsed;
+    }
+  }
   const description =
     'Realize o pagamento via Pix e envie o comprovante em imagem ou PDF neste ticket.\n\n' +
     '**Chave Pix**\n```' + key + '```\n' +
