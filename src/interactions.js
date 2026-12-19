@@ -12,18 +12,6 @@ import {
 import { randomUUID } from 'node:crypto';
 import {
   appendTicketHistory,
-  createCoupon,
-  deleteCoupon,
-  finalizeCouponUse,
-  formatCouponBrlCents,
-  getCoupon,
-  listCoupons,
-  listCouponUses,
-  normalizeCouponCode,
-  previewCoupon,
-  releaseCouponUse,
-  reserveCouponUse,
-  resolveCouponExpiry,
   deletePurchaseDraft,
   findOpenTicket,
   getGuildConfig,
@@ -73,8 +61,6 @@ import { PIX_QR_FILENAME, PIX_QR_IMAGE_PATH } from './pix.js';
 import { getSupabaseStatus, getWeeklyKitStock, reserveWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
 import { createBackup, listBackups } from './maintenance.js';
 import { saveMinecraftIdentityForMember } from './player-identity.js';
-import { publishTikTokVideo } from './tiktok.js';
-import { normalizeChannelName } from './channel-discovery.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { findOrderTicketMessage, replaceOrderTicketMessage } from './order-messages.js';
 import { isOrderStaffPanelMessage, isStoredOrderStaffPanelMessage } from './order-staff-panels.js';
@@ -394,408 +380,6 @@ function makeShopImageModal(currentImage = '') {
     .setTitle('Imagem da loja Coin MC')
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
-
-function couponUsageCount(coupon) {
-  return (coupon.uses || []).filter(use => use.status === 'redeemed').length;
-}
-
-function couponDisplayValue(coupon) {
-  return coupon.type === 'percent'
-    ? coupon.value + '%'
-    : formatCouponBrlCents(coupon.value);
-}
-
-function couponExpiryLabel(coupon) {
-  if (!coupon.expiresAt) return 'Sem vencimento';
-  const timestamp = Math.floor(Date.parse(coupon.expiresAt) / 1000);
-  return Number.isFinite(timestamp)
-    ? '<t:' + timestamp + ':F> · <t:' + timestamp + ':R>'
-    : 'Validade inválida';
-}
-
-function couponStatusLabel(coupon, now = Date.now()) {
-  if (coupon.deletedAt) return 'excluído';
-  if (coupon.active !== true) return 'inativo';
-  if (coupon.expiresAt && Date.parse(coupon.expiresAt) <= now) return 'expirado';
-  return 'ativo';
-}
-
-function makeCouponPanelRow() {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('coupon-admin:create')
-      .setLabel('Criar cupom')
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId('coupon-admin:list')
-      .setLabel('Ver cupons')
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('coupon-admin:history-list')
-      .setLabel('Histórico')
-      .setStyle(ButtonStyle.Secondary)
-  );
-}
-
-function makeCouponBackRow(customId = 'coupon-admin:back') {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(customId)
-      .setLabel('Voltar')
-      .setStyle(ButtonStyle.Secondary)
-  );
-}
-
-function makeCouponSelectRow(coupons, customId, placeholder) {
-  const options = coupons.slice(0, 25).map(coupon => {
-    const uses = couponUsageCount(coupon);
-    const limit = coupon.maxUses === null || coupon.maxUses === undefined
-      ? uses + '/∞ usos'
-      : uses + '/' + coupon.maxUses + ' usos';
-    const description = couponDisplayValue(coupon) + ' · ' +
-      couponStatusLabel(coupon) + ' · ' + limit;
-    return {
-      label: coupon.code.slice(0, 100),
-      description: description.slice(0, 100),
-      value: coupon.code
-    };
-  });
-  if (!options.length) return null;
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId(customId)
-    .setPlaceholder(placeholder)
-    .setMinValues(1)
-    .setMaxValues(1)
-    .addOptions(options);
-  return new ActionRowBuilder().addComponents(menu);
-}
-
-function couponPanelText() {
-  return [
-    '**Cupons da loja Coin MC**',
-    'Crie códigos de desconto, acompanhe os usos ou exclua um cupom.',
-    '',
-    'Informe o desconto como **10%** ou **R$ 5,00**.',
-    'A validade é uma duração a partir da criação: **12h**, **7d**, **2 semanas** ou **sem prazo**.',
-    'O limite de usos é opcional.'
-  ].join('\n');
-}
-
-function couponDetailsText(coupon) {
-  const uses = couponUsageCount(coupon);
-  const limit = coupon.maxUses === null || coupon.maxUses === undefined
-    ? uses + ' · ilimitado'
-    : uses + ' de ' + coupon.maxUses;
-  return [
-    '**Cupom ' + coupon.code + '**',
-    'Desconto: **' + couponDisplayValue(coupon) + '**',
-    'Estado: ' + couponStatusLabel(coupon),
-    'Validade: ' + couponExpiryLabel(coupon),
-    'Usos: ' + limit,
-    coupon.deletedAt
-      ? 'Este código foi excluído e não pode mais ser aplicado. O histórico foi preservado.'
-      : 'Escolha uma ação abaixo.'
-  ].join('\n');
-}
-
-function makeCouponDetailRow(coupon) {
-  const buttons = [
-    new ButtonBuilder()
-      .setCustomId('coupon-admin:history:' + coupon.code)
-      .setLabel('Ver usos')
-      .setStyle(ButtonStyle.Secondary)
-  ];
-  if (!coupon.deletedAt) {
-    buttons.push(new ButtonBuilder()
-      .setCustomId('coupon-admin:delete:' + coupon.code)
-      .setLabel('Excluir cupom')
-      .setStyle(ButtonStyle.Danger));
-  }
-  buttons.push(new ButtonBuilder()
-    .setCustomId('coupon-admin:list')
-    .setLabel('Voltar')
-    .setStyle(ButtonStyle.Secondary));
-  return new ActionRowBuilder().addComponents(buttons);
-}
-
-function makeCouponCreateModal() {
-  const code = new TextInputBuilder()
-    .setCustomId('code')
-    .setLabel('Código do cupom')
-    .setPlaceholder('Ex.: COIN10')
-    .setMinLength(3)
-    .setMaxLength(24)
-    .setRequired(true)
-    .setStyle(TextInputStyle.Short);
-  const discount = new TextInputBuilder()
-    .setCustomId('discount')
-    .setLabel('Desconto')
-    .setPlaceholder('10% ou R$ 5,00')
-    .setMaxLength(20)
-    .setRequired(true)
-    .setStyle(TextInputStyle.Short);
-  const duration = new TextInputBuilder()
-    .setCustomId('duration')
-    .setLabel('Validade')
-    .setPlaceholder('12h, 7d, 2 semanas ou sem prazo')
-    .setMaxLength(24)
-    .setRequired(false)
-    .setStyle(TextInputStyle.Short);
-  const limit = new TextInputBuilder()
-    .setCustomId('limit')
-    .setLabel('Limite de usos (opcional)')
-    .setPlaceholder('Ex.: 50 · deixe vazio para ilimitado')
-    .setMaxLength(10)
-    .setRequired(false)
-    .setStyle(TextInputStyle.Short);
-  return new ModalBuilder()
-    .setCustomId('coupon-admin:create-submit')
-    .setTitle('Criar cupom')
-    .addComponents(
-      new ActionRowBuilder().addComponents(code),
-      new ActionRowBuilder().addComponents(discount),
-      new ActionRowBuilder().addComponents(duration),
-      new ActionRowBuilder().addComponents(limit)
-    );
-}
-
-function parseCouponDiscountInput(input) {
-  const raw = String(input || '').trim();
-  if (/%$/.test(raw)) {
-    const percent = Number(raw.slice(0, -1).trim().replace(',', '.'));
-    if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
-      throw new Error('O percentual precisa ser um número inteiro entre 1% e 100%.');
-    }
-    return { type: 'percent', value: percent };
-  }
-  let amount = raw.replace(/^R\$\s*/i, '').replace(/\s/g, '');
-  if (amount.includes(',')) {
-    amount = amount.replace(/\./g, '').replace(',', '.');
-  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(amount)) {
-    amount = amount.replace(/\./g, '');
-  }
-  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) {
-    throw new Error('Use um desconto percentual (10%) ou em reais (R$ 5,00).');
-  }
-  const cents = Math.round(Number(amount) * 100);
-  if (!Number.isSafeInteger(cents) || cents < 1 || cents > 99999999) {
-    throw new Error('O valor fixo precisa estar entre R$ 0,01 e R$ 999.999,99.');
-  }
-  return { type: 'fixed', value: cents };
-}
-
-function parseCouponLimitInput(input) {
-  const raw = String(input || '').trim();
-  if (!raw) return null;
-  const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value < 1 || value > 1000000) {
-    throw new Error('O limite precisa ser um número inteiro entre 1 e 1.000.000.');
-  }
-  return value;
-}
-
-async function showCouponPanel(interaction, update = false) {
-  const payload = {
-    content: couponPanelText(),
-    embeds: [],
-    components: [makeCouponPanelRow()]
-  };
-  return update
-    ? interaction.update(payload)
-    : replyPrivate(interaction, payload.content, payload.components);
-}
-
-async function showCouponList(interaction, includeDeleted = false) {
-  const coupons = listCoupons(interaction.guildId, { includeDeleted });
-  const title = includeDeleted ? '**Histórico de cupons**' : '**Cupons cadastrados**';
-  if (!coupons.length) {
-    return interaction.update({
-      content: title + '\n' + (includeDeleted
-        ? 'Ainda não há histórico de cupons.'
-        : 'Nenhum cupom ativo cadastrado. Use **Criar cupom** para adicionar um.'),
-      embeds: [],
-      components: [makeCouponBackRow()]
-    });
-  }
-  const lines = coupons.slice(0, 15).map(coupon => {
-    const uses = couponUsageCount(coupon);
-    const max = coupon.maxUses === null || coupon.maxUses === undefined
-      ? 'ilimitado'
-      : String(coupon.maxUses);
-    return '• **' + coupon.code + '** · ' + couponDisplayValue(coupon) +
-      ' · ' + couponStatusLabel(coupon) + ' · ' + uses + '/' + max +
-      ' usos · ' + (coupon.expiresAt ? couponExpiryLabel(coupon) : 'sem validade');
-  });
-  const selectRow = makeCouponSelectRow(
-    coupons,
-    includeDeleted ? 'coupon-admin:history-select' : 'coupon-admin:manage-select',
-    includeDeleted ? 'Selecione um cupom para ver os usos' : 'Selecione um cupom para gerenciar'
-  );
-  const components = [];
-  if (selectRow) components.push(selectRow);
-  components.push(makeCouponBackRow());
-  return interaction.update({
-    content: title + ' · ' + coupons.length + '\n' + lines.join('\n'),
-    embeds: [],
-    components
-  });
-}
-
-async function showCouponHistory(interaction, code) {
-  let uses;
-  let normalized;
-  try {
-    normalized = normalizeCouponCode(code);
-    uses = listCouponUses(interaction.guildId, normalized);
-  } catch (error) {
-    return interaction.update({
-      content: error.message || 'Código inválido.',
-      embeds: [],
-      components: [makeCouponBackRow()]
-    });
-  }
-  if (uses === null) {
-    return interaction.update({
-      content: 'Não encontrei esse cupom neste servidor.',
-      embeds: [],
-      components: [makeCouponBackRow()]
-    });
-  }
-  const lines = uses.slice(0, 15).map(use => {
-    const date = use.redeemedAt
-      ? new Date(use.redeemedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-      : 'data indisponível';
-    const order = use.ticketId ? ' · <#' + use.ticketId + '>' : '';
-    return '<@' + use.userId + '> · desconto ' + formatCouponBrlCents(use.discountCents) +
-      ' · ' + date + order;
-  });
-  return interaction.update({
-    content: '**Histórico de ' + normalized + ' · ' + uses.length + ' uso(s)**\n' +
-      (lines.length ? lines.join('\n') : 'Este cupom ainda não foi utilizado.'),
-    embeds: [],
-    components: [makeCouponBackRow('coupon-admin:history-list-back')],
-    allowedMentions: { parse: [] }
-  });
-}
-
-async function handleCouponSelection(interaction) {
-  const code = interaction.values[0];
-  if (interaction.customId === 'coupon-admin:history-select') {
-    return showCouponHistory(interaction, code);
-  }
-  const coupon = getCoupon(interaction.guildId, code);
-  if (!coupon) {
-    return interaction.update({
-      content: 'Esse cupom não existe mais. Atualize a lista e tente novamente.',
-      embeds: [],
-      components: [makeCouponBackRow('coupon-admin:list')]
-    });
-  }
-  return interaction.update({
-    content: couponDetailsText(coupon),
-    embeds: [],
-    components: [makeCouponDetailRow(coupon)]
-  });
-}
-
-async function handleCouponAdminButton(interaction) {
-  const id = interaction.customId;
-  if (id === 'coupon-admin:create') return interaction.showModal(makeCouponCreateModal());
-  if (id === 'coupon-admin:list') return showCouponList(interaction, false);
-  if (id === 'coupon-admin:history-list' || id === 'coupon-admin:history-list-back') {
-    return showCouponList(interaction, true);
-  }
-  if (id === 'coupon-admin:back') return showCouponPanel(interaction, true);
-  if (id === 'coupon-admin:delete-cancel') return showCouponList(interaction, false);
-
-  if (id.startsWith('coupon-admin:delete-confirm:')) {
-    const code = id.slice('coupon-admin:delete-confirm:'.length);
-    let coupon;
-    try {
-      coupon = deleteCoupon(interaction.guildId, code, interaction.user.id);
-    } catch (error) {
-      return interaction.update({
-        content: error.message || 'Não foi possível excluir o cupom.',
-        embeds: [],
-        components: [makeCouponBackRow('coupon-admin:list')]
-      });
-    }
-    return interaction.update({
-      content: coupon
-        ? '**Cupom excluído.** ' + coupon.code +
-          ' não pode mais ser aplicado. Os resgates anteriores foram preservados no histórico.'
-        : 'Não encontrei esse cupom neste servidor.',
-      embeds: [],
-      components: [makeCouponBackRow('coupon-admin:list')]
-    });
-  }
-  if (id.startsWith('coupon-admin:delete:')) {
-    const code = id.slice('coupon-admin:delete:'.length);
-    const coupon = getCoupon(interaction.guildId, code);
-    if (!coupon || coupon.deletedAt) {
-      return interaction.update({
-        content: 'Esse cupom não está disponível para exclusão.',
-        embeds: [],
-        components: [makeCouponBackRow('coupon-admin:list')]
-      });
-    }
-    return interaction.update({
-      content: '**Excluir o cupom ' + coupon.code + '?**\nEle deixará de funcionar imediatamente. O histórico dos usos será preservado.',
-      embeds: [],
-      components: [new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('coupon-admin:delete-confirm:' + coupon.code)
-          .setLabel('Confirmar exclusão')
-          .setStyle(ButtonStyle.Danger),
-        new ButtonBuilder()
-          .setCustomId('coupon-admin:delete-cancel')
-          .setLabel('Cancelar')
-          .setStyle(ButtonStyle.Secondary)
-      )]
-    });
-  }
-  if (id.startsWith('coupon-admin:history:')) {
-    return showCouponHistory(interaction, id.slice('coupon-admin:history:'.length));
-  }
-  if (id === 'coupon-admin:history-back') return showCouponPanel(interaction, true);
-  return replyPrivate(interaction, 'Esta ação de cupom não é mais válida.');
-}
-
-async function handleCouponCreateSubmit(interaction) {
-  const code = interaction.fields.getTextInputValue('code');
-  const discountInput = interaction.fields.getTextInputValue('discount');
-  const duration = interaction.fields.getTextInputValue('duration');
-  const limitInput = interaction.fields.getTextInputValue('limit');
-  try {
-    const discount = parseCouponDiscountInput(discountInput);
-    const coupon = createCoupon(interaction.guildId, {
-      code,
-      ...discount,
-      expiresAt: resolveCouponExpiry(duration),
-      maxUses: parseCouponLimitInput(limitInput),
-      createdBy: interaction.user.id
-    });
-    return replyPrivate(interaction, [
-      '**Cupom criado com sucesso**',
-      'Código: **' + coupon.code + '**',
-      'Desconto: **' + couponDisplayValue(coupon) + '**',
-      'Validade: ' + couponExpiryLabel(coupon),
-      'Limite: ' + (coupon.maxUses === null ? 'ilimitado' : coupon.maxUses + ' usos'),
-      '',
-      'O cupom já pode ser usado na loja.'
-    ].join('\n'), [makeCouponBackRow()]);
-  } catch (error) {
-    return replyPrivate(interaction, error.message || 'Não foi possível criar o cupom.', [makeCouponBackRow()]);
-  }
-}
-
-async function handleCouponCommand(interaction) {
-  if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente membros com a permissão Administrador no Discord podem gerenciar cupons.');
-  }
-  return showCouponPanel(interaction);
-}
-
 
 async function handleKitCommand(interaction) {
   if (!isAdministrator(interaction)) {
@@ -1176,10 +760,10 @@ async function switchPurchaseKit(interaction, requestedRevision) {
 }
 
 
-async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, platform, coupon = null) {
+async function sendOrderTicketMessage(guild, channel, user, kit, minecraftNick, platform) {
   const freeOfCharge = Number(kit.priceCents) === 0;
   const message = await channel.send({
-    embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform, coupon })],
+    embeds: [makeOrderEmbed({ userId: user.id, kit, minecraftNick, platform })],
     files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     components: [],
     allowedMentions: { users: [], roles: [] }
@@ -1238,75 +822,6 @@ function kitPriceCents(kit) {
     ? Math.round(amount * 100) : null;
 }
 
-function makeCouponModal(revision) {
-  const input = new TextInputBuilder()
-    .setCustomId('code')
-    .setLabel('Código do cupom')
-    .setPlaceholder('Ex.: COIN10')
-    .setMinLength(3)
-    .setMaxLength(24)
-    .setRequired(true);
-  return new ModalBuilder()
-    .setCustomId('shop:coupon-submit:' + revision)
-    .setTitle('Aplicar cupom')
-    .addComponents(new ActionRowBuilder().addComponents(input));
-}
-
-async function openPurchaseCouponModal(interaction, requestedRevision) {
-  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
-    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Abra o catálogo novamente.');
-  }
-  if (draft.coupon) return replyPrivate(interaction, 'Já existe um cupom aplicado. Remova-o antes de trocar o código.');
-  return interaction.showModal(makeCouponModal(requestedRevision));
-}
-
-async function applyPurchaseCoupon(interaction, requestedRevision) {
-  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
-    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Abra o catálogo novamente.');
-  }
-  const code = interaction.fields.getTextInputValue('code').trim();
-  const subtotalCents = kitPriceCents(draft.kit);
-  if (!subtotalCents) return replyPrivate(interaction, 'O preço deste kit não está disponível para aplicar um cupom.');
-  const preview = previewCoupon(interaction.guildId, code, interaction.user.id, subtotalCents);
-  if (!preview.ok) return replyPrivate(interaction, preview.reason || 'Não foi possível aplicar esse cupom.');
-
-  draft.coupon = {
-    code: preview.code,
-    type: preview.type,
-    value: preview.value,
-    discountCents: preview.discountCents,
-    originalPriceCents: preview.originalPriceCents,
-    finalPriceCents: preview.finalPriceCents,
-    discountLabel: preview.discountLabel
-  };
-  draft.revision = randomUUID().slice(0, 8);
-  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return interaction.update({
-    content: 'Cupom ' + preview.code + ' aplicado. Desconto de ' +
-      formatCouponBrlCents(preview.discountCents) + ' no pedido.',
-    embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseReviewControls(draft)]
-  });
-}
-
-async function removePurchaseCoupon(interaction, requestedRevision) {
-  const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
-  if (!draft || draft.revision !== requestedRevision || draft.stage !== 'review') {
-    return replyPrivate(interaction, 'Esta tela ficou desatualizada. Confira a mensagem mais recente da loja.');
-  }
-  if (!draft.coupon) return replyPrivate(interaction, 'Não há cupom aplicado neste pedido.');
-  delete draft.coupon;
-  draft.revision = randomUUID().slice(0, 8);
-  savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-  return interaction.update({
-    content: 'Cupom removido. O pedido voltou ao valor original.',
-    embeds: [makePurchaseReviewEmbed(draft)],
-    components: [makePurchaseReviewControls(draft)]
-  });
-}
-
 async function confirmPurchase(interaction, requestedRevision, options = {}) {
   const draft = getPurchaseDraft(interaction.guildId, interaction.user.id);
   if (!draft || !draft.kit) {
@@ -1334,7 +849,6 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
   draft.minecraftNick = minecraftNick;
   draft.platform = 'bedrock';
 
-  let couponReservation = null;
   let createdTicket = null;
   try {
     if (!options.alreadyAcknowledged) await interaction.deferUpdate();
@@ -1359,34 +873,10 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
         weeklyLimit: draft.kit.weeklyLimit,
         weeklyWeekStart: draft.kit.weeklyWeekStart
       };
-      let couponNotice = '';
-      if (draft.coupon) {
-        const refreshedCoupon = previewCoupon(
-          interaction.guildId,
-          draft.coupon.code,
-          interaction.user.id,
-          currentPriceCents
-        );
-        if (refreshedCoupon.ok) {
-          draft.coupon = {
-            code: refreshedCoupon.code,
-            type: refreshedCoupon.type,
-            value: refreshedCoupon.value,
-            discountCents: refreshedCoupon.discountCents,
-            originalPriceCents: refreshedCoupon.originalPriceCents,
-            finalPriceCents: refreshedCoupon.finalPriceCents,
-            discountLabel: refreshedCoupon.discountLabel
-          };
-          couponNotice = ' O cupom foi recalculado para o novo valor.';
-        } else {
-          delete draft.coupon;
-          couponNotice = ' O cupom foi removido porque não está mais válido: ' + refreshedCoupon.reason;
-        }
-      }
       draft.revision = randomUUID().slice(0, 8);
       savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
       return interaction.editReply({
-        content: 'O preço do kit mudou desde a seleção. Confira o valor atualizado antes de abrir o ticket.' + couponNotice,
+        content: 'O preço do kit mudou desde a seleção. Confira o valor atualizado antes de abrir o ticket.',
         embeds: [makePurchaseReviewEmbed(draft)],
         components: [makePurchaseReviewControls(draft)]
       });
@@ -1428,40 +918,7 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       }
     }
 
-    let orderKit = currentKitWithStock;
-    let couponTicketData = null;
-    if (draft.coupon) {
-      couponReservation = reserveCouponUse(
-        interaction.guildId,
-        draft.coupon.code,
-        interaction.user.id,
-        kitPriceCents(currentKitWithStock)
-      );
-      if (!couponReservation.ok) {
-        delete draft.coupon;
-        draft.revision = randomUUID().slice(0, 8);
-        savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
-        return interaction.editReply({
-          content: 'O cupom não pôde ser reservado: ' + couponReservation.reason + ' O pedido continua disponível sem desconto.',
-          embeds: [makePurchaseReviewEmbed(draft)],
-          components: [makePurchaseReviewControls(draft)]
-        });
-      }
-
-      couponTicketData = {
-        code: couponReservation.code,
-        type: couponReservation.type,
-        originalPriceCents: couponReservation.originalPriceCents,
-        discountCents: couponReservation.discountCents,
-        finalPriceCents: couponReservation.finalPriceCents,
-        reservationId: couponReservation.reservationId
-      };
-      orderKit = {
-        ...currentKitWithStock,
-        priceCents: couponReservation.finalPriceCents,
-        price: formatCouponBrlCents(couponReservation.finalPriceCents)
-      };
-    }
+    const orderKit = currentKitWithStock;
 
     draft.stage = 'creating';
     savePurchaseDraft(interaction.guildId, interaction.user.id, draft);
@@ -1472,15 +929,10 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       type: 'shop',
       kit: orderKit,
       minecraftNick,
-      platform: draft.platform,
-      coupon: couponTicketData
+      platform: draft.platform
     });
 
     if (result.alreadyOpen) {
-      if (couponReservation?.ok) {
-        releaseCouponUse(interaction.guildId, couponReservation.code, couponReservation.reservationId, 'Já havia um pedido aberto.');
-        couponReservation = null;
-      }
       deletePurchaseDraft(interaction.guildId, interaction.user.id);
       return interaction.editReply({
         content: 'Você já tem um pedido em andamento. Continue pelo canal abaixo.',
@@ -1490,36 +942,13 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
     }
 
     createdTicket = result.ticket || getTicket(result.channel.id);
-    if (couponReservation?.ok) {
-      const finalized = finalizeCouponUse(
-        interaction.guildId,
-        couponReservation.code,
-        couponReservation.reservationId,
-        result.channel.id
-      );
-      if (!finalized) {
-        console.error('[Asthen Coupon] O ticket foi criado, mas o resgate não foi finalizado:', couponReservation.code);
-      } else {
-        appendTicketHistory(result.channel.id, {
-          type: 'coupon_redeemed',
-          eventId: 'coupon-redeemed:' + couponReservation.reservationId,
-          couponCode: couponReservation.code,
-          discountCents: couponReservation.discountCents,
-          originalPriceCents: couponReservation.originalPriceCents,
-          finalPriceCents: couponReservation.finalPriceCents
-        });
-      }
-      couponReservation = null;
-    }
-
     await sendOrderTicketMessage(
       interaction.guild,
       result.channel,
       interaction.user,
       orderKit,
       minecraftNick,
-      draft.platform,
-      couponTicketData
+      draft.platform
     );
 
     deletePurchaseDraft(interaction.guildId, interaction.user.id);
@@ -1536,14 +965,6 @@ async function confirmPurchase(interaction, requestedRevision, options = {}) {
       components: [makeChannelLinkRow(result.channel)]
     });
   } catch (error) {
-    if (couponReservation?.ok && !createdTicket) {
-      releaseCouponUse(
-        interaction.guildId,
-        couponReservation.code,
-        couponReservation.reservationId,
-        'Falha ao abrir o ticket de pagamento.'
-      );
-    }
     console.error('[Asthen Shop] Não foi possível abrir o ticket de pagamento:', error);
     if (createdTicket) {
       deletePurchaseDraft(interaction.guildId, interaction.user.id);
@@ -2682,37 +2103,9 @@ async function handleShopNickSubmit(interaction, requestedRevision) {
   }
 }
 
-async function handleTikTokCommand(interaction) {
-  if (!isAdministrator(interaction)) {
-    return replyPrivate(interaction, 'Somente administradores podem publicar vídeos no canal de novidades.');
-  }
-  if (normalizeChannelName(interaction.channel?.name) !== 'comandosadm') {
-    return replyPrivate(interaction, 'Use este comando no canal #comandos-adm. O vídeo será enviado automaticamente para #vídeos-novos.');
-  }
-
-  const link = interaction.options.getString('link', true);
-  const frame = interaction.options.getAttachment('frame', false);
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  try {
-    const result = await publishTikTokVideo(interaction.guild, link, frame);
-    const frameText = result.frameAttached
-      ? 'A imagem enviada foi incluída no card.'
-      : 'O card foi publicado sem imagem de capa.';
-    return interaction.editReply(
-      '**Publicação no ar em #' + result.channel.name + '!**\n' +
-      (result.title ? '**' + result.title.replace(/[*_~|]/g, '') + '**\n' : '') +
-      frameText + '\n[Ver anúncio no Discord](' + result.message.url + ')'
-    );
-  } catch (error) {
-    console.error('[Asthen TikTok] Falha ao publicar vídeo:', error);
-    return interaction.editReply('**Não foi possível publicar.** ' + (error.message || 'Confira o link e tente novamente.'));
-  }
-}
 async function handleCommand(interaction) {
   if (!interaction.guild) return replyPrivate(interaction, 'Use este comando dentro do servidor.');
   if (interaction.commandName === 'kit') return handleKitCommand(interaction);
-  if (interaction.commandName === 'cupom') return handleCouponCommand(interaction);
-  if (interaction.commandName === 'videos') return handleTikTokCommand(interaction);
   if (interaction.commandName === 'backup') return handleBackupCommand(interaction);
   if (interaction.commandName === 'minecraft') return handleBridgeCommand(interaction);
 }
@@ -2724,7 +2117,6 @@ export async function handleInteraction(interaction) {
   if (interaction.isChatInputCommand()) return handleCommand(interaction);
 
   if (interaction.isButton()) {
-    if (interaction.customId.startsWith('coupon-admin:')) return handleCouponAdminButton(interaction);
     if (interaction.customId === 'kit:store-image') return interaction.showModal(makeShopImageModal(getGuildConfig(interaction.guildId).shopBannerImageUrl));
     if (interaction.customId.startsWith('support:open:')) {
       return openSupportTicket(interaction, interaction.customId.split(':')[2]);
@@ -2748,12 +2140,6 @@ export async function handleInteraction(interaction) {
     if (interaction.customId.startsWith('shop:kit-confirm:')) {
       return confirmSelectedKit(interaction, interaction.customId.split(':')[2]);
     }
-    if (interaction.customId.startsWith('shop:coupon-remove:')) {
-      return removePurchaseCoupon(interaction, interaction.customId.split(':')[2]);
-    }
-    if (interaction.customId.startsWith('shop:coupon:')) {
-      return openPurchaseCouponModal(interaction, interaction.customId.split(':')[2]);
-    }
     if (interaction.customId.startsWith('shop:confirm:')) {
       return confirmPurchase(interaction, interaction.customId.split(':')[2]);
     }
@@ -2774,10 +2160,6 @@ export async function handleInteraction(interaction) {
     }
   }
 
-  if (interaction.isStringSelectMenu() && interaction.customId.startsWith('coupon-admin:')) {
-    return handleCouponSelection(interaction);
-  }
-
   if (interaction.isStringSelectMenu() && interaction.customId === 'support:select') {
     return openSupportTicket(interaction, interaction.values[0]);
   }
@@ -2793,13 +2175,11 @@ export async function handleInteraction(interaction) {
   }
 
   if (interaction.isModalSubmit()) {
-    if (interaction.customId === 'coupon-admin:create-submit') return handleCouponCreateSubmit(interaction);
     if (interaction.customId.startsWith('shop:nick-submit:')) {
       return handleShopNickSubmit(interaction, interaction.customId.split(':').at(-1));
     }
     if (interaction.customId === 'order:release-stock:submit' || interaction.customId.startsWith('order:release-stock:submit:')) return submitStockRelease(interaction);
     if (interaction.customId.startsWith('kit:edit-modal:')) return handleKitEditModal(interaction);
-    if (interaction.customId.startsWith('shop:coupon-submit:')) return applyPurchaseCoupon(interaction, interaction.customId.split(':')[2]);
   }}
 
 // Reativa o cartão de pagamento original depois que o painel existente da equipe
@@ -2817,20 +2197,13 @@ async function restoreBuyerPaymentCard(guild, ticket) {
     price: ticket.kitPrice || '—',
     priceCents: ticket.kitPriceCents
   };
-  const coupon = ticket.couponCode ? {
-    code: ticket.couponCode,
-    originalPriceCents: ticket.kitOriginalPriceCents,
-    discountCents: ticket.couponDiscountCents,
-    finalPriceCents: ticket.kitPriceCents
-  } : null;
   await message.edit({
     content: '',
     embeds: [makeOrderEmbed({
       userId: ticket.userId,
       kit,
       minecraftNick: ticket.minecraftNick,
-      platform: ticket.platform || 'bedrock',
-      coupon
+      platform: ticket.platform || 'bedrock'
     })],
     files: freeOfCharge ? [] : [{ attachment: PIX_QR_IMAGE_PATH, name: PIX_QR_FILENAME }],
     attachments: [],
