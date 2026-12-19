@@ -1,0 +1,89 @@
+name: coin-bot-zip
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - VERSION.txt
+      - README.md
+      - CHANGELOG.md
+      - src/**
+      - test/**
+      - bot-integration/**
+      - linux/**
+      - windows/**
+      - assets/**
+      - supabase/**
+      - INSTALAR.bat
+      - INICIAR.bat
+      - RESTAURAR.bat
+      - .github/scripts/build-release-zip.py
+      - .github/workflows/coin-bot-zip.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coin-bot-zip-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build COIN BOT ZIP
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate JavaScript syntax
+        run: npm run check
+
+      - name: Validate Discord commands
+        run: npm run check:commands
+
+      - name: Validate release metadata
+        run: npm run check:release-metadata
+
+      - name: Build deterministic ZIP and scan for secrets
+        id: package
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          ARCHIVE="COIN-BOT-v${VERSION}.zip"
+          python .github/scripts/build-release-zip.py \
+            --commit "$GITHUB_SHA" \
+            --version "$VERSION" \
+            --output "$ARCHIVE"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish COIN BOT ZIP
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.package.outputs.version }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
+        shell: bash
+        run: |
+          TAG="coin-bot-v${VERSION}-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$ARCHIVE" \
+            --target "$GITHUB_SHA" \
+            --title "COIN BOT ${VERSION} · ZIP" \
+            --notes "Pacote ZIP do COIN BOT. SHA-256: ${SHA256}. O pacote é determinístico e passa pela verificação de arquivos sensíveis."
+          echo "Release: https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Arquivo: $ARCHIVE" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: $SHA256" >> "$GITHUB_STEP_SUMMARY"
