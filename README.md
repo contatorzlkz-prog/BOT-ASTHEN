@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/v2.25.40/ASTHEN-BOT-v2.25.40.zip">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/archive/refs/heads/rebrand/coin-bot.zip">
     <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do COIN BOT">
   </a>
 </p>
@@ -74,7 +74,7 @@ O bot continua independente da Central. O `INICIAR.bat` permanece disponível pa
 
 ## Instalação no Windows
 
-1. Baixe e execute o instalador **BOT-ASTHEN-v1-v2.25.46-setup.exe**.
+1. Baixe e execute o instalador do **COIN BOT v1 para Windows**.
 2. Abra a Central e vincule a pasta local do COIN BOT, caso ainda não esteja vinculada.
 3. Para que a Central mostre a fila de um host remoto, atualize também o COIN BOT desse host para **v2.25.32**.
 
