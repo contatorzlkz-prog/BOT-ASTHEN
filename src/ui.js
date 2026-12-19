@@ -689,7 +689,7 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
     failed: 'Precisa de atenção',
     closed: 'Atendimento encerrado'
   };
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setColor(hexToInt(palette, 0x34302A))
     .setTitle('Pedido · ' + displayKitName({ displayName: ticket.kitDisplayName, name: ticket.kitName || 'Kit' }))
     .setDescription(detail || statusLabels[state] || 'Pedido registrado para acompanhamento da equipe.')
