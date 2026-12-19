@@ -14,6 +14,7 @@ import {
 } from 'discord.js';
 import { CONFIG, hexToInt } from './config.js';
 import { isPermanentBackpackProduct } from './products.js';
+import { getPixKey, getPixQrUrl } from './pix.js';
 
 export const PANEL_LAYOUT_VERSION = '2.31.1';
 
@@ -477,17 +478,22 @@ export function makePurchaseReviewControls(draft) {
 
 export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const price = String(kit.price || '—');
-  const description = 'Realize o pagamento via Pix usando a chave **keybytes.a@gmail.com** e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
+  const key = getPixKey();
+  const cents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
+  const description =
+    'Realize o pagamento via Pix e envie o comprovante em imagem ou PDF neste ticket.\\n\\n' +
+    '**Chave Pix**\\n```' + key + '```\\n' +
+    '**Prazo para envio:** 20 minutos.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
-    .setTitle('Pagamento')
+    .setTitle('PAGAMENTO DO PEDIDO')
     .setDescription(description)
     .addFields(
       { name: 'Kit', value: displayKitName(kit), inline: true },
       { name: 'Total', value: price, inline: true },
       { name: 'Nick Bedrock', value: minecraftNick ? displayMinecraftNick(minecraftNick) : 'Não informado', inline: true }
     );
-  embed.setImage('attachment://pix-keybytes.png');
+  if (cents) embed.setImage(getPixQrUrl(cents));
   return embed.setTimestamp();
 }
 
