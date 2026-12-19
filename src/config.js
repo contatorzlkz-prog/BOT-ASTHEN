@@ -10,6 +10,23 @@ export const CONFIG = {
     danger: '#B45660'
   },
   support: {
+    panel: {
+      accentColor: '#FFC400',
+      bannerUrl: 'https://cdn.discordapp.com/attachments/1574012326385029180/1580394558662123651/IMG_20261208_120444.jpg?ex=6b268561&is=6b2533e1&hm=245fecf32921eb2335ca99670f518d34fd2ef75c130eadd6425d75cdb981af27',
+      emojis: {
+        ticket: { id: '1583648118963179550', name: 'ticket' },
+        clock24: { id: '1583648210197418155', name: 'clock24' },
+        online: { id: '1583648165096194209', name: 'online' },
+        select: { id: '1583647540434436207', name: 'select' },
+        compras: { id: '1583648876475449384', name: 'compras' },
+        ajuda: { id: '1583648830648221827', name: 'ajuda' },
+        alerta: { id: '1583649022336565353', name: 'alerta' },
+        bug: { id: '1583648966099206175', name: 'bug' },
+        denuncia: { id: '1583648024851120188', name: 'denuncia' },
+        chat: { id: '1583647969306214451', name: 'chat' },
+        coin: { id: '1583648071768613104', name: 'coin' }
+      }
+    },
     colors: {
       compras: '#626979',
       servidor: '#626979',
