@@ -605,7 +605,7 @@ export function makeManualDeliveryControls(ticketId = '') {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId('delivery:confirm-manual' + (ticketId ? ':' + ticketId : ''))
-      .setLabel('Confirmar entrega manual')
+      .setLabel('Marcar entregue manualmente')
       .setStyle(ButtonStyle.Success)
   );
 }
@@ -720,6 +720,15 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
     }
   }
   return embed;
+}
+
+export function makeOrderFinishButton(ticketId = '') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('order:finish:' + ticketId)
+      .setLabel('Finalizar atendimento')
+      .setStyle(ButtonStyle.Danger)
+  );
 }
 
 export function makeOrderStaffControls(
