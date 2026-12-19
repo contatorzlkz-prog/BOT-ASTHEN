@@ -104,7 +104,8 @@ function canBuyKit(kit) {
     && kit?.pluginForSale === true
     && kit?.forSale === true
     && Number.isSafeInteger(kit?.priceCents)
-    && kit.priceCents > 0;
+    && kit.priceCents > 0
+    && (isPermanentBackpackProduct(kit) || !Number.isFinite(Number(kit?.weeklyRemaining)) || Number(kit.weeklyRemaining) > 0);
 }
 
 export function filterAvailableShopKits(kits = []) {
@@ -770,7 +771,9 @@ export function makeOrderStaffControls(
   } else if (state === 'approved' || state === 'processing') {
     rows = [makeOrderFinishButton(ticketId)];
     rows[0].components[0].setDisabled(true);
-  } else if (state === 'delivered' || state === 'rejected' || state === 'cancelled' || state === 'closed') {
+  } else if (state === 'delivered') {
+    rows = [makeOrderFinishButton(ticketId), ...(canReleaseStock ? [makeApprovedOrderControls(ticketId)] : [])];
+  } else if (state === 'rejected' || state === 'cancelled' || state === 'closed') {
     rows = [makeOrderFinishButton(ticketId)];
   }
   const buttons = rows.flatMap(row => row.components);
