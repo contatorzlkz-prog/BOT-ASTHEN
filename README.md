@@ -3,19 +3,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/Central Asthen/archive/refs/heads/rebrand/coin-bot.zip">
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/archive/refs/heads/rebrand/coin-bot.zip">
     <img src="assets/download-button.svg" width="264" height="52" alt="Baixar última versão publicada do COIN BOT">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/Central Asthen/releases/download/central-v2.25.48/Central-Asthen-v2.25.48-setup.exe">Baixar COIN BOT v1 para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.48/Central-Asthen-v2.25.48-setup.exe">Baixar COIN BOT v1 para Windows</a>
 </p>
 
 <p align="center">
   <a href="docs/GUIA.md">Instalação e operação</a>
   &nbsp;&nbsp; <a href="docs/PLUGIN-INTEGRATION.md">Conexão Minecraft</a>
-  &nbsp;&nbsp; <a href="https://github.com/contatorzlkz-prog/Central Asthen/issues">Suporte</a>
+  &nbsp;&nbsp; <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/issues">Suporte</a>
 </p>
 
 ## COIN BOT
