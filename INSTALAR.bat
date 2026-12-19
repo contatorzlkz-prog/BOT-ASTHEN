@@ -2,10 +2,10 @@
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
-title ASTHEN BOT - Instalador
+title COIN BOT - Instalador
 echo.
 echo  ==========================================
-echo    ASTHEN BOT - INSTALACAO
+echo    COIN BOT - INSTALACAO
 echo  ==========================================
 echo.
 
@@ -65,7 +65,7 @@ if not exist "%CENTRAL_LINK_DIR%" mkdir "%CENTRAL_LINK_DIR%"
 > "%CENTRAL_LINK_DIR%\bot-path.txt" echo %CD%
 
 echo.
-echo Instalacao concluida. Esta pasta foi vinculada a ASTHEN Central.
+echo Instalacao concluida. Esta pasta foi vinculada à Central Asthen.
 echo Abra o aplicativo, configure Discord e Supabase e clique em Iniciar.
 echo.
 pause
