@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.49/Central-Asthen-v2.25.49-setup.exe">Baixar COIN BOT v1 para Windows</a>
+  <a href="https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v2.25.49/Central-COIN-v2.25.49-setup.exe">Baixar COIN BOT v1 para Windows</a>
 </p>
 
 <p align="center">
