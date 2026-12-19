@@ -356,22 +356,9 @@ export function makeKitPreviewEmbed(kit) {
 export function makeKitPreviewControls(draft) {
   const revision = String(draft.revision || '0');
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('shop:platform:bedrock:' + revision)
-      .setLabel('Bedrock (+)')
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId('shop:platform:java:' + revision)
-      .setLabel('Java')
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId('shop:switch-kit:' + revision)
-      .setLabel('Trocar kit')
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('shop:cancel:' + revision)
-      .setLabel('Cancelar')
-      .setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId('shop:platform:bedrock:' + revision).setLabel('Selecionar kit').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
   );
 }
 
@@ -411,9 +398,7 @@ export function makePurchaseReviewEmbed(draft) {
   if (draft.minecraftNick) {
     fields.push({ name: 'Nick Minecraft', value: displayMinecraftNick(draft.minecraftNick, draft.platform), inline: true });
   }
-  if (draft.platform) {
-    fields.push({ name: 'Plataforma', value: draft.platform === 'java' ? 'Java' : 'Bedrock', inline: true });
-  }
+  fields.push({ name: 'Edição', value: 'Minecraft Bedrock', inline: true });
 
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.info, 0xD5A11E))
@@ -578,14 +563,7 @@ export function makeDeliveryRetryControls(mode = 'same', ticketId = '') {
 
 export function makeDeliveryPlatformControls() {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('delivery:set-platform:java')
-      .setLabel('Definir Java')
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId('delivery:set-platform:bedrock')
-      .setLabel('Definir Bedrock')
-      .setStyle(ButtonStyle.Success)
+    new ButtonBuilder().setCustomId('delivery:set-platform:bedrock').setLabel('Confirmar Bedrock').setStyle(ButtonStyle.Primary)
   );
 }
 
