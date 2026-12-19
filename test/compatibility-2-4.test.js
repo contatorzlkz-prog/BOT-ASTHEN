@@ -22,7 +22,7 @@ test('mensagem de #registro informa que o nick é opcional e não tem botões', 
 
   assert.match(panel.embeds[0].toJSON().title, /nick minecraft/i);
   assert.match(description, /opcional/i);
-  assert.match(description, /pedido de pagamento/i);
+  assert.match(description, /cada compra/i);
   assert.deepEqual(panel.components, []);
 });
 
