@@ -2100,6 +2100,22 @@ async function requestOrderApprovalConfirmation(interaction) {
   });
 }
 
+async function confirmOrderApproval(interaction) {
+  const ticketId = getActionTicketChannelId(interaction);
+  const ticket = getTicket(ticketId);
+  if (!ticket || ticket.type !== 'shop' || ticket.status !== 'open' || ticket.orderStatus !== 'pending' || !ticket.receiptReceivedAt) {
+    return replyPrivate(interaction, 'Este pedido não está mais aguardando aprovação.');
+  }
+  if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem aprovar pedidos.');
+  const config = getGuildConfig(ticket.guildId || interaction.guildId);
+  const ordersChannel = await fetchTextChannel(interaction.guild, config.ordersChannelId);
+  if (!ordersChannel) return replyPrivate(interaction, 'O canal #pedidos não está disponível.');
+  const panel = await findExistingOrderStaffPanel(ordersChannel, ticket);
+  if (!panel.message) return replyPrivate(interaction, 'O painel original não foi encontrado em #pedidos. Nenhuma aprovação foi executada.');
+  interaction.message = panel.message;
+  return decideOrder(interaction, 'approved');
+}
+
 async function submitOrderReason(interaction, action, ticketId) {
   if (!isAdministrator(interaction)) return replyPrivate(interaction, 'Somente administradores podem analisar pedidos.');
   const ticket = getTicket(ticketId);
@@ -2198,7 +2214,7 @@ export async function handleInteraction(interaction) {
     }
     if (interaction.customId.startsWith('ticket:close')) return closeTicket(interaction);
     if (interaction.customId.startsWith('order:finish:')) return closeTicket(interaction);
-    if (interaction.customId.startsWith('order:approve-confirm:')) return decideOrder(interaction, 'approved');
+    if (interaction.customId.startsWith('order:approve-confirm:')) return confirmOrderApproval(interaction);
     if (interaction.customId.startsWith('order:approve-cancel:')) return replyPrivate(interaction, 'Aprovação cancelada. Nenhuma ação foi executada.');
     if (interaction.customId.startsWith('order:approve:')) return requestOrderApprovalConfirmation(interaction);
     if (interaction.customId.startsWith('order:request-print:')) return interaction.showModal(makeOrderReasonModal('request-print', getActionTicketChannelId(interaction)));
