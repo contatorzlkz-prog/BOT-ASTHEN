@@ -2,8 +2,8 @@ import 'dotenv/config';
 import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, getShopKits, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
-import { flushSupabaseSync, getNextBrasiliaSundayAt, getSupabaseStatus, getWeeklyKitStock, releaseWeeklyKitStock } from './supabase.js';
-import { makeDeliveryMessage, makeOrderLogEmbed, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
+import { flushSupabaseSync, getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
+import { makeDeliveryMessage, makeShopPanel, makeSupportPanel, PANEL_LAYOUT_VERSION } from './ui.js';
 import { isPermanentBackpackProduct } from './products.js';
 import { replaceOrderTicketMessage } from './order-messages.js';
 import { handleInteraction, handleCentralAction, handleShopReceiptMessage, recoverShopPaymentTimers, recoverApprovedDeliveries, synchronizeOpenOrderStaffPanels, refreshOrderStaffPanel } from './interactions.js';
@@ -100,26 +100,7 @@ async function refreshShopCatalogPanel(guild) {
   const channel = guild.channels.cache.get(config.shopPanelChannelId)
     ?? await guild.channels.fetch(config.shopPanelChannelId).catch(() => null);
   if (!channel || channel.type !== ChannelType.GuildText) return;
-  let shopKits = getShopKits(guild.id);
-  if (shopKits.some(kit => !isPermanentBackpackProduct(kit))) {
-    try {
-      const snapshot = await getWeeklyKitStock(guild.id);
-      shopKits = shopKits.map(kit => {
-        if (isPermanentBackpackProduct(kit)) return kit;
-        const current = snapshot.items?.[kit.id];
-        const weeklyLimit = Number.isInteger(current?.limit) ? current.limit : snapshot.limit || 10;
-        return {
-          ...kit,
-          weeklyRemaining: Number.isInteger(current?.remaining) ? current.remaining : weeklyLimit,
-          weeklyLimit,
-          weeklyWeekStart: snapshot.weekStart
-        };
-      });
-    } catch (error) {
-      console.warn('[Coin Bot Shop] Estoque semanal indisponível; exibindo apenas itens permanentes:', error.message);
-      shopKits = shopKits.filter(isPermanentBackpackProduct);
-    }
-  }
+  const shopKits = getShopKits(guild.id);
   const shopPayload = makeShopPanel(config, shopKits);
   if (config.shopPanelMessageId || config.shopPanelVersion) {
     updateGuildConfig(guild.id, { shopPanelMessageId: null, shopPanelVersion: null });
@@ -235,65 +216,17 @@ async function findTicketChannel(client, ticket) {
 
 async function notifyBackpackAlreadyOwnedAdmin(client, ticket, requestId) {
   const current = listTickets().find(item => item.channelId === ticket.channelId) || ticket;
-  if (current.backpackAlreadyOwnedAdminNotificationSent === true) return;
   const guild = client.guilds.cache.get(current.guildId)
     ?? await client.guilds.fetch(current.guildId).catch(() => null);
-  if (!guild) throw new Error('Servidor Discord não encontrado para registrar ALREADY_OWNED.');
-
-  const config = getGuildConfig(current.guildId);
-  const ordersChannel = config.ordersChannelId
-    ? guild.channels.cache.get(config.ordersChannelId)
-      ?? await guild.channels.fetch(config.ordersChannelId).catch(() => null)
-    : null;
-  if (!ordersChannel?.send) throw new Error('Canal #pedidos não está disponível para registrar ALREADY_OWNED.');
-
-  let stockNote = 'A mochila não utiliza reserva semanal.';
-  if (current.stockReservationId && !current.stockReleasedAt) {
-    try {
-      const release = await releaseWeeklyKitStock({
-        guildId: current.guildId,
-        requestId: current.stockReservationId
-      });
-      if (release.ok) {
-        stockNote = 'A reserva semanal antiga foi liberada automaticamente.';
-        updateTicket(current.channelId, {
-          stockReleasedAt: new Date().toISOString(),
-          stockReleaseReason: 'ALREADY_OWNED: produto já possuído; reserva liberada automaticamente.',
-          stockReleasedBy: 'DiscordKitBridge'
-        });
-      } else {
-        stockNote = 'A reserva semanal não foi liberada automaticamente (' + String(release.reason || 'motivo desconhecido') + '); a equipe precisa conferir o estoque.';
-      }
-    } catch (error) {
-      stockNote = 'Falha ao liberar uma reserva semanal antiga: ' + String(error.message || 'erro desconhecido');
-    }
-  }
-
-  const cancellationNote = [
-    'ALREADY_OWNED: o jogador já possui a mochila permanente.',
-    'Compra cancelada no COIN BOT; o plugin não concedeu outra mochila.',
-    'Reembolso Pix manual necessário: o bot não possui integração de estorno.',
-    stockNote
-  ].join(' ');
-
-  await ordersChannel.send({
-    content: 'ALREADY_OWNED · pedido cancelado · reembolso Pix precisa de conferência manual. Request ID: ' + String(requestId || '—'),
-    embeds: [makeOrderLogEmbed({
-      ticket: {
-        ...current,
-        orderStatus: 'cancelled',
-        purchaseCancellationReason: 'ALREADY_OWNED',
-        stockReleaseReason: cancellationNote
-      },
-      decision: 'already_owned',
-      staffUser: 'DiscordKitBridge'
-    })],
-    allowedMentions: { users: [], roles: [] }
+  if (!guild) throw new Error('Servidor Discord não encontrado para atualizar o pedido.');
+  await refreshOrderStaffPanel(guild, current, {
+    state: 'cancelled',
+    detail: 'O jogador já possui o Kit Keep. A compra foi cancelada e precisa de conferência administrativa.'
   });
   updateTicket(current.channelId, {
     backpackAlreadyOwnedAdminNotificationSent: true,
     backpackAlreadyOwnedAdminNotificationPending: false,
-    backpackCancellationNote: cancellationNote
+    backpackAlreadyOwnedAdminNotificationError: null
   });
 }
 
@@ -345,7 +278,7 @@ async function handleBridgeResult(client, event) {
         refundStatus: 'manual_required'
       }, requestId);
     } catch (error) {
-      console.error('[Coin Bot Bridge] Não foi possível registrar ALREADY_OWNED em #logs:', error.message);
+      console.error('[Coin Bot Bridge] Não foi possível atualizar o pedido após ALREADY_OWNED:', error.message);
       updateTicket(ticket.channelId, {
         backpackAlreadyOwnedAdminNotificationPending: true,
         backpackAlreadyOwnedAdminNotificationError: String(error.message || 'Falha ao avisar a equipe.')
