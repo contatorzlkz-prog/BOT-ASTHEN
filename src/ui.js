@@ -427,18 +427,10 @@ export function makePurchaseReviewEmbed(draft) {
   const permanentBackpack = isPermanentBackpackProduct(kit);
   const hasItemCount = Number.isInteger(kit.itemCount) && kit.itemCount >= 0;
   const kitDescription = String(kit.description || '').trim();
-  const coupon = draft.coupon || null;
-  const fields = [{ name: 'Kit', value: displayKitName(kit), inline: true }];
-  if (coupon) {
-    fields.push(
-      { name: 'Preço original', value: String(kit.price || '—'), inline: true },
-      { name: 'Cupom', value: String(coupon.code), inline: true },
-      { name: 'Desconto', value: '-' + moneyFromCents(coupon.discountCents), inline: true },
-      { name: 'Total', value: moneyFromCents(coupon.finalPriceCents), inline: true }
-    );
-  } else {
-    fields.push({ name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true });
-  }
+  const fields = [
+    { name: 'Kit', value: displayKitName(kit), inline: true },
+    { name: 'Valor', value: String(kit.price || 'Preço indisponível'), inline: true }
+  ];
   if (draft.minecraftNick) {
     fields.push({ name: 'Nick Bedrock', value: displayMinecraftNick(draft.minecraftNick), inline: true });
   }
@@ -482,21 +474,17 @@ export function makePurchaseReviewControls(draft) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('shop:confirm:' + revision).setLabel('Finalizar compra').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId('shop:switch-kit:' + revision).setLabel('Trocar kit').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger),
-    new ButtonBuilder()
-      .setCustomId((draft.coupon ? 'shop:coupon-remove:' : 'shop:coupon:') + revision)
-      .setLabel(draft.coupon ? 'Remover cupom' : 'Adicionar cupom')
-      .setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId('shop:cancel:' + revision).setLabel('Cancelar').setStyle(ButtonStyle.Danger)
   );
 }
 
 
-export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = null }) {
+export function makeOrderEmbed({ userId, kit, minecraftNick, platform }) {
   const totalCents = Number.isSafeInteger(kit.priceCents) ? kit.priceCents : null;
   const freeOfCharge = totalCents === 0;
   const price = String(kit.price || '—');
   const description = freeOfCharge
-    ? 'O cupom **' + String(coupon?.code || '') + '** cobriu o valor total. Não faça Pix; aguarde a equipe confirmar o pedido.'
+    ? 'Este pedido não exige pagamento. Aguarde a equipe confirmar a solicitação.'
     : 'Realize o pagamento via Pix usando a chave **keybytes.a@gmail.com** e envie o comprovante nesta conversa. A equipe confirma o pedido após a conferência.';
   const embed = new EmbedBuilder()
     .setColor(hexToInt(CONFIG.colors.pending, 0xE3AD24))
@@ -507,13 +495,6 @@ export function makeOrderEmbed({ userId, kit, minecraftNick, platform, coupon = 
       { name: 'Total', value: freeOfCharge ? 'R$ 0,00' : price, inline: true },
       { name: 'Nick Bedrock', value: minecraftNick ? displayMinecraftNick(minecraftNick) : 'Não informado', inline: true }
     );
-  if (coupon) {
-    embed.addFields(
-      { name: 'Cupom', value: String(coupon.code), inline: true },
-      { name: 'Desconto', value: '-' + moneyFromCents(coupon.discountCents), inline: true },
-      { name: 'Valor original', value: moneyFromCents(coupon.originalPriceCents), inline: true }
-    );
-  }
   if (!freeOfCharge) embed.setImage('attachment://pix-keybytes.png');
   return embed.setTimestamp();
 }
@@ -697,12 +678,6 @@ export function makeOrderLogEmbed({ ticket, decision, staffUser }) {
       { name: 'Nick Bedrock', value: displayMinecraftNick(ticket.minecraftNick), inline: true },
       { name: released ? 'Registrado por' : closed ? 'Fechado por' : 'Responsável', value: String(staffUser), inline: true },
       { name: 'Canal do pedido', value: '<#' + ticket.channelId + '>', inline: true },
-      ...(ticket.couponCode ? [
-        { name: 'Cupom', value: String(ticket.couponCode), inline: true },
-        { name: 'Preço original', value: moneyFromCents(ticket.kitOriginalPriceCents), inline: true },
-        { name: 'Desconto', value: '-' + moneyFromCents(ticket.couponDiscountCents), inline: true },
-        { name: 'Total cobrado', value: String(ticket.kitPrice || '—'), inline: true }
-      ] : []),
       ...((released || alreadyOwned) ? [{
         name: alreadyOwned ? 'Resultado / ação necessária' : 'Motivo',
         value: String(ticket.stockReleaseReason || ticket.backpackCancellationNote || ticket.purchaseCancellationReason || 'Não informado').slice(0, 1000),
@@ -740,7 +715,6 @@ export function makeOrderStaffPanelEmbed(ticket, state = 'pending', detail = '')
       { name: 'Nick Bedrock', value: String(ticket.minecraftNick || '—'), inline: true },
       { name: 'Pagamento', value: statusLabels[ticket.orderStatus] || String(ticket.orderStatus || 'Pendente'), inline: true },
       { name: 'Entrega', value: statusLabels[state] || state, inline: true },
-      ...(ticket.couponCode ? [{ name: 'Cupom', value: String(ticket.couponCode), inline: true }] : [])
     )
     .setFooter({ text: 'Pedido ' + String(ticket.channelId || 'sem ID') })
     .setTimestamp();
