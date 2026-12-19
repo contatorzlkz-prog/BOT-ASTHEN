@@ -1,7 +1,7 @@
-export const PIX_KEY = String(process.env.PIX_KEY || '').trim();
+// Chave Pix fixa da loja COIN MC (e-mail da Key Bytes).
+export const PIX_KEY = 'keybytes.a@gmail.com';
 
 export function getPixKey() {
-  if (!PIX_KEY) throw new Error('PIX_KEY não foi configurada no arquivo .env.');
   return PIX_KEY;
 }
 
