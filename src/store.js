@@ -81,7 +81,7 @@ function legacyPriceToCents(value) {
 
 function defaultGuildConfig() {
   return {
-    supportPanelChannelId: null,
+    supportPanelChannelId: '1580369729976008745',
     supportPanelMessageId: null,
     supportPanelVersion: null,
     supportCategoryId: null,
@@ -418,9 +418,7 @@ export function savePlayerRegistration(discordId, minecraftNick, guildId = null,
   const now = new Date().toISOString();
   const record = {
     discord_id: id, minecraft_nick: nick,
-    platform: ['java', 'bedrock'].includes(String(platform || '').toLowerCase())
-      ? String(platform).toLowerCase()
-      : previous?.platform || 'bedrock',
+    platform: 'bedrock',
     created_at: previous?.created_at || now, updated_at: now,
     ...(guild ? { guild_id: guild } : {})
   };

@@ -2,10 +2,10 @@
 setlocal EnableExtensions
 chcp 65001 >nul
 cd /d "%~dp0"
-title ASTHEN BOT - Restaurar backup
+title COIN BOT - Restaurar backup
 echo.
 echo ==========================================
-echo   ASTHEN BOT - RESTAURACAO DE BACKUP
+echo   COIN BOT - RESTAURACAO DE BACKUP
 echo ==========================================
 echo.
 echo Feche o bot antes de continuar.
@@ -71,13 +71,13 @@ goto finalize
 
 :task_suspend_error
 echo.
-echo Nao foi possivel suspender a tarefa ASTHEN BOT. A restauracao foi interrompida por seguranca.
+echo Nao foi possivel suspender a tarefa COIN BOT. A restauracao foi interrompida por seguranca.
 set "RESTORE_EXIT=1"
 goto finalize
 
 :task_state_error
 echo.
-echo Nao foi possivel identificar com seguranca o estado original da tarefa ASTHEN BOT.
+echo Nao foi possivel identificar com seguranca o estado original da tarefa COIN BOT.
 echo Nenhuma alteracao de agendamento foi solicitada; a restauracao foi cancelada.
 set "RESTORE_EXIT=1"
 goto finalize
@@ -90,11 +90,11 @@ if "%AUTOSTART_STATE%"=="ENABLED" (
     set "RESTORE_EXIT=1"
   )
   else (
-    echo Estado restaurado: tarefa ASTHEN BOT HABILITADA como antes.
+    echo Estado restaurado: tarefa COIN BOT HABILITADA como antes.
   )
 )
-if "%AUTOSTART_STATE%"=="DISABLED" echo Estado preservado: tarefa ASTHEN BOT continua DESABILITADA.
-if "%AUTOSTART_STATE%"=="ABSENT" echo Estado preservado: a tarefa ASTHEN BOT continua ausente.
+if "%AUTOSTART_STATE%"=="DISABLED" echo Estado preservado: tarefa COIN BOT continua DESABILITADA.
+if "%AUTOSTART_STATE%"=="ABSENT" echo Estado preservado: a tarefa COIN BOT continua ausente.
 echo.
 pause
 exit /b %RESTORE_EXIT%

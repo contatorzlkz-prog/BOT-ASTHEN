@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionsBitField } from 'discord.js';
+import { PermissionsBitField } from 'discord.js';
 import {
   findPlayerRegistrationByNick,
   getGuildConfig,
@@ -22,7 +22,7 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
   if (!member?.guild?.id || !member?.id) {
     throw new Error('Não foi possível identificar sua conta neste servidor.');
   }
-  const nick = String(minecraftNick ?? '');
+  const nick = String(minecraftNick ?? '').trim().replace(/^\++/, '');
   if (!validateMinecraftNick(nick)) {
     throw new Error('Informe um nick Minecraft válido, sem espaços no começo/fim e com até 32 caracteres.');
   }
@@ -36,7 +36,7 @@ export function validateMinecraftIdentityForMember(member, minecraftNick) {
 export function formatMinecraftNickname(minecraftNick, platform = 'bedrock') {
   const nick = String(minecraftNick ?? '').trim().replace(/^\++/, '');
   if (!validateMinecraftNick(nick)) throw new Error('O nick Minecraft salvo não é válido para uso como apelido do Discord.');
-  return String(platform).toLowerCase() === 'java' ? nick : '+' + nick;
+  return nick;
 }
 
 export async function syncMinecraftNickname(member, minecraftNick, platform = 'bedrock') {
@@ -63,33 +63,10 @@ export async function syncMinecraftNickname(member, minecraftNick, platform = 'b
     throw new Error('Não foi possível acessar a alteração de apelido deste membro.');
   }
 
-  await member.setNickname(nick, 'ASTHEN: apelido sincronizado com o nick Minecraft');
+  await member.setNickname(nick, 'COIN MC: apelido sincronizado com o nick Bedrock');
   return true;
 }
 
-async function sendIdentityLog(guild, member, nick, source, errors) {
-  const config = getGuildConfig(guild.id);
-  const channel = config.logsChannelId
-    ? guild.channels.cache.get(config.logsChannelId)
-      || await guild.channels.fetch(config.logsChannelId).catch(() => null)
-    : null;
-  const embed = new EmbedBuilder()
-    .setColor(errors.length ? 0xd99a32 : 0x2eaa72)
-    .setTitle('Nick Minecraft salvo')
-    .setDescription(
-      '**Jogador:** <@' + member.id + '>\n' +
-      '**Minecraft:** ' + nick + '\n' +
-      '**Origem:** ' + String(source || 'pedido').slice(0, 80) +
-      (errors.length ? '\n\n**Apelido pendente:** ' + errors.join('; ') : '')
-    )
-    .setTimestamp();
-
-  if (channel?.isTextBased?.() && channel.send) {
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(error => {
-      console.warn('[Asthen Nick] Não foi possível publicar no canal de logs:', error.message);
-    });
-  }
-}
 
 export async function saveMinecraftIdentityForMember(member, minecraftNick, source = 'pedido', platform = 'bedrock') {
   const persisted = await withPlayerIdentityLocks({
@@ -110,7 +87,6 @@ export async function saveMinecraftIdentityForMember(member, minecraftNick, sour
     errors.push(error.message || 'Não foi possível atualizar o apelido do Discord.');
   }
 
-  await sendIdentityLog(member.guild, member, nick, source, errors);
   return { record, previous, sync: { errors } };
 }
 

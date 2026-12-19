@@ -73,7 +73,7 @@ REQUIRED_FILES = {
     "package-lock.json",
     "src/index.js",
     "src/bridge.js",
-    "bot-integration/asthen-bridge.js",
+    "bot-integration/coin-bridge.js",
     "INICIAR-TUNEL.bat",
     "RESTAURAR.bat",
     "INSTALAR-AUTOSTART.bat",

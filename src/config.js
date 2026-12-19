@@ -1,15 +1,32 @@
 export const CONFIG = {
   brand: {
-    color: '#753389'
+    color: '#E3AD24'
   },
   colors: {
-    neutral: '#626979',
-    info: '#596B83',
+    neutral: '#34302A',
+    info: '#D5A11E',
     success: '#388467',
-    pending: '#B58A45',
+    pending: '#E3AD24',
     danger: '#B45660'
   },
   support: {
+    panel: {
+      accentColor: '#FFC400',
+      bannerUrl: 'https://cdn.discordapp.com/attachments/1574012326385029180/1580394558662123651/IMG_20261208_120444.jpg?ex=6b268561&is=6b2533e1&hm=245fecf32921eb2335ca99670f518d34fd2ef75c130eadd6425d75cdb981af27',
+      emojis: {
+        ticket: { id: '1583648118963179550', name: 'ticket' },
+        clock24: { id: '1583648210197418155', name: 'clock24' },
+        online: { id: '1583648165096194209', name: 'online' },
+        select: { id: '1583647540434436207', name: 'select' },
+        compras: { id: '1583648876475449384', name: 'compras' },
+        ajuda: { id: '1583648830648221827', name: 'ajuda' },
+        alerta: { id: '1583649022336565353', name: 'alerta' },
+        bug: { id: '1583648966099206175', name: 'bug' },
+        denuncia: { id: '1583648024851120188', name: 'denuncia' },
+        chat: { id: '1583647969306214451', name: 'chat' },
+        coin: { id: '1583648071768613104', name: 'coin' }
+      }
+    },
     colors: {
       compras: '#626979',
       servidor: '#626979',
@@ -35,17 +52,17 @@ export const CONFIG = {
   },
   shop: {
     maxKits: 25,
-    panelDescription: 'Kits do servidor, com preço e disponibilidade atualizados. Abra um produto para conferir os detalhes e iniciar seu pedido.',
-    catalogPrompt: 'Escolha um kit para ver o que vem nele, o preço e as opções do pedido.',
-    previewPrompt: 'Confira o kit e o nick Minecraft antes de continuar.',
-    reviewDescription: 'Confira o kit e o valor. Ao finalizar, pediremos seu nick Minecraft se ainda não estiver salvo e abriremos seu ticket privado com as instruções de pagamento.'
+    panelDescription: 'Confira os kits disponíveis no Coin MC, compare conteúdo, preço e estoque e escolha o que combina com seu jogo. A compra só é aberta depois que você revisar o pedido e confirmar seu nick Bedrock.',
+    catalogPrompt: 'Selecione um kit para ver os itens, o preço e a disponibilidade. Você só confirma a compra depois de revisar os detalhes.',
+    previewPrompt: 'Revise o conteúdo, o valor e o estoque. Ao finalizar, informe seu nick Bedrock atual para identificar a entrega.',
+    reviewDescription: 'Confira os dados antes de continuar. Ao finalizar, informe seu nick Bedrock novamente. Depois, um ticket privado será aberto com os dados do pedido e as instruções de pagamento.'
   },
   tickets: {
     closeDelaySeconds: 3
   }
 };
 
-export function hexToInt(hex, fallback = 0x753389) {
+export function hexToInt(hex, fallback = 0xE3AD24) {
   const clean = String(hex ?? '').trim().replace(/^#/, '');
   return /^[0-9a-fA-F]{6}$/.test(clean) ? Number.parseInt(clean, 16) : fallback;
 }

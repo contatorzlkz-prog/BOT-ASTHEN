@@ -1,23 +1,23 @@
-# Nick Minecraft — ASTHEN BOT 2.25.30
+# Nick Bedrock — COIN BOT
 
 Informar o nick Minecraft é opcional para entrar e jogar no ASTHEN. O canal `#registro` contém apenas esta explicação: não há formulário, botão de cadastro nem liberação de cargo.
 
 ## Como funciona na loja
 
 1. O jogador abre o catálogo, consulta os kits e escolhe normalmente. Não precisa informar o nick para ver os produtos.
-2. Ao clicar em **Finalizar compra** para abrir o ticket de pagamento, o bot pede o nick Minecraft caso ainda não exista um salvo.
+2. Ao clicar em **Finalizar compra**, o bot sempre pede o nick Bedrock novamente, mesmo quando já existe um nick salvo.
 3. O nick é validado e salvo no registro do jogador, vinculado ao ID Discord e ao servidor.
 4. Depois de salvar, o bot tenta atualizar o apelido do Discord para o mesmo nick.
-5. Nos próximos pedidos, o bot reutiliza o nick salvo e não pergunta novamente.
+5. O nick de cada pedido é salvo no perfil e usado como apelido do Discord; a confirmação seguinte sempre solicita o nick outra vez.
 
-O nick só é pedido na criação do pedido de pagamento. Abrir o catálogo, navegar pelos produtos e escolher um kit não depende de cadastro. Tickets comuns de atendimento também não pedem nick.
+O nick é solicitado em toda confirmação de compra. Abrir o catálogo, navegar pelos produtos e escolher um kit não depende de cadastro. Tickets comuns de atendimento também não pedem nick.
 
 ## Canais e permissões
 
 - `#registro`: mensagem fixa explicando que informar o nick é opcional para entrar e jogar.
 - `#kits`: catálogo público. Escolher produtos não exige nick.
 - `#atendimento`: tickets comuns sem exigência de nick.
-- Tickets de pagamento: o nick precisa estar disponível para a entrega do kit.
+- Tickets de pagamento: o nick Bedrock informado naquele pedido é usado para a entrega do kit.
 
 O bot não concede, remove ou altera cargos de jogadores. Não precisa da permissão **Gerenciar cargos** para salvar o nick. Para sincronizar o apelido, o bot precisa de **Gerenciar apelidos** e seu cargo mais alto deve ficar acima do cargo do jogador. Se o Discord impedir a mudança do apelido, o nick continua salvo e a pendência é informada.
 
@@ -31,4 +31,4 @@ A gravação é protegida contra duas contas tentarem salvar o mesmo nick ao mes
 
 Os dados são salvos localmente e sincronizados com o Supabase em `public.asthen_bot_state`, dentro de `payload.players`. O registro contém `discord_id`, `minecraft_nick`, `created_at`, `updated_at` e `guild_id`.
 
-O nick é reaproveitado nos próximos pedidos. O bot não cria um comando separado de registro e não mantém um fluxo de confirmação de cadastro.
+O nick fica salvo no perfil para consulta e sincronização, mas nunca substitui a confirmação: cada compra solicita o nick novamente. O bot não cria um comando separado de registro nem mantém um fluxo de confirmação de cadastro.

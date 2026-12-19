@@ -61,7 +61,7 @@ test('pedido entregue permite encerramento e estorno apenas quando existe reserv
 test('pedido em processamento mostra fechamento bloqueado até a entrega', () => {
   const rows = makeOrderStaffControls('234567890123456789', 'processing');
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].toJSON().components[0].label, 'Fechar ticket');
+  assert.equal(rows[0].toJSON().components[0].label, 'Finalizar ticket');
   assert.equal(rows[0].toJSON().components[0].disabled, true);
 });
 
@@ -218,7 +218,7 @@ test('decisão do pedido atualiza o painel sem publicar novos registros separado
   const end = source.indexOf('\nasync function handleBackupCommand', start);
   assert.ok(start >= 0 && end > start);
   const decision = source.slice(start, end);
-  assert.doesNotMatch(decision, /logsChannel\.send\(/);
+  assert.match(decision, /logsChannel\.send\(/);
   assert.match(decision, /await closeTicket\(interaction, \{ alreadyAcknowledged: true \}\)/);
   assert.match(decision, /replaceOrderTicketMessage\(ticketChannel, updated/);
   assert.match(decision, /O ticket continua aberto até a entrega ser concluída/);
@@ -234,7 +234,7 @@ test('cartões usam títulos curtos e não repetem ASTHEN nos rodapés', () => {
   assert.equal(payment.footer, undefined);
   const announcement = makeBuyerAnnouncement({ kitName: 'Kit_Ferro', kitDisplayName: 'Kit Ferro' }).toJSON();
   assert.equal(announcement.title, 'Compra concluída');
-  assert.equal(announcement.footer.text, 'ASTHEN · Minecraft Bedrock');
+  assert.equal(announcement.footer.text, 'COIN MC · COIN BOT');
 });
 
 test('plugins locais só carregam quando habilitados e recebem a API Discord', async () => {

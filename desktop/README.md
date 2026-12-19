@@ -1,4 +1,4 @@
-# BOT-ASTHEN v1
+# COIN BOT v1
 
 Aplicativo desktop Windows em **C# WPF/XAML e .NET Framework 4.8**. A interface usa janela redimensionável, barra de título nativa personalizada, ícones vetoriais, transições curtas, menu de bandeja azul translúcido com blur do compositor do Windows e logs estruturados. Sem Chromium, WebView ou WebGL.
 
@@ -10,7 +10,7 @@ Aplicativo desktop Windows em **C# WPF/XAML e .NET Framework 4.8**. A interface 
 - Atividade organizada por horário, nível, origem e mensagem.
 - Atualizações de app e bot separadas, com SHA-256 antes da instalação.
 
-Os tickets vêm do heartbeat `asthen_runtime_presence`. Quando o processo local está gerenciado pela Central e uma versão antiga não publica o resumo, a Central pode usar `data/state.json`. Para acompanhar um host remoto, o ASTHEN BOT desse host precisa estar na versão 2.25.31 ou posterior.
+Os tickets vêm do heartbeat `asthen_runtime_presence`. Quando o processo local está gerenciado pela Central e uma versão antiga não publica o resumo, a Central pode usar `data/state.json`. Para acompanhar um host remoto, o COIN BOT desse host precisa estar na versão 2.25.31 ou posterior.
 
 As ações de aprovação/recusa/fechamento só ficam disponíveis quando o bot está gerenciado localmente pela Central e o Discord está conectado. Elas usam as rotinas internas do bot para manter estoque, entrega, logs e transcrição coerentes.
 
