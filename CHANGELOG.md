@@ -1,6 +1,12 @@
-> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 2.25.43.
+> **Nota sobre o histórico:** este arquivo registra o comportamento de versões passadas. Comandos, cargos, permissões e fluxos mencionados em entradas antigas podem ter sido removidos. Para a operação atual, consulte [docs/GUIA.md](docs/GUIA.md), [docs/REGISTRO-MINECRAFT.md](docs/REGISTRO-MINECRAFT.md) e [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md). A versão atual do pacote é 0.1.0.
 
 # Changelog
+
+## 0.1.0 — 20/12/2026 · COIN BOT
+
+- Consolida a identidade COIN BOT e corrige a publicação e recuperação do painel fixo da Loja COIN MC no canal `1583868396041408632`.
+- Reconhece também o painel de manutenção quando não há kits disponíveis, evitando perder a referência da mensagem.
+
 
 ## 2.25.43 — 19/12/2026 · Correção do canal da loja
 
