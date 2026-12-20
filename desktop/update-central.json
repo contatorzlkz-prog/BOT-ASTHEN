@@ -1,8 +1,8 @@
 {
-  "sha256": "ac5fbd32af0c1e00b4c4d216adad0ec23cc9fa65539451a804487f47df6b058c",
-  "schema_version": 1,
-  "version": "0.1.0",
+  "sha256": "73c07b61719e45245ff7d5a4fee66a8a5c222cc3ccc790a603405de214ff0e84",
   "notes": "Central COIN nativa em Rust + egui. Monitoramento e gerenciamento do COIN BOT e do servidor Minecraft.",
   "release_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/tag/central-v0.1.0",
-  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v0.1.0/Central-COIN-v0.1.0-setup.exe"
+  "schema_version": 1,
+  "asset_url": "https://github.com/contatorzlkz-prog/BOT-ASTHEN/releases/download/central-v0.1.0/Central-COIN-v0.1.0-setup.exe",
+  "version": "0.1.0"
 }
