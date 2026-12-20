@@ -47,6 +47,7 @@ export function messageHasPanel(message, customId, botUserId) {
 
   const visited = new Set();
   const stack = [...(Array.isArray(message.components) ? message.components : [])];
+  let hasShopMaintenanceText = false;
   while (stack.length) {
     const current = stack.pop();
     if (!current || typeof current !== 'object' || visited.has(current)) continue;
@@ -55,11 +56,18 @@ export function messageHasPanel(message, customId, botUserId) {
     const id = current.customId ?? current.custom_id ?? current.data?.custom_id;
     if (typeof id === 'string' && acceptedIds.has(id)) return true;
 
+    // A loja sem kits usa um painel de manutenção sem menu interativo.
+    // Reconheça essa mensagem também para não perder o vínculo e duplicá-la.
+    const content = String(current.content ?? current.data?.content ?? '');
+    if (customId.startsWith('shop:') && /loja em manutenção no momento/i.test(content)) {
+      hasShopMaintenanceText = true;
+    }
+
     for (const value of Object.values(current)) {
       if (Array.isArray(value)) stack.push(...value);
       else if (value && typeof value === 'object') stack.push(value);
     }
   }
 
-  return false;
+  return hasShopMaintenanceText;
 }
