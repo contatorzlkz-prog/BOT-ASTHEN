@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from 'discord.js';
 import { commandDefinitions } from './commands.js';
 import { appendTicketHistory, findTicketByDeliveryRequestId, getGuildConfig, getPluginCatalogStatus, getShopKits, listTickets, loadStore, initializeStoreSync, updateGuildConfig, updateTicket, syncPluginKits } from './store.js';
 import { flushSupabaseSync, getSupabaseStatus, releaseWeeklyKitStock } from './supabase.js';
@@ -743,6 +743,67 @@ async function main() {
   });
 
   client.on(Events.MessageCreate, async message => {
+    if (message.author?.bot) return;
+
+    // Comandos administrativos por prefixo para publicar manualmente os painéis.
+    const prefixCommand = String(message.content || '').trim().split(/\\s+/, 1)[0].toLowerCase();
+    if (message.guild && (prefixCommand === '+loja' || prefixCommand === '+ticket')) {
+      if (!message.member?.permissions?.has(PermissionFlagsBits.Administrator)) {
+        await message.reply('Você não tem permissão para executar esse comando.').catch(() => {});
+        return;
+      }
+
+      const isShop = prefixCommand === '+loja';
+      const guild = message.guild;
+      const config = getGuildConfig(guild.id);
+      const targetId = isShop
+        ? '1583868396041408632'
+        : (config.supportPanelChannelId || discoverStandardChannels(guild.channels.cache).supportPanelChannelId);
+      const label = isShop ? 'Loja' : 'Central de Tickets';
+
+      try {
+        if (!targetId) throw new Error('Não encontrei o canal #atendimento.');
+        const channel = guild.channels.cache.get(targetId)
+          ?? await guild.channels.fetch(targetId);
+        if (!channel || channel.type !== ChannelType.GuildText || channel.guildId !== guild.id) {
+          throw new Error('O canal de destino não é um canal de texto válido deste servidor.');
+        }
+
+        const savedMessageId = isShop ? config.shopPanelMessageId : config.supportPanelMessageId;
+        let existing = savedMessageId
+          ? await channel.messages.fetch(savedMessageId).catch(() => null)
+          : null;
+        const customId = isShop ? 'shop:select:0' : 'support:select';
+
+        if (existing && !messageHasPanel(existing, customId, client.user?.id)) existing = null;
+        if (!existing) {
+          const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+          if (recent) existing = recent.find(item => messageHasPanel(item, customId, client.user?.id)) || null;
+        }
+
+        if (existing) {
+          updateGuildConfig(guild.id, isShop
+            ? { shopPanelChannelId: channel.id, shopPanelMessageId: existing.id, shopPanelVersion: PANEL_LAYOUT_VERSION }
+            : { supportPanelChannelId: channel.id, supportPanelMessageId: existing.id, supportPanelVersion: PANEL_LAYOUT_VERSION });
+          await message.reply(label + ' já está publicada em ' + channel.toString() + ': ' + existing.url);
+          return;
+        }
+
+        const payload = isShop
+          ? makeShopPanel(config, getShopKits(guild.id))
+          : makeSupportPanel();
+        const published = await channel.send(payload);
+        updateGuildConfig(guild.id, isShop
+          ? { shopPanelChannelId: channel.id, shopPanelMessageId: published.id, shopPanelVersion: PANEL_LAYOUT_VERSION }
+          : { supportPanelChannelId: channel.id, supportPanelMessageId: published.id, supportPanelVersion: PANEL_LAYOUT_VERSION });
+        await message.reply(label + ' publicada em ' + channel.toString() + ': ' + published.url);
+      } catch (error) {
+        console.error('[COIN BOT Comando] Falha ao publicar ' + label + ':', error);
+        await message.reply('Não consegui publicar ' + label + ': ' + String(error.message || 'erro desconhecido')).catch(() => {});
+      }
+      return;
+    }
+
     try {
       await handleShopReceiptMessage(message);
     } catch (error) {
