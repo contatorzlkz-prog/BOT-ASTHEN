@@ -746,7 +746,7 @@ async function main() {
     if (message.author?.bot) return;
 
     // Comandos administrativos por prefixo para publicar manualmente os painéis.
-    const prefixCommand = String(message.content || '').trim().split(/\\s+/, 1)[0].toLowerCase();
+    const prefixCommand = String(message.content || '').trim().split(/\s+/, 1)[0].toLowerCase();
     if (message.guild && (prefixCommand === '+loja' || prefixCommand === '+ticket')) {
       if (!message.member?.permissions?.has(PermissionFlagsBits.Administrator)) {
         await message.reply('Você não tem permissão para executar esse comando.').catch(() => {});
